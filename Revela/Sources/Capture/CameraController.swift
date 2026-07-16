@@ -2,8 +2,15 @@ import Foundation
 import AVFoundation
 import UIKit
 
-/// Owns the capture session. Captures at the sensor's maximum photo
-/// dimensions with quality prioritized — the pipeline deserves every pixel.
+/// One capture off the sensor: RAW when the hardware gives it to us, so the
+/// film curve — not Apple's ISP — decides what the photo looks like.
+struct Capture {
+    let data: Data
+    let isRaw: Bool
+}
+
+/// Owns the capture session. Prefers Bayer RAW at the sensor's maximum
+/// dimensions; falls back to max-quality HEIF where RAW is unavailable.
 final class CameraController: NSObject, ObservableObject {
     let session = AVCaptureSession()
 
@@ -14,6 +21,9 @@ final class CameraController: NSObject, ObservableObject {
     private let photoOutput = AVCapturePhotoOutput()
     private var device: AVCaptureDevice?
     private var inflight: [Int64: PhotoDelegate] = [:]
+
+    private var rotationCoordinator: AVCaptureDevice.RotationCoordinator?
+    private var rotationObservation: NSKeyValueObservation?
 
     func start() {
         switch AVCaptureDevice.authorizationStatus(for: .video) {
@@ -35,6 +45,31 @@ final class CameraController: NSObject, ObservableObject {
     func stop() {
         sessionQueue.async { [session] in
             if session.isRunning { session.stopRunning() }
+        }
+    }
+
+    /// Ties the preview layer to the device's rotation coordinator so the
+    /// finder stays horizon-true in any interface orientation, and captures
+    /// carry the right rotation. Call from the main thread once the preview
+    /// layer exists.
+    func attachPreview(_ layer: AVCaptureVideoPreviewLayer) {
+        sessionQueue.async { [self] in
+            guard let device else { return }
+            DispatchQueue.main.async { [self] in
+                let coordinator = AVCaptureDevice.RotationCoordinator(device: device, previewLayer: layer)
+                rotationCoordinator = coordinator
+                rotationObservation = coordinator.observe(
+                    \.videoRotationAngleForHorizonLevelPreview,
+                    options: [.initial, .new]
+                ) { coordinator, _ in
+                    let angle = coordinator.videoRotationAngleForHorizonLevelPreview
+                    DispatchQueue.main.async {
+                        if layer.connection?.isVideoRotationAngleSupported(angle) == true {
+                            layer.connection?.videoRotationAngle = angle
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -76,20 +111,42 @@ final class CameraController: NSObject, ObservableObject {
         session.commitConfiguration()
     }
 
-    /// Capture one frame; completion delivers sensor-fresh HEIF bytes.
-    func capture(completion: @escaping (Data?) -> Void) {
+    /// Capture one frame; completion delivers latent bytes — a Bayer DNG when
+    /// available, otherwise the processed HEIF.
+    func capture(completion: @escaping (Capture?) -> Void) {
         sessionQueue.async { [self] in
             let settings: AVCapturePhotoSettings
-            if photoOutput.availablePhotoCodecTypes.contains(.hevc) {
+            let bayer = photoOutput.availableRawPhotoPixelFormatTypes.first {
+                AVCapturePhotoOutput.isBayerRAWPixelFormat($0)
+            }
+            if let bayer {
+                if photoOutput.availablePhotoCodecTypes.contains(.hevc) {
+                    settings = AVCapturePhotoSettings(
+                        rawPixelFormatType: bayer,
+                        processedFormat: [AVVideoCodecKey: AVVideoCodecType.hevc])
+                } else {
+                    settings = AVCapturePhotoSettings(rawPixelFormatType: bayer)
+                }
+                // Deep Fusion can't produce RAW; quality prioritization must
+                // stay at balanced for RAW requests.
+                settings.photoQualityPrioritization = .balanced
+            } else if photoOutput.availablePhotoCodecTypes.contains(.hevc) {
                 settings = AVCapturePhotoSettings(format: [AVVideoCodecKey: AVVideoCodecType.hevc])
+                settings.photoQualityPrioritization = .quality
             } else {
                 settings = AVCapturePhotoSettings()
+                settings.photoQualityPrioritization = .quality
             }
             settings.maxPhotoDimensions = photoOutput.maxPhotoDimensions
-            settings.photoQualityPrioritization = .quality
 
-            let delegate = PhotoDelegate { [weak self] data in
-                DispatchQueue.main.async { completion(data) }
+            if let angle = rotationCoordinator?.videoRotationAngleForHorizonLevelCapture,
+               let connection = photoOutput.connection(with: .video),
+               connection.isVideoRotationAngleSupported(angle) {
+                connection.videoRotationAngle = angle
+            }
+
+            let delegate = PhotoDelegate { [weak self] capture in
+                DispatchQueue.main.async { completion(capture) }
                 self?.sessionQueue.async {
                     self?.inflight[settings.uniqueID] = nil
                 }
@@ -99,7 +156,7 @@ final class CameraController: NSObject, ObservableObject {
         }
     }
 
-    /// Tap to focus/expose, in layer coordinates converted by the caller.
+    /// Tap to focus/expose, in device coordinates converted by the caller.
     func focus(at devicePoint: CGPoint) {
         sessionQueue.async { [self] in
             guard let device, (try? device.lockForConfiguration()) != nil else { return }
@@ -117,15 +174,34 @@ final class CameraController: NSObject, ObservableObject {
 }
 
 private final class PhotoDelegate: NSObject, AVCapturePhotoCaptureDelegate {
-    private let completion: (Data?) -> Void
+    private let completion: (Capture?) -> Void
+    private var rawData: Data?
+    private var processedData: Data?
 
-    init(completion: @escaping (Data?) -> Void) {
+    init(completion: @escaping (Capture?) -> Void) {
         self.completion = completion
     }
 
     func photoOutput(_ output: AVCapturePhotoOutput,
                      didFinishProcessingPhoto photo: AVCapturePhoto,
                      error: Error?) {
-        completion(error == nil ? photo.fileDataRepresentation() : nil)
+        guard error == nil else { return }
+        if photo.isRawPhoto {
+            rawData = photo.fileDataRepresentation()
+        } else {
+            processedData = photo.fileDataRepresentation()
+        }
+    }
+
+    func photoOutput(_ output: AVCapturePhotoOutput,
+                     didFinishCaptureFor resolvedSettings: AVCaptureResolvedPhotoSettings,
+                     error: Error?) {
+        if let rawData {
+            completion(Capture(data: rawData, isRaw: true))
+        } else if let processedData {
+            completion(Capture(data: processedData, isRaw: false))
+        } else {
+            completion(nil)
+        }
     }
 }

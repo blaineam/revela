@@ -145,9 +145,8 @@ struct RollThumbnail: View {
         .task {
             guard image == nil, let first = roll.frames.first else { return }
             let url = store.frameURL(roll, index: first.index)
-            guard let data = try? Data(contentsOf: url) else { return }
             image = await Task.detached {
-                FilmRenderer.shared.thumbnail(from: data, maxDimension: 160)
+                ImageLoading.downsampled(url: url, maxDimension: 120)
             }.value
         }
     }
@@ -203,9 +202,8 @@ struct FrameThumb: View {
         .task {
             guard image == nil else { return }
             let url = store.frameURL(roll, index: frame.index)
-            guard let data = try? Data(contentsOf: url) else { return }
             image = await Task.detached {
-                FilmRenderer.shared.thumbnail(from: data, maxDimension: 300)
+                ImageLoading.downsampled(url: url, maxDimension: 220)
             }.value
         }
     }
@@ -229,19 +227,18 @@ struct FrameView: View {
             }
         }
         .toolbar {
-            if let image {
-                ToolbarItem(placement: .primaryAction) {
-                    ShareLink(item: Image(uiImage: image),
-                              preview: SharePreview("\(roll.stock.name) · frame \(frame.index)",
-                                                    image: Image(uiImage: image)))
-                }
+            ToolbarItem(placement: .primaryAction) {
+                // Share the full-resolution developed file, not the
+                // screen-sized preview bitmap.
+                ShareLink(item: store.frameURL(roll, index: frame.index),
+                          preview: SharePreview("\(roll.stock.name) · frame \(frame.index)"))
             }
         }
         .task {
             let url = store.frameURL(roll, index: frame.index)
-            guard let data = try? Data(contentsOf: url),
-                  let ui = UIImage(data: data) else { return }
-            image = ui
+            image = await Task.detached {
+                ImageLoading.downsampled(url: url, maxDimension: 1400)
+            }.value
         }
     }
 }

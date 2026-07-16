@@ -27,6 +27,22 @@ struct Frame: Codable, Identifiable {
     let id: UUID
     let index: Int          // 1-based, like the counter
     let capturedAt: Date
+    var isRaw: Bool = false // latent is a Bayer DNG rather than HEIF
+
+    init(id: UUID, index: Int, capturedAt: Date, isRaw: Bool) {
+        self.id = id
+        self.index = index
+        self.capturedAt = capturedAt
+        self.isRaw = isRaw
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id)
+        index = try c.decode(Int.self, forKey: .index)
+        capturedAt = try c.decode(Date.self, forKey: .capturedAt)
+        isRaw = try c.decodeIfPresent(Bool.self, forKey: .isRaw) ?? false
+    }
 }
 
 /// One roll of film, from the fridge to the shelf.

@@ -21,8 +21,9 @@ final class RollStore: ObservableObject {
     private var indexURL: URL { docs.appendingPathComponent("rolls.json") }
     private func rollDir(_ id: UUID) -> URL { docs.appendingPathComponent("rolls/\(id.uuidString)") }
 
-    func latentURL(_ roll: Roll, index: Int) -> URL {
-        rollDir(roll.id).appendingPathComponent(String(format: "latent-%02d.heic", index))
+    func latentURL(_ roll: Roll, frame: Frame) -> URL {
+        let ext = frame.isRaw ? "dng" : "heic"
+        return rollDir(roll.id).appendingPathComponent(String(format: "latent-%02d.%@", frame.index, ext))
     }
     func frameURL(_ roll: Roll, index: Int) -> URL {
         rollDir(roll.id).appendingPathComponent(String(format: "frame-%02d.heic", index))
@@ -67,11 +68,12 @@ final class RollStore: ObservableObject {
     /// Store a capture on the current roll. Returns the updated roll, or nil
     /// if there is no roll or it is already full.
     @discardableResult
-    func recordCapture(_ data: Data) -> Roll? {
+    func recordCapture(_ capture: Capture) -> Roll? {
         guard var roll = currentRoll, !roll.isFull else { return nil }
-        let frame = Frame(id: UUID(), index: roll.shotsUsed + 1, capturedAt: Date())
+        let frame = Frame(id: UUID(), index: roll.shotsUsed + 1,
+                          capturedAt: Date(), isRaw: capture.isRaw)
         do {
-            try data.write(to: latentURL(roll, index: frame.index), options: .atomic)
+            try capture.data.write(to: latentURL(roll, frame: frame), options: .atomic)
         } catch {
             return nil
         }
@@ -126,12 +128,13 @@ final class RollStore: ObservableObject {
         let stock = roll.stock
         var developedCount = 0
         for frame in roll.frames {
-            let latent = latentURL(roll, index: frame.index)
+            let latent = latentURL(roll, frame: frame)
             let out = frameURL(roll, index: frame.index)
             if fm.fileExists(atPath: out.path) { developedCount += 1; continue }
             guard let data = try? Data(contentsOf: latent) else { continue }
+            let isRaw = frame.isRaw
             let rendered = await Task.detached(priority: .userInitiated) {
-                FilmRenderer.shared.develop(latent: data, stock: stock)
+                FilmRenderer.shared.develop(latent: data, isRaw: isRaw, stock: stock)
             }.value
             if let rendered {
                 try? rendered.write(to: out, options: .atomic)

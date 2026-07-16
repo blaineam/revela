@@ -156,34 +156,26 @@ struct ContentView: View {
     }
 
     private func bottomBar(roll: Roll) -> some View {
-        VStack(spacing: 18) {
+        VStack(spacing: 16) {
             // Frame counter — a mechanical wheel that only counts up.
             Text(String(format: "%02d / %02d", roll.shotsUsed, roll.capacity))
                 .font(Theme.edge(16))
                 .foregroundStyle(Theme.paper)
                 .contentTransition(.numericText())
 
-            HStack(spacing: 44) {
-                Spacer()
-
+            ZStack {
                 shutterButton(roll: roll)
+                    .opacity(advanceNeeded ? 0 : 1)
 
-                // Advance lever: after each shot you wind on before the next.
-                Button {
-                    withAnimation(.snappy) { advanceNeeded = false }
-                    Haptics.advance()
-                } label: {
-                    Image(systemName: "lever.horizontal.3")
-                        .symbolVariant(.fill)
-                        .font(.system(size: 26))
-                        .foregroundStyle(advanceNeeded ? Theme.amber : Theme.silver.opacity(0.35))
-                        .rotationEffect(.degrees(advanceNeeded ? 0 : 28))
+                // Honest rolls wind by hand: throw the lever, feel the
+                // sprockets, earn the next frame. Casual rolls auto-wind.
+                if advanceNeeded {
+                    WindLever {
+                        withAnimation(.snappy) { advanceNeeded = false }
+                    }
                 }
-                .disabled(!advanceNeeded)
-                .accessibilityLabel("Advance film")
-
-                Spacer()
             }
+            .animation(.snappy, value: advanceNeeded)
         }
         .padding(.bottom, 30)
         .padding(.top, 16)
@@ -209,12 +201,73 @@ struct ContentView: View {
     private func fire(roll: Roll) {
         Haptics.shutter()
         withAnimation(.linear(duration: 0.05)) { shutterFlash = true }
-        camera.capture { data in
+        camera.capture { capture in
             withAnimation(.linear(duration: 0.12)) { shutterFlash = false }
-            guard let data else { return }
-            if let updated = store.recordCapture(data), !updated.isFull {
+            guard let capture else { return }
+            if let updated = store.recordCapture(capture),
+               !updated.isFull, updated.honest {
                 withAnimation(.snappy) { advanceNeeded = true }
             }
         }
+    }
+}
+
+/// The film-advance lever: a full rightward throw with ratchet detents.
+/// No shortcut taps — the throw is the point.
+struct WindLever: View {
+    let onWound: () -> Void
+
+    @State private var progress: CGFloat = 0
+    @State private var lastTick = 0
+
+    private let trackWidth: CGFloat = 210
+    private let knob: CGFloat = 54
+
+    var body: some View {
+        ZStack(alignment: .leading) {
+            Capsule()
+                .fill(Theme.surface)
+                .overlay(
+                    Capsule().strokeBorder(Theme.amber.opacity(0.5), lineWidth: 1)
+                )
+
+            Text("WIND ▸▸")
+                .font(Theme.edge(13))
+                .foregroundStyle(Theme.amber.opacity(0.85))
+                .frame(maxWidth: .infinity)
+
+            Circle()
+                .fill(Theme.amber)
+                .frame(width: knob, height: knob)
+                .overlay {
+                    Image(systemName: "film")
+                        .foregroundStyle(Theme.darkroom)
+                }
+                .offset(x: progress * (trackWidth - knob - 8) + 4)
+        }
+        .frame(width: trackWidth, height: knob + 8)
+        .gesture(
+            DragGesture()
+                .onChanged { value in
+                    progress = min(1, max(0, value.translation.width / (trackWidth - knob)))
+                    // Sprocket detents as the film pulls through.
+                    let tick = Int(progress * 6)
+                    if tick != lastTick {
+                        lastTick = tick
+                        Haptics.detent()
+                    }
+                }
+                .onEnded { _ in
+                    if progress > 0.92 {
+                        Haptics.advance()
+                        onWound()
+                    } else {
+                        withAnimation(.spring(duration: 0.3)) { progress = 0 }
+                    }
+                    lastTick = 0
+                }
+        )
+        .accessibilityLabel("Wind film advance lever")
+        .accessibilityAction { onWound() }
     }
 }

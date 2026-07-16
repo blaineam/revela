@@ -23,13 +23,14 @@ final class FilmRenderer {
         ])
     }
 
-    /// Renders latent capture data (HEIF/JPEG bytes as they came off the
-    /// sensor) through a stock. Returns HEIF data of the developed frame at
-    /// full capture resolution.
-    func develop(latent data: Data, stock: FilmStock) -> Data? {
-        guard var image = CIImage(data: data, options: [.applyOrientationProperty: true]) else {
-            return nil
-        }
+    /// Renders latent capture data through a stock. Returns HEIF data of the
+    /// developed frame at full capture resolution.
+    ///
+    /// RAW latents are the preferred path: the Bayer DNG is demosaiced with a
+    /// neutral render — no boost, no sharpening — so the stock's curve, not
+    /// Apple's ISP, decides the character of the photo.
+    func develop(latent data: Data, isRaw: Bool, stock: FilmStock) -> Data? {
+        guard var image = decodeLatent(data, isRaw: isRaw) else { return nil }
         image = image.transformed(by: .init(translationX: -image.extent.origin.x,
                                             y: -image.extent.origin.y))
         let developed = apply(stock: stock, to: image)
@@ -39,6 +40,16 @@ final class FilmRenderer {
             colorSpace: colorSpace,
             options: [CIImageRepresentationOption(rawValue: kCGImageDestinationLossyCompressionQuality as String): 0.92]
         )
+    }
+
+    private func decodeLatent(_ data: Data, isRaw: Bool) -> CIImage? {
+        if isRaw, let raw = CIRAWFilter(imageData: data, identifierHint: nil) {
+            raw.boostAmount = 0            // no adaptive "look" — flat, honest response
+            raw.localToneMapAmount = 0     // no HDR local tone mapping
+            if raw.isSharpnessSupported { raw.sharpnessAmount = 0 }
+            if let out = raw.outputImage { return out }
+        }
+        return CIImage(data: data, options: [.applyOrientationProperty: true])
     }
 
     /// Full pipeline on a CIImage. Also used for thumbnails and, later, Lab Mode.
@@ -61,12 +72,22 @@ final class FilmRenderer {
             image = halation(image, strength: stock.halation, scale: scale)
         }
 
-        // 3. Grain: monochrome plate, soft-light blended.
+        // 3. Bloom: highlight diffusion — the "glow" of uncoated-era optics
+        // and dense negatives that a clinical digital pipeline never has.
+        if stock.bloom > 0.01 {
+            let bloom = CIFilter.bloom()
+            bloom.inputImage = image
+            bloom.intensity = Float(stock.bloom)
+            bloom.radius = Float(24 * scale)
+            image = (bloom.outputImage ?? image).cropped(to: input.extent)
+        }
+
+        // 4. Grain: monochrome plate, soft-light blended.
         if stock.grainAmount > 0.01 {
             image = grain(image, amount: stock.grainAmount, size: stock.grainSize, scale: scale)
         }
 
-        // 4. Optics: vignette.
+        // 5. Optics: vignette.
         if stock.vignette > 0.01 {
             let vig = CIFilter.vignette()
             vig.inputImage = image

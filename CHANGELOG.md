@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.1.1 — unreleased
+- Capture: Bayer RAW (DNG) latents when hardware supports it; developed with a
+  neutral CIRAWFilter render (boost 0, sharpening 0) so the film curve does the
+  tone mapping — no more Apple ISP look. HEIF fallback kept.
+- Recipes v2: much stronger characteristic curves, decisive split-tone
+  crossovers, present grain, halation on all color stocks, new highlight-bloom
+  optics stage.
+- Camera UX: fixed the advance lever (previous SF Symbol didn't exist —
+  winding was impossible after the first shot). Casual rolls now auto-wind;
+  honest rolls get a drag-to-wind lever with sprocket detents.
+- Rotation: landscape support via AVCaptureDevice.RotationCoordinator —
+  horizon-true preview and captures in any orientation.
+- Stability: all gallery/detail views decode via ImageIO downsampling instead
+  of inflating 48 MP frames (fixes jetsam crash when navigating back); share
+  sheet now shares the full-res file URL.
+
 ## 0.1.0 — unreleased
 - Project scaffold (XcodeGen, iOS 18+, SwiftUI).
 - Film pipeline v1: characteristic-curve color cubes, halation, grain, vignette.

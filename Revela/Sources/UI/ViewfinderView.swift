@@ -10,6 +10,7 @@ struct ViewfinderView: UIViewRepresentable {
         let view = PreviewView()
         view.videoPreviewLayer.session = controller.session
         view.videoPreviewLayer.videoGravity = .resizeAspectFill
+        controller.attachPreview(view.videoPreviewLayer)
         let tap = UITapGestureRecognizer(target: context.coordinator,
                                          action: #selector(Coordinator.didTap(_:)))
         view.addGestureRecognizer(tap)
