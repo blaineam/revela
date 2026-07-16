@@ -5,19 +5,32 @@ import Photos
 enum PhotoSaver {
     static func save(urls: [URL], toAlbum albumName: String) {
         guard !urls.isEmpty else { return }
-        PHPhotoLibrary.requestAuthorization(for: .addOnly) { status in
-            guard status == .authorized || status == .limited else { return }
-            fetchOrCreateAlbum(named: albumName) { album in
-                PHPhotoLibrary.shared().performChanges {
-                    let assetRequests = urls.compactMap {
-                        PHAssetCreationRequest.creationRequestForAssetFromImage(atFileURL: $0)
-                    }
-                    if let album,
-                       let albumChange = PHAssetCollectionChangeRequest(for: album) {
-                        let placeholders = assetRequests.compactMap(\.placeholderForCreatedAsset)
-                        albumChange.addAssets(placeholders as NSArray)
-                    }
+        // Album management reads the library, which needs readWrite — with
+        // add-only access, fetching collections is a TCC privacy violation
+        // (the OS aborts the process, no exception to catch).
+        PHPhotoLibrary.requestAuthorization(for: .readWrite) { status in
+            switch status {
+            case .authorized:
+                fetchOrCreateAlbum(named: albumName) { album in
+                    saveAssets(urls: urls, album: album)
                 }
+            case .limited:
+                saveAssets(urls: urls, album: nil)
+            default:
+                return
+            }
+        }
+    }
+
+    private static func saveAssets(urls: [URL], album: PHAssetCollection?) {
+        PHPhotoLibrary.shared().performChanges {
+            let assetRequests = urls.compactMap {
+                PHAssetCreationRequest.creationRequestForAssetFromImage(atFileURL: $0)
+            }
+            if let album,
+               let albumChange = PHAssetCollectionChangeRequest(for: album) {
+                let placeholders = assetRequests.compactMap(\.placeholderForCreatedAsset)
+                albumChange.addAssets(placeholders as NSArray)
             }
         }
     }

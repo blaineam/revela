@@ -1,6 +1,12 @@
 # Changelog
 
 ## 0.1.1 — unreleased
+- Fix crash on shutter with RAW: Bayer RAW capture only supports .speed
+  quality prioritization; .balanced made AVCapturePhotoSettings throw.
+- Fix TCC privacy-violation kill (the original "crash on back"): album
+  creation reads the photo library, which needs NSPhotoLibraryUsageDescription
+  and readWrite auth — add-only access made the OS abort the process. With
+  limited access, frames now save without an album instead of crashing.
 - Capture: Bayer RAW (DNG) latents when hardware supports it; developed with a
   neutral CIRAWFilter render (boost 0, sharpening 0) so the film curve does the
   tone mapping — no more Apple ISP look. HEIF fallback kept.

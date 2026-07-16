@@ -127,9 +127,10 @@ final class CameraController: NSObject, ObservableObject {
                 } else {
                     settings = AVCapturePhotoSettings(rawPixelFormatType: bayer)
                 }
-                // Deep Fusion can't produce RAW; quality prioritization must
-                // stay at balanced for RAW requests.
-                settings.photoQualityPrioritization = .balanced
+                // Bayer RAW supports only .speed prioritization — any other
+                // value makes setPhotoQualityPrioritization: throw (verified
+                // on device, iOS 26).
+                settings.photoQualityPrioritization = .speed
             } else if photoOutput.availablePhotoCodecTypes.contains(.hevc) {
                 settings = AVCapturePhotoSettings(format: [AVVideoCodecKey: AVVideoCodecType.hevc])
                 settings.photoQualityPrioritization = .quality

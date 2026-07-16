@@ -39,4 +39,5 @@ targets:
         NSCameraUsageDescription: "Revela is a camera. It needs the lens to shoot your rolls."
         NSMicrophoneUsageDescription: "Motion picture stocks record sound with your footage."
         NSPhotoLibraryAddUsageDescription: "Developed frames are delivered to your photo library, one album per roll."
+        NSPhotoLibraryUsageDescription: "Revela organizes each developed roll into its own album in your library."
         ITSAppUsesNonExemptEncryption: false

@@ -28,6 +28,8 @@
 	<string>Motion picture stocks record sound with your footage.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>Developed frames are delivered to your photo library, one album per roll.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Revela organizes each developed roll into its own album in your library.</string>
 	<key>UILaunchScreen</key>
 	<dict>
 		<key>UIColorName</key>
