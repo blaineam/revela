@@ -48,11 +48,20 @@ final class FilmRenderer {
             raw.localToneMapAmount = 0     // no HDR local tone mapping
             if raw.isSharpnessSupported { raw.sharpnessAmount = 0 }
             if var out = raw.outputImage {
-                // CIRAWFilter ignores the DNG's EXIF orientation — read it
-                // from the container so captures stand up the right way.
+                // Whether CIRAWFilter applies the DNG's EXIF orientation
+                // varies by format (ProRAW: yes; some Bayer DNGs: no).
+                // Applying it blindly rotated every ProRAW frame 90° — so
+                // only orient when the output extent still matches the
+                // stored (un-oriented) pixel dimensions.
                 if let source = CGImageSourceCreateWithData(data as CFData, nil),
                    let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
-                   let exif = props[kCGImagePropertyOrientation] as? UInt32, exif != 1 {
+                   let exif = props[kCGImagePropertyOrientation] as? UInt32,
+                   (5...8).contains(exif),
+                   let pw = props[kCGImagePropertyPixelWidth] as? Double,
+                   let ph = props[kCGImagePropertyPixelHeight] as? Double, pw != ph,
+                   abs(out.extent.width - pw) < 2, abs(out.extent.height - ph) < 2 {
+                    // Output still has sensor-native dimensions, so the
+                    // decoder didn't orient — do it ourselves.
                     out = out.oriented(forExifOrientation: Int32(exif))
                 }
                 return out

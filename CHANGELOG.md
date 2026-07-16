@@ -1,6 +1,10 @@
 # Changelog
 
 ## 0.2.1 — unreleased
+- Fix every frame developing 90° clockwise: CIRAWFilter already applies EXIF
+  orientation for ProRAW, so the manual orientation pass double-rotated.
+  Orientation is now applied only when the decoded extent proves the decoder
+  skipped it (sensor-native dimensions + a 90°-family EXIF tag).
 - Fridge door faces now swap exactly at the visual edge-on moment: the flip
   is driven by the animated angle per frame (Animatable), not a timer — no
   more early/late side-flip in either direction.
