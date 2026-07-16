@@ -1,0 +1,659 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Revela — Design Brief</title>
+<style>
+  :root {
+    --bg: #f1e9d8;
+    --surface: #faf5e9;
+    --surface2: #efe6d2;
+    --ink: #2b2016;
+    --muted: #77664f;
+    --amber: #a8690f;
+    --amber-glow: #c98a2a;
+    --red: #a03a24;
+    --silver: #837c6e;
+    --line: rgba(90, 60, 20, .22);
+    --frame: #241b12;
+    --frame-ink: #efe5d3;
+    --grain-opacity: .035;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #171210;
+      --surface: #201813;
+      --surface2: #2a2019;
+      --ink: #efe5d3;
+      --muted: #a3907a;
+      --amber: #f0a63e;
+      --amber-glow: #f0a63e;
+      --red: #d0532f;
+      --silver: #c8c4bb;
+      --line: rgba(240, 166, 62, .16);
+      --frame: #100c09;
+      --frame-ink: #efe5d3;
+      --grain-opacity: .05;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #171210;
+    --surface: #201813;
+    --surface2: #2a2019;
+    --ink: #efe5d3;
+    --muted: #a3907a;
+    --amber: #f0a63e;
+    --amber-glow: #f0a63e;
+    --red: #d0532f;
+    --silver: #c8c4bb;
+    --line: rgba(240, 166, 62, .16);
+    --frame: #100c09;
+    --frame-ink: #efe5d3;
+    --grain-opacity: .05;
+  }
+  :root[data-theme="light"] {
+    --bg: #f1e9d8;
+    --surface: #faf5e9;
+    --surface2: #efe6d2;
+    --ink: #2b2016;
+    --muted: #77664f;
+    --amber: #a8690f;
+    --amber-glow: #c98a2a;
+    --red: #a03a24;
+    --silver: #837c6e;
+    --line: rgba(90, 60, 20, .22);
+    --frame: #241b12;
+    --frame-ink: #efe5d3;
+    --grain-opacity: .035;
+  }
+
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: "Avenir Next", "Seravek", -apple-system, "Segoe UI", sans-serif;
+    font-size: 17px;
+    line-height: 1.65;
+  }
+  .grain {
+    position: fixed; inset: 0; pointer-events: none; z-index: 9;
+    opacity: var(--grain-opacity);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+
+  .wrap { max-width: 760px; margin: 0 auto; padding: 0 24px 96px; }
+
+  /* ---- film strip hero ---- */
+  .strip {
+    background: var(--frame); color: var(--frame-ink);
+    margin: 32px 0 64px;
+    border-radius: 6px;
+    overflow: hidden;
+    position: relative;
+  }
+  .sprockets {
+    height: 26px;
+    background-image: repeating-linear-gradient(90deg,
+      transparent 0 14px,
+      var(--bg) 14px 34px,
+      transparent 34px 48px);
+    background-size: 48px 12px;
+    background-position: center;
+    background-repeat: repeat-x;
+  }
+  .sprockets > div { display: none; }
+  .hero {
+    padding: 56px 40px 48px;
+    position: relative;
+    background:
+      radial-gradient(ellipse 520px 340px at 82% -10%, rgba(240, 166, 62, .28), transparent 70%),
+      var(--frame);
+  }
+  .edgecode {
+    font-family: ui-monospace, "SF Mono", Menlo, "Courier New", monospace;
+    font-size: 12px; letter-spacing: .22em; color: var(--amber-glow);
+    text-transform: uppercase;
+  }
+  .hero .edgecode { color: #f0a63e; }
+  h1.wordmark {
+    font-family: "American Typewriter", "Courier New", Georgia, serif;
+    font-weight: 700;
+    font-size: clamp(52px, 11vw, 88px);
+    letter-spacing: .04em;
+    margin: 10px 0 6px;
+    line-height: 1;
+    color: #efe5d3;
+    text-wrap: balance;
+  }
+  .tagline {
+    font-family: "American Typewriter", "Courier New", Georgia, serif;
+    font-size: clamp(18px, 3.4vw, 23px);
+    color: #f0a63e;
+    margin: 0 0 20px;
+  }
+  .hero p.pitch { max-width: 56ch; color: #cfc2ad; margin: 0 0 26px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 10px; }
+  .chip {
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 12px; letter-spacing: .08em;
+    border: 1px solid rgba(240, 166, 62, .4); color: #e8d9bf;
+    border-radius: 999px; padding: 5px 14px;
+  }
+
+  /* ---- sections ---- */
+  section { margin: 72px 0 0; }
+  .eyebrow {
+    font-family: ui-monospace, "SF Mono", Menlo, "Courier New", monospace;
+    font-size: 12px; letter-spacing: .24em; text-transform: uppercase;
+    color: var(--amber);
+    display: flex; align-items: center; gap: 14px;
+  }
+  .eyebrow::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+  h2 {
+    font-family: "American Typewriter", "Courier New", Georgia, serif;
+    font-weight: 700; font-size: clamp(26px, 5vw, 34px);
+    line-height: 1.2; margin: 14px 0 18px; text-wrap: balance;
+  }
+  h3 {
+    font-family: "American Typewriter", "Courier New", Georgia, serif;
+    font-size: 19px; font-weight: 700; margin: 28px 0 8px;
+  }
+  p { max-width: 66ch; }
+  .lead { font-size: 19px; }
+  em { color: var(--amber); font-style: italic; }
+  strong { color: var(--ink); }
+  .muted { color: var(--muted); }
+
+  /* cards & grids */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 22px 24px;
+  }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; margin: 20px 0; }
+
+  /* core loop */
+  ol.loop { list-style: none; counter-reset: fr; padding: 0; margin: 24px 0; display: grid; gap: 14px; }
+  ol.loop li {
+    counter-increment: fr;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 18px 20px 18px 76px;
+    position: relative;
+  }
+  ol.loop li::before {
+    content: counter(fr, decimal-leading-zero) "A";
+    position: absolute; left: 20px; top: 20px;
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 13px; letter-spacing: .1em;
+    color: var(--amber);
+    border: 1px solid var(--line);
+    border-radius: 4px; padding: 3px 7px;
+  }
+  ol.loop b { display: block; font-family: "American Typewriter", Georgia, serif; font-size: 17px; margin-bottom: 4px; }
+  ol.loop p { margin: 0; color: var(--muted); font-size: 15.5px; }
+
+  /* covenant */
+  .covenant { border-left: 3px solid var(--red); }
+  ul.rules { padding-left: 20px; margin: 12px 0; }
+  ul.rules li { margin: 10px 0; }
+  ul.rules li::marker { color: var(--red); }
+
+  /* film library — contact sheet */
+  .contact {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 14px;
+    background: var(--frame);
+    padding: 18px;
+    border-radius: 8px;
+    margin: 24px 0;
+  }
+  .neg {
+    background: var(--frame);
+    border: 1px solid rgba(239, 229, 211, .25);
+    border-radius: 4px;
+    padding: 12px;
+    color: var(--frame-ink);
+  }
+  .neg .swatch { height: 64px; border-radius: 3px; margin-bottom: 10px; border: 1px solid rgba(0,0,0,.35); }
+  .neg .stockname {
+    font-family: "American Typewriter", Georgia, serif;
+    font-weight: 700; font-size: 15.5px;
+  }
+  .neg .meta {
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 11px; letter-spacing: .1em; color: #f0a63e;
+    margin: 2px 0 6px; text-transform: uppercase;
+  }
+  .neg .note { font-size: 13px; color: #b9ac97; line-height: 1.45; }
+
+  /* tables */
+  .tablewrap { overflow-x: auto; margin: 20px 0; }
+  table { border-collapse: collapse; width: 100%; min-width: 480px; font-size: 15px; }
+  th {
+    text-align: left;
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 11.5px; letter-spacing: .14em; text-transform: uppercase;
+    color: var(--amber);
+    padding: 10px 14px; border-bottom: 1px solid var(--line);
+  }
+  td { padding: 10px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  td:first-child { font-weight: 600; white-space: nowrap; }
+
+  /* icons */
+  .icons { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 20px; margin: 24px 0; }
+  .iconcell { text-align: center; }
+  .iconcell svg { width: 128px; height: 128px; border-radius: 29px; box-shadow: 0 10px 30px rgba(0,0,0,.28); }
+  .iconcell .iconname { font-family: "American Typewriter", Georgia, serif; font-weight: 700; margin: 14px 0 2px; }
+  .iconcell .icondesc { font-size: 13.5px; color: var(--muted); max-width: 24ch; margin: 0 auto; }
+  .pick {
+    display: inline-block; margin-top: 8px;
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 10.5px; letter-spacing: .16em; text-transform: uppercase;
+    color: var(--amber); border: 1px solid var(--amber);
+    border-radius: 999px; padding: 3px 10px;
+  }
+
+  /* palette */
+  .palette { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 12px; margin: 18px 0; }
+  .swatchcard { border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--surface); }
+  .swatchcard .sw { height: 56px; }
+  .swatchcard .swlabel { padding: 8px 12px; font-size: 12.5px; }
+  .swatchcard .swlabel code { font-family: ui-monospace, Menlo, monospace; font-size: 11px; color: var(--muted); display: block; }
+
+  a { color: var(--amber); }
+  code { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: .88em; background: var(--surface2); border-radius: 4px; padding: 1px 5px; }
+
+  .pricecard { text-align: center; padding: 36px 24px; }
+  .price { font-family: "American Typewriter", Georgia, serif; font-size: 56px; font-weight: 700; line-height: 1; }
+  .price small { font-size: 16px; font-weight: 400; color: var(--muted); display: block; margin-top: 8px; }
+
+  footer { margin-top: 80px; }
+  footer .sprockets { border-radius: 6px; background-color: var(--frame); height: 26px; }
+  footer p { text-align: center; color: var(--muted); font-size: 13px; }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .hero { animation: develop 1.6s ease-out both; }
+    @keyframes develop {
+      from { filter: brightness(.35) sepia(.4); }
+      to { filter: none; }
+    }
+  }
+  :focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+</style>
+</head>
+<body>
+<div class="grain" aria-hidden="true"></div>
+<div class="wrap">
+
+  <header class="strip">
+    <div class="sprockets" aria-hidden="true"></div>
+    <div class="hero">
+      <div class="edgecode">Revela 400 &#9656; Kodak moment not included &#9656; 00A</div>
+      <h1 class="wordmark">REVELA</h1>
+      <p class="tagline">Shoot now. Reveal later.</p>
+      <p class="pitch">A film camera for the phone you already carry. Seven decades of film stock, rendered
+        with the fidelity of a real emulsion and a premium lab scan &mdash; and, if you dare, the honest ritual
+        of finishing your roll before you see a single frame. <em>Revelar</em>: the Spanish and Portuguese verb
+        for developing film. It also means <em>to reveal</em>.</p>
+      <div class="chips">
+        <span class="chip">$7.99 &middot; once, forever</span>
+        <span class="chip">Photos + Video</span>
+        <span class="chip">iOS</span>
+        <span class="chip">No subscription. No ads.</span>
+      </div>
+    </div>
+    <div class="sprockets" aria-hidden="true"></div>
+  </header>
+
+  <section>
+    <div class="eyebrow">Frame 01 &middot; Thesis</div>
+    <h2>A vibe, not a utility</h2>
+    <p class="lead">Every film app on the store is either a filter toy or a pro tool. Revela is neither &mdash;
+      it&rsquo;s an <strong>experience</strong>: the anticipation, the ritual, the reveal, and the showing-off afterward.</p>
+    <p>The competition proves the demand and leaves the gap. Latens and mood.camera do &ldquo;wait to develop&rdquo;
+      at filter-app fidelity. Dazz, OldRoll, and FIMO do vintage looks with no ritual and soft, low-res output.
+      Halide does fidelity with zero romance. Nobody ships the whole thing: <strong>museum-grade emulation +
+      the full film ritual + video + a lab of your own + projector nights on the TV</strong>. That whole thing is Revela.</p>
+    <p>Three promises drive every screen:</p>
+    <ul class="rules">
+      <li><strong>True to the stock.</strong> If a frame doesn&rsquo;t look like it came back from a great lab with a premium scan, it doesn&rsquo;t ship.</li>
+      <li><strong>The ritual is the product.</strong> Loading, advancing, waiting, revealing &mdash; each gets real animation, real sound, real weight.</li>
+      <li><strong>Film&rsquo;s heart, without film&rsquo;s heartbreak.</strong> All of the anticipation, none of the ruined rolls.</li>
+    </ul>
+  </section>
+
+  <section>
+    <div class="eyebrow">Frame 02 &middot; Brand</div>
+    <h2>The darkroom and the print</h2>
+    <p>Two rooms, one brand. <strong>Dark theme is the darkroom</strong> &mdash; warm black, amber safelight,
+      silver fittings. <strong>Light theme is pickup day</strong> &mdash; cream print paper, ink, an orange
+      date-stamp. The accent color is the safelight itself; the alert color is stop-bath red, used only when
+      something is truly irreversible (like rewinding a roll early).</p>
+    <div class="palette">
+      <div class="swatchcard"><div class="sw" style="background:#171210"></div><div class="swlabel">Darkroom<code>#171210</code></div></div>
+      <div class="swatchcard"><div class="sw" style="background:#f0a63e"></div><div class="swlabel">Safelight amber<code>#F0A63E</code></div></div>
+      <div class="swatchcard"><div class="sw" style="background:#d0532f"></div><div class="swlabel">Stop-bath red<code>#D0532F</code></div></div>
+      <div class="swatchcard"><div class="sw" style="background:#c8c4bb"></div><div class="swlabel">Silver<code>#C8C4BB</code></div></div>
+      <div class="swatchcard"><div class="sw" style="background:#f1e9d8"></div><div class="swlabel">Print paper<code>#F1E9D8</code></div></div>
+    </div>
+    <p><strong>Type.</strong> Headlines in a typewriter slab (the lab order form, the stamped envelope);
+      UI text in a quiet humanist sans; every number that matters &mdash; frame counters, ISO, dates &mdash; in
+      mono, like film edge markings. <strong>Voice.</strong> Warm, a little reverent, never precious:
+      &ldquo;Your roll is ready.&rdquo; beats &ldquo;Processing complete.&rdquo;</p>
+    <p><strong>Motion.</strong> Nothing fades in Revela &mdash; things <em>develop</em>. Images emerge the way a
+      print rises in a tray: latent, faint, full. Everything else moves mechanically &mdash; levers, dials, and
+      spring physics with real weight. <strong>Sound</strong> is a first-class material (full manifest in Frame 09).</p>
+  </section>
+
+  <section>
+    <div class="eyebrow">Frame 03 &middot; Core loop</div>
+    <h2>From the fridge to the projector</h2>
+    <ol class="loop">
+      <li><b>The Fridge</b>
+        <p>Home screen is a shelf of film boxes (film shooters keep stock in the fridge &mdash; ours does too).
+        Browse by decade, read each stock&rsquo;s story, pick a box of 12, 24, or 36.</p></li>
+      <li><b>Load</b>
+        <p>Tear the foil, drop the canister in, thread the leader &mdash; a two-second interactive animation with
+        ratchet clicks. This is where you choose: <em>honest roll</em> or <em>casual roll</em>.</p></li>
+      <li><b>Shoot</b>
+        <p>An era-true viewfinder: bright-line frame, needle meter, mechanical frame counter, exposure dial.
+        Swipe the advance lever after each shot. Casual rolls preview the stock live; honest rolls show only the scene.</p></li>
+      <li><b>Drop off</b>
+        <p>Finished rolls rewind into the canister and go to the lab. Honest rolls take real time to come back;
+        casual rolls develop instantly.</p></li>
+      <li><b>Reveal day</b>
+        <p>&ldquo;Your roll is ready.&rdquo; Slide the prints out of the envelope, scan the contact sheet with a loupe,
+        then open the full-resolution scans one by one. The moment the whole app exists for.</p></li>
+      <li><b>Keep &amp; share</b>
+        <p>Every frame saves to Photos at full quality. Share as bordered prints, negative strips, contact
+        sheets, or a roll postcard &mdash; or take the whole roll to Projector Night (Frame 08).</p></li>
+    </ol>
+  </section>
+
+  <section>
+    <div class="eyebrow">Frame 04 &middot; Honest mode</div>
+    <h2>The covenant</h2>
+    <p class="lead">Opt in per roll, at load time. From that moment the roll behaves like film, and 36 frames
+      become 36 decisions.</p>
+    <div class="card covenant">
+      <ul class="rules">
+        <li><strong>No preview.</strong> The finder shows the scene, never the stock. You compose, meter, and trust.</li>
+        <li><strong>No peeking.</strong> Shot frames don&rsquo;t exist yet. There is no gallery for an undeveloped roll.</li>
+        <li><strong>No switching.</strong> The camera holds one roll. Finish it before loading another stock &mdash; just like the real thing.</li>
+        <li><strong>Early rewind costs you.</strong> You may rewind mid-roll and send it in &mdash; but the unshot frames are surrendered. The app asks once, in stop-bath red.</li>
+        <li><strong>Developing takes time.</strong> Choose your service when you drop off: <strong>Rush</strong> (1 hour), <strong>Overnight</strong>, or <strong>Send-away</strong> (3 days). Nothing changes but the anticipation &mdash; which is the point. A notification brings you back on reveal day.</li>
+        <li><strong>Never ruined.</strong> No simulated botched chemistry, no lost rolls. An optional <em>&ldquo;expired film&rdquo;</em> toggle invites rare, tasteful surprises &mdash; a light leak, a dust hair &mdash; but never destruction.</li>
+      </ul>
+    </div>
+    <p style="margin-top:18px"><strong>Instant stocks are the exception</strong>, faithfully: an instant frame ejects with a motor
+      whir and develops in your hand over ninety seconds &mdash; face down, if you can resist.</p>
+    <p><strong>Casual mode</strong> is the same camera with the covenant off: live stock preview, switch rolls freely,
+      instant develop. Honest mode is a choice you make when you load &mdash; never a wall, always an invitation.</p>
+  </section>
+
+  <section>
+    <div class="eyebrow">Frame 05 &middot; The camera</div>
+    <h2>Five bodies, one finder philosophy</h2>
+    <p>Each stock family pairs with a period-correct body &mdash; its finder furniture, its shutter voice, its quirks.
+      The scene itself stays an honest optical view; the era lives in the chrome around it.</p>
+    <div class="tablewrap"><table>
+      <tr><th>Body</th><th>Era</th><th>Character</th></tr>
+      <tr><td>Rangefinder</td><td>1950s</td><td>Bright-line frame, match-needle meter, leaf-shutter <em>snick</em>, wind-on knob.</td></tr>
+      <tr><td>SLR</td><td>1960s&ndash;70s</td><td>Ground-glass vignette, split-prism focus aid, cloth-shutter <em>thwack</em> with mirror slap, thumb lever advance.</td></tr>
+      <tr><td>Instant</td><td>1970s&ndash;80s</td><td>Zone focus, hard flash, motor eject, the ninety-second hand-developed print.</td></tr>
+      <tr><td>Point &amp; shoot</td><td>1980s&ndash;90s</td><td>Autowind whir, flash charge whine, date-back stamp, a little wonderful plastic wobble.</td></tr>
+      <tr><td>Cine</td><td>Super 8 / 16mm</td><td>Trigger grip, running rattle while filming, 18 or 24 fps, reflex dimming.</td></tr>
+    </table></div>
+    <p>Real controls, not skeuomorphic wallpaper: tap-to-focus drives the split prism, the meter needle responds
+      to the actual scene, exposure compensation is a knurled dial with detent haptics, and the frame counter is
+      a real mechanical wheel that only ever counts up.</p>
+  </section>
+
+  <section>
+    <div class="eyebrow">Frame 06 &middot; Film library</div>
+    <h2>Seven decades in the fridge</h2>
+    <p>Launch catalog: twelve stocks, each an original recipe that studies a legend without borrowing its
+      trademark. Every box gets a story card &mdash; what it was for, who shot it, how to expose it.</p>
+    <div class="contact">
+      <div class="neg"><div class="swatch" style="background:linear-gradient(120deg,#1d3a4a,#c8402a 55%,#e8b54a)"></div>
+        <div class="stockname">Chrome 25</div><div class="meta">1954 &middot; slide &middot; ISO 25</div>
+        <div class="note">The projector-tray legend. Reds like nothing since, shadows like ink, grain like a museum print.</div></div>
+      <div class="neg"><div class="swatch" style="background:linear-gradient(120deg,#111,#777 55%,#e8e8e4)"></div>
+        <div class="stockname">Panchro 400</div><div class="meta">1962 &middot; B&amp;W neg &middot; ISO 400</div>
+        <div class="note">Reportage in a can. Charcoal blacks, silver sparkle, grain you can lean on.</div></div>
+      <div class="neg"><div class="swatch" style="background:linear-gradient(120deg,#9fc4bc,#e8ddc2 60%,#f4ecd8)"></div>
+        <div class="stockname">Instant Sun</div><div class="meta">1974 &middot; instant &middot; ISO 640</div>
+        <div class="note">Cream border, cyan shadows, develops in your hand. The only stock you watch appear.</div></div>
+      <div class="neg"><div class="swatch" style="background:linear-gradient(120deg,#20303e,#5d7d94 55%,#d8dde0)"></div>
+        <div class="stockname">Chrome 64</div><div class="meta">1978 &middot; slide &middot; ISO 64</div>
+        <div class="note">The stock that went to the moon. Cool, exact, quietly professional blues.</div></div>
+      <div class="neg"><div class="swatch" style="background:linear-gradient(120deg,#5a4a24,#c89a3e 55%,#f0d890)"></div>
+        <div class="stockname">Sungold 200</div><div class="meta">1986 &middot; C-41 &middot; ISO 200</div>
+        <div class="note">Backyard birthdays and honeyed 4pm light. The people&rsquo;s film.</div></div>
+      <div class="neg"><div class="swatch" style="background:linear-gradient(120deg,#2e4434,#7d9a6a 55%,#e2d8b8)"></div>
+        <div class="stockname">Drugstore 400</div><div class="meta">1994 &middot; C-41 &middot; ISO 400</div>
+        <div class="note">One-hour-lab greens and heroic latitude. Forgives everything, forgets nothing.</div></div>
+      <div class="neg"><div class="swatch" style="background:linear-gradient(120deg,#1a2e38,#4a8a9a 45%,#f0f4f0)"></div>
+        <div class="stockname">Flash &rsquo;99</div><div class="meta">1999 &middot; disposable &middot; ISO 800</div>
+        <div class="note">Hard on-camera flash, deep vignette, party chrome. Y2K in a cardboard shell.</div></div>
+      <div class="neg"><div class="swatch" style="background:linear-gradient(120deg,#6a5548,#c99a80 50%,#f2ded0)"></div>
+        <div class="stockname">Portrait 400</div><div class="meta">2003 &middot; C-41 &middot; ISO 400</div>
+        <div class="note">Skin like velvet. The wedding photographer&rsquo;s security blanket.</div></div>
+      <div class="neg"><div class="swatch" style="background:linear-gradient(120deg,#14421e,#3e9a4a 45%,#d64a8a)"></div>
+        <div class="stockname">Velvet 50</div><div class="meta">1990 &middot; slide &middot; ISO 50</div>
+        <div class="note">The landscape drug. Saturation at the edge of legal; expose it perfectly or else.</div></div>
+      <div class="neg"><div class="swatch" style="background:linear-gradient(120deg,#0e1c2e,#284a5e 45%,#e05a3a)"></div>
+        <div class="stockname">Tungsten 500T</div><div class="meta">Cine &middot; C-41 &middot; ISO 500</div>
+        <div class="note">Neon nights with red halation halos. The cinema stock that ate Instagram.</div></div>
+      <div class="neg"><div class="swatch" style="background:linear-gradient(120deg,#0c0c0c,#3e3e3e 55%,#9a9a94)"></div>
+        <div class="stockname">Silver 3200</div><div class="meta">B&amp;W neg &middot; ISO 3200</div>
+        <div class="note">Available-light grain blizzard. Jazz clubs, kitchens, 2am.</div></div>
+      <div class="neg"><div class="swatch" style="background:linear-gradient(120deg,#4a3218,#a87a3e 50%,#e8ca8a)"></div>
+        <div class="stockname">Motion 8 &rsquo;65</div><div class="meta">Super 8 &middot; video &middot; 18 fps</div>
+        <div class="note">Home-movie amber, gate weave, the flutter of someone waving at the camera in 1971.</div></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="eyebrow">Frame 07 &middot; Fidelity</div>
+    <h2>Not a filter. A lab.</h2>
+    <p class="lead">The mandate: a Revela frame should be indistinguishable from a well-exposed frame of the real
+      stock, developed properly and scanned on a premium lab scanner at full resolution.</p>
+    <div class="grid2">
+      <div class="card"><h3 style="margin-top:0">RAW in, always</h3>
+        <p style="font-size:15px;margin:0">Capture 48&thinsp;MP ProRAW where the hardware allows. The pipeline starts
+        from linear sensor data &mdash; never a re-filtered JPEG &mdash; so highlights roll off the way an emulsion
+        rolls off, not the way a tone-mapped phone photo clips.</p></div>
+      <div class="card"><h3 style="margin-top:0">Curves, not LUTs</h3>
+        <p style="font-size:15px;margin:0">Each stock is modeled as three dye layers with real characteristic curves
+        and spectral response built from published datasheets and reference scans. Negative stocks bloom gracefully
+        when overexposed; slide stocks punish you honestly.</p></div>
+      <div class="card"><h3 style="margin-top:0">Grain with structure</h3>
+        <p style="font-size:15px;margin:0">Grain is synthesized per layer and per exposure zone &mdash; shadows and
+        highlights grain differently, pushing coarsens it, and it scales with resolution. Never a tiled overlay.</p></div>
+      <div class="card"><h3 style="margin-top:0">Light behaving badly</h3>
+        <p style="font-size:15px;margin:0">Halation bleeding red around night highlights on cine stock. Era-correct
+        optics: vignette, field softness, coating flare, chromatic fringe, the brutal falloff of a disposable&rsquo;s flash.</p></div>
+      <div class="card"><h3 style="margin-top:0">Motion, faithfully</h3>
+        <p style="font-size:15px;margin:0">Video shoots at 18 or 24 fps with true shutter-angle motion blur, gate
+        weave, per-frame grain, and Super 8 exposure flicker &mdash; delivered at 4K, because nostalgia deserves detail.</p></div>
+      <div class="card"><h3 style="margin-top:0">The premium scan</h3>
+        <p style="font-size:15px;margin:0">Output is full sensor resolution, HEIF by default with a 16-bit TIFF
+        option, stock and frame number written to EXIF. The look of a great lab&rsquo;s best scanner &mdash; no
+        watermark-resolution nonsense.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="eyebrow">Frame 08 &middot; After the reveal</div>
+    <h2>The Lab &amp; Projector Night</h2>
+    <h3>The Lab &mdash; earned, not bought</h3>
+    <p>Develop five rolls and Revela hands you the apron: <strong>Lab Mode</strong> unlocks, and any photo you&rsquo;ve
+      ever taken &mdash; including your existing library &mdash; can be re-rendered through the full pipeline as any
+      stock. Push and pull two stops, cross-process slide as negative, re-print with borders and date stamps,
+      run whole batches. You become the lab.</p>
+    <h3>Projector Night &mdash; AirPlay showcase</h3>
+    <p>Pick rolls, hit the TV. The room&rsquo;s screen becomes a slide projector: warm lamp square, slide-mount
+      borders, a breath of dust in the beam, fan hum underneath, and that deep <em>ka-chunk</em> between frames.
+      Your phone becomes the remote &mdash; swipe to advance, hold to linger. Video rolls play as Super 8 reels
+      with a countdown leader and the flap-flap-flap of the tail when the reel runs out. This is the feature that
+      sells the app at Thanksgiving.</p>
+    <h3>Sharing</h3>
+    <p>One share sheet, five artifacts: the clean full scan, a bordered print (optional orange date stamp),
+      a four-frame negative strip, the roll&rsquo;s contact sheet, or a roll postcard &mdash; cover frame, stock,
+      dates, frame count. Every roll also lands in Photos as its own album, automatically.</p>
+  </section>
+
+  <section>
+    <div class="eyebrow">Frame 09 &middot; Sound</div>
+    <h2>Sound manifest</h2>
+    <p>Recorded from real hardware wherever possible; damped, mechanical, never glassy. Every sound has a
+      matching haptic. A master &ldquo;quiet camera&rdquo; toggle respects the room.</p>
+    <div class="tablewrap"><table>
+      <tr><th>Moment</th><th>Sound</th></tr>
+      <tr><td>Load a roll</td><td>Foil tear, canister drop, leader ratchet &mdash; three beats, one gesture.</td></tr>
+      <tr><td>Shutter</td><td>Five voices: leaf <em>snick</em>, cloth <em>thwack</em> + mirror slap, instant motor eject, autowind whir, cine rattle.</td></tr>
+      <tr><td>Advance</td><td>Thumb-lever spring and sprocket click; counter wheel tick.</td></tr>
+      <tr><td>Rewind / drop off</td><td>Crank whir rising in pitch, the tail snapping free, envelope slide.</td></tr>
+      <tr><td>Reveal day</td><td>Paper envelope, prints shuffling, the loupe&rsquo;s soft click on the contact sheet.</td></tr>
+      <tr><td>Projector Night</td><td>Fan hum bed, carousel <em>ka-chunk</em>, Super 8 rattle, end-of-reel flap.</td></tr>
+      <tr><td>The Lab</td><td>Darkroom ambience: slow drips, gentle liquid swirl while an edit renders.</td></tr>
+    </table></div>
+  </section>
+
+  <section>
+    <div class="eyebrow">Frame 10 &middot; App icon</div>
+    <h2>Three concepts</h2>
+    <div class="icons">
+      <div class="iconcell">
+        <svg viewBox="0 0 128 128" role="img" aria-label="Icon concept: a print developing in a tray under amber safelight">
+          <defs>
+            <radialGradient id="glowA" cx="30%" cy="12%" r="85%">
+              <stop offset="0%" stop-color="#f0a63e" stop-opacity=".55"/>
+              <stop offset="55%" stop-color="#f0a63e" stop-opacity=".12"/>
+              <stop offset="100%" stop-color="#f0a63e" stop-opacity="0"/>
+            </radialGradient>
+            <linearGradient id="photoA" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#e8934a"/>
+              <stop offset="42%" stop-color="#b05a34"/>
+              <stop offset="60%" stop-color="#4a2e24"/>
+              <stop offset="100%" stop-color="#241612"/>
+            </linearGradient>
+          </defs>
+          <rect width="128" height="128" fill="#17110d"/>
+          <rect width="128" height="128" fill="url(#glowA)"/>
+          <g transform="rotate(-4 64 72)">
+            <rect x="30" y="38" width="68" height="60" rx="3" fill="#f2ead8"/>
+            <rect x="35" y="43" width="58" height="50" rx="2" fill="url(#photoA)"/>
+            <circle cx="56" cy="58" r="7" fill="#f4c46a" opacity=".92"/>
+            <path d="M35 78 Q50 70 64 78 T93 78 V93 H35 Z" fill="#241612" opacity=".85"/>
+          </g>
+          <path d="M14 96 Q34 90 64 96 T114 96" stroke="#f0a63e" stroke-opacity=".5" stroke-width="2" fill="none"/>
+          <path d="M20 106 Q40 101 64 106 T108 106" stroke="#f0a63e" stroke-opacity=".22" stroke-width="2" fill="none"/>
+        </svg>
+        <div class="iconname">A &middot; The Reveal</div>
+        <p class="icondesc">A print surfacing in the tray, half-developed, under safelight ripples.</p>
+        <span class="pick">Recommended</span>
+      </div>
+      <div class="iconcell">
+        <svg viewBox="0 0 128 128" role="img" aria-label="Icon concept: a 35mm film canister with a glowing light seam">
+          <defs>
+            <linearGradient id="canB" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stop-color="#3a3630"/>
+              <stop offset="30%" stop-color="#d8d4ca"/>
+              <stop offset="55%" stop-color="#8a857a"/>
+              <stop offset="100%" stop-color="#2c2823"/>
+            </linearGradient>
+          </defs>
+          <rect width="128" height="128" fill="#141010"/>
+          <rect x="40" y="26" width="48" height="76" rx="8" fill="url(#canB)"/>
+          <rect x="36" y="20" width="56" height="10" rx="4" fill="#4a453c"/>
+          <rect x="36" y="98" width="56" height="10" rx="4" fill="#4a453c"/>
+          <rect x="52" y="42" width="24" height="44" rx="2" fill="#1d1813"/>
+          <text x="64" y="70" text-anchor="middle" font-family="Courier New, monospace" font-weight="bold" font-size="15" fill="#f0a63e">36</text>
+          <rect x="88" y="52" width="26" height="24" rx="2" fill="#1d1813"/>
+          <rect x="88" y="52" width="26" height="24" rx="2" fill="#f0a63e" opacity=".14"/>
+          <rect x="90" y="57" width="4" height="4" rx="1" fill="#f0a63e" opacity=".7"/>
+          <rect x="90" y="67" width="4" height="4" rx="1" fill="#f0a63e" opacity=".7"/>
+          <rect x="108" y="57" width="4" height="4" rx="1" fill="#f0a63e" opacity=".7"/>
+          <rect x="108" y="67" width="4" height="4" rx="1" fill="#f0a63e" opacity=".7"/>
+          <rect x="86" y="50" width="3" height="28" fill="#f0a63e"/>
+        </svg>
+        <div class="iconname">B &middot; The Canister</div>
+        <p class="icondesc">Light-tight silver can, leader glowing at the seam. What&rsquo;s inside stays secret.</p>
+      </div>
+      <div class="iconcell">
+        <svg viewBox="0 0 128 128" role="img" aria-label="Icon concept: an orange negative strip with an inverted sun">
+          <rect width="128" height="128" fill="#1a120c"/>
+          <g transform="rotate(-14 64 64)">
+            <rect x="6" y="34" width="132" height="60" fill="#c06a28"/>
+            <rect x="6" y="34" width="132" height="60" fill="#8a3e14" opacity=".35"/>
+            <g fill="#1a120c">
+              <rect x="12" y="38" width="7" height="6" rx="1.5"/><rect x="30" y="38" width="7" height="6" rx="1.5"/>
+              <rect x="48" y="38" width="7" height="6" rx="1.5"/><rect x="66" y="38" width="7" height="6" rx="1.5"/>
+              <rect x="84" y="38" width="7" height="6" rx="1.5"/><rect x="102" y="38" width="7" height="6" rx="1.5"/>
+              <rect x="120" y="38" width="7" height="6" rx="1.5"/>
+              <rect x="12" y="84" width="7" height="6" rx="1.5"/><rect x="30" y="84" width="7" height="6" rx="1.5"/>
+              <rect x="48" y="84" width="7" height="6" rx="1.5"/><rect x="66" y="84" width="7" height="6" rx="1.5"/>
+              <rect x="84" y="84" width="7" height="6" rx="1.5"/><rect x="102" y="84" width="7" height="6" rx="1.5"/>
+              <rect x="120" y="84" width="7" height="6" rx="1.5"/>
+            </g>
+            <rect x="16" y="48" width="44" height="32" rx="2" fill="#7a3210"/>
+            <rect x="68" y="48" width="44" height="32" rx="2" fill="#7a3210"/>
+            <circle cx="38" cy="60" r="6" fill="#2a6a7a"/>
+            <path d="M16 74 Q30 66 44 74 L60 74 L60 80 L16 80 Z" fill="#c98a4a"/>
+            <circle cx="90" cy="60" r="6" fill="#2a6a7a"/>
+            <path d="M68 74 Q84 65 100 74 L112 74 L112 80 L68 80 Z" fill="#c98a4a"/>
+          </g>
+        </svg>
+        <div class="iconname">C &middot; The Negative</div>
+        <p class="icondesc">Orange-base negative strip, suns inverted to teal. The photo before it&rsquo;s a photo.</p>
+      </div>
+    </div>
+    <p><strong>Why A:</strong> it&rsquo;s the only concept that depicts the <em>feeling</em> &mdash; the reveal itself &mdash;
+      rather than film paraphernalia, it owns the safelight-amber-on-darkroom-black brand at a glance, and it reads
+      at 29&thinsp;px where B&rsquo;s text and C&rsquo;s sprockets turn to mush. B is the strong fallback if we want a more
+      &ldquo;object&rdquo; icon; C makes a beautiful website motif regardless.</p>
+  </section>
+
+  <section>
+    <div class="eyebrow">Frame 11 &middot; Business</div>
+    <h2>One price, like a camera</h2>
+    <div class="card pricecard">
+      <div class="price">$7.99<small>once. Every stock, every feature, forever.</small></div>
+    </div>
+    <p style="margin-top:18px">The store name is <strong>&ldquo;Revela &mdash; Film Camera&rdquo;</strong>, subtitle
+      <strong>&ldquo;Shoot film. Reveal it later.&rdquo;</strong> The no-subscription stance goes in the first line of the
+      description &mdash; it&rsquo;s a differentiator in a category drowning in $4.99/week filter subscriptions, and it
+      matches the product&rsquo;s soul: you bought a camera, it&rsquo;s yours. Showcase site at
+      <code>blaineam.github.io/apps/revela/</code> &mdash; built like this brief: darkroom-dark, film-strip scroll,
+      before/after fidelity comparisons, and a &ldquo;pick your decade&rdquo; interactive strip.</p>
+  </section>
+
+  <section>
+    <div class="eyebrow">Frame 12 &middot; Next</div>
+    <h2>Order of operations</h2>
+    <ol style="max-width:66ch">
+      <li><strong>Prove the fidelity first.</strong> A Metal render pipeline prototype: RAW capture &rarr; one stock
+        (Tungsten 500T &mdash; hardest, most distinctive) &rarr; full-res output. If this wows, everything else is worth building.</li>
+      <li><strong>The ritual vertical slice.</strong> One body (60s SLR), one stock, load &rarr; shoot &rarr; advance &rarr;
+        drop off &rarr; reveal, with placeholder sound.</li>
+      <li><strong>Sound pass + film library buildout</strong>, then Lab Mode, then Projector Night.</li>
+      <li><strong>Site + screenshots + TestFlight.</strong></li>
+    </ol>
+  </section>
+
+  <footer>
+    <div class="strip"><div class="sprockets" aria-hidden="true"></div></div>
+    <p>REVELA &middot; design brief &middot; frame 00A&ndash;12A &middot; July 2026</p>
+  </footer>
+</div>
+</body>
+</html>
