@@ -76,7 +76,17 @@ def gain(samples, g):
     return [s * g for s in samples]
 
 
+def soften(samples, cutoff=4800, attack=0.005):
+    """Rounds the whole sound: tame highs, ease the attack."""
+    out = lowpass(samples, cutoff)
+    n = int(SR * attack)
+    for i in range(min(n, len(out))):
+        out[i] *= i / n
+    return out
+
+
 def write_wav(path, samples, peak=0.9):
+    samples = soften(samples)
     m = max(1e-9, max(abs(s) for s in samples))
     scale = peak / m
     with wave.open(path, "w") as w:
@@ -91,11 +101,11 @@ def write_wav(path, samples, peak=0.9):
     print("wrote", path)
 
 
-def click(strength=1.0, tone=2400.0):
-    """A tight mechanical click: impulse + tiny ring."""
-    c = burst(0.012, 800, 6000, 0.004)
-    c = mix(c, gain(ping(tone, 0.03, 0.006), 0.4))
-    return gain(c, strength)
+def click(strength=1.0, tone=1600.0):
+    """A mechanical click, rounded: felt more than heard."""
+    c = burst(0.014, 500, 3600, 0.005)
+    c = mix(c, gain(ping(tone, 0.035, 0.008), 0.3))
+    return gain(c, strength * 0.75)
 
 
 def make_shutter():
@@ -126,7 +136,7 @@ def make_wind_throw():
         mix(s, click(0.5 + i * 0.08, 2800 + i * 120), t)
         t += step
         step *= 0.82
-    gear = gain(bandpass(noise(0.34), 900, 2600), 0.12)
+    gear = gain(bandpass(noise(0.34), 600, 1800), 0.09)
     am = [gear[i] * (0.6 + 0.4 * math.sin(2 * math.pi * 46 * i / SR)) for i in range(len(gear))]
     mix(s, am, 0.02)
     mix(s, gain(ping(180, 0.06, 0.02), 0.4), 0.34)      # end stop
@@ -139,7 +149,7 @@ def make_film_load():
     crinkle = silence(0.3)
     for _ in range(26):                                  # random micro-crackles
         at = random.uniform(0, 0.26)
-        mix(crinkle, gain(burst(0.012, 1500, 7000, 0.003), random.uniform(0.2, 0.7)), at)
+        mix(crinkle, gain(burst(0.014, 900, 4200, 0.004), random.uniform(0.15, 0.5)), at)
     mix(s, crinkle, 0.0)
     mix(s, gain(ping(110, 0.12, 0.04), 0.9), 0.34)      # canister drop
     mix(s, gain(burst(0.06, 100, 700, 0.02), 0.8), 0.34)
@@ -153,7 +163,7 @@ def make_rewind():
     dur = 1.1
     n = int(SR * dur)
     out = silence(dur)
-    base = bandpass(noise(dur), 700, 2400)
+    base = bandpass(noise(dur), 500, 1700)
     for i in range(n):
         f = 60 + 70 * (i / n)                            # accelerating motor AM
         out[i] = base[i] * (0.5 + 0.5 * math.sin(2 * math.pi * f * i * (1 / SR))) * min(1, i / (SR * 0.08))
@@ -186,7 +196,7 @@ def make_photo_flip():
     """A print sliding across the stack."""
     dur = 0.22
     n = int(SR * dur)
-    swoosh = bandpass(noise(dur), 1200, 5200)
+    swoosh = bandpass(noise(dur), 800, 3000)
     out = []
     for i in range(n):
         p = i / n                                        # swell then release
@@ -199,8 +209,8 @@ def make_photo_flip():
 def make_envelope():
     """Prints sliding out of the lab envelope."""
     s = silence(0.55)
-    mix(s, gain(burst(0.3, 900, 4200, 0.12), 0.7), 0.0)
-    mix(s, gain(burst(0.18, 1400, 5200, 0.06), 0.5), 0.28)
+    mix(s, gain(burst(0.3, 700, 3000, 0.12), 0.6), 0.0)
+    mix(s, gain(burst(0.18, 900, 3400, 0.06), 0.4), 0.28)
     mix(s, click(0.3, 2800), 0.46)
     return s
 
@@ -217,16 +227,16 @@ def make_box_open():
 def main():
     out = sys.argv[1] if len(sys.argv) > 1 else "Revela/Resources/Sounds"
     os.makedirs(out, exist_ok=True)
-    write_wav(f"{out}/shutter.wav", make_shutter())
-    write_wav(f"{out}/wind_tick.wav", make_wind_tick(), peak=0.5)
-    write_wav(f"{out}/wind_throw.wav", make_wind_throw(), peak=0.7)
-    write_wav(f"{out}/film_load.wav", make_film_load(), peak=0.8)
-    write_wav(f"{out}/rewind.wav", make_rewind(), peak=0.7)
-    write_wav(f"{out}/fridge_open.wav", make_fridge_open(), peak=0.7)
-    write_wav(f"{out}/fridge_close.wav", make_fridge_close(), peak=0.8)
-    write_wav(f"{out}/photo_flip.wav", make_photo_flip(), peak=0.5)
-    write_wav(f"{out}/envelope.wav", make_envelope(), peak=0.6)
-    write_wav(f"{out}/box_open.wav", make_box_open(), peak=0.6)
+    write_wav(f"{out}/shutter.wav", make_shutter(), peak=0.62)
+    write_wav(f"{out}/wind_tick.wav", make_wind_tick(), peak=0.3)
+    write_wav(f"{out}/wind_throw.wav", make_wind_throw(), peak=0.5)
+    write_wav(f"{out}/film_load.wav", make_film_load(), peak=0.6)
+    write_wav(f"{out}/rewind.wav", make_rewind(), peak=0.5)
+    write_wav(f"{out}/fridge_open.wav", make_fridge_open(), peak=0.55)
+    write_wav(f"{out}/fridge_close.wav", make_fridge_close(), peak=0.6)
+    write_wav(f"{out}/photo_flip.wav", make_photo_flip(), peak=0.32)
+    write_wav(f"{out}/envelope.wav", make_envelope(), peak=0.42)
+    write_wav(f"{out}/box_open.wav", make_box_open(), peak=0.42)
 
 
 if __name__ == "__main__":

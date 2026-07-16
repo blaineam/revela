@@ -99,13 +99,6 @@ private struct FridgeBody: View {
             ZStack {
                 interior(size: geo.size)
                 door(size: geo.size)
-                    .rotation3DEffect(
-                        .degrees(doorOpen ? -104 : 0),
-                        axis: (x: 0, y: 1, z: 0),
-                        anchor: .leading,
-                        perspective: 0.32
-                    )
-                    .animation(.spring(duration: 0.7, bounce: 0.24), value: doorOpen)
             }
         }
         .aspectRatio(0.62, contentMode: .fit)
@@ -158,16 +151,12 @@ private struct FridgeBody: View {
     }
 
     private func door(size: CGSize) -> some View {
-        ZStack {
-            doorShell(size: size)
-            // Front furniture and the door's inner liner swap at the moment
-            // the door is edge-on, so magnets never ghost through the panel.
-            doorFront(size: size)
-                .opacity(doorOpen ? 0 : 1)
-            doorBack(size: size)
-                .opacity(doorOpen ? 1 : 0)
-        }
-        .animation(.linear(duration: 0.08).delay(0.26), value: doorOpen)
+        DoorFlip(
+            angle: doorOpen ? -104 : 0,
+            front: ZStack { doorShell(size: size); doorFront(size: size) },
+            back: doorBack(size: size)
+        )
+        .animation(.spring(duration: 0.7, bounce: 0.24), value: doorOpen)
         .compositingGroup()
         .shadow(color: .black.opacity(doorOpen ? 0.55 : 0.3),
                 radius: doorOpen ? 18 : 6, x: doorOpen ? 26 : 3, y: 6)
@@ -284,6 +273,33 @@ private struct FridgeBody: View {
                 .frame(width: size.width * 0.62, height: 9)
                 .shadow(color: .black.opacity(0.2), radius: 2, y: 2)
         }
+    }
+}
+
+/// A hinged door whose two faces swap exactly when the animated angle passes
+/// edge-on (90°) — from the viewer's point of view, never on a timer.
+/// `Animatable` conformance means `angle` is interpolated per frame.
+private struct DoorFlip<Front: View, Back: View>: View, Animatable {
+    var angle: Double        // 0 = closed … -104 = open
+    let front: Front
+    let back: Back
+
+    var animatableData: Double {
+        get { angle }
+        set { angle = newValue }
+    }
+
+    var body: some View {
+        ZStack {
+            front.opacity(angle > -90 ? 1 : 0)
+            back.opacity(angle <= -90 ? 1 : 0)
+        }
+        .rotation3DEffect(
+            .degrees(angle),
+            axis: (x: 0, y: 1, z: 0),
+            anchor: .leading,
+            perspective: 0.32
+        )
     }
 }
 

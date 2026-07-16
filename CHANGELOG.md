@@ -1,6 +1,11 @@
 # Changelog
 
 ## 0.2.1 — unreleased
+- Fridge door faces now swap exactly at the visual edge-on moment: the flip
+  is driven by the animated angle per frame (Animatable), not a timer — no
+  more early/late side-flip in either direction.
+- Sound palette softened: global lowpass + eased attacks, mellower clicks,
+  warmer paper swishes, peaks reduced across the board.
 - Camera body model: the interface is portrait-locked like a physical camera
   — rotate the phone and you're composing landscape through the same finder
   window; nothing re-layouts, and captures stay gravity-correct via the
