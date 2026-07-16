@@ -1,0 +1,183 @@
+import Foundation
+import SwiftUI
+@preconcurrency import UserNotifications
+
+/// Owns every roll and the files behind them.
+///
+/// Layout on disk (Documents/):
+///   rolls.json                     — all roll metadata
+///   rolls/<id>/latent-NN.heic      — capture as it came off the sensor
+///   rolls/<id>/frame-NN.heic       — developed frame
+@MainActor
+final class RollStore: ObservableObject {
+    @Published private(set) var rolls: [Roll] = []
+    @Published private(set) var developingRollIDs: Set<UUID> = []
+
+    /// The roll currently in the camera, if any.
+    var currentRoll: Roll? { rolls.first { $0.status == .loaded } }
+
+    private let fm = FileManager.default
+    private var docs: URL { fm.urls(for: .documentDirectory, in: .userDomainMask)[0] }
+    private var indexURL: URL { docs.appendingPathComponent("rolls.json") }
+    private func rollDir(_ id: UUID) -> URL { docs.appendingPathComponent("rolls/\(id.uuidString)") }
+
+    func latentURL(_ roll: Roll, index: Int) -> URL {
+        rollDir(roll.id).appendingPathComponent(String(format: "latent-%02d.heic", index))
+    }
+    func frameURL(_ roll: Roll, index: Int) -> URL {
+        rollDir(roll.id).appendingPathComponent(String(format: "frame-%02d.heic", index))
+    }
+
+    init() {
+        load()
+    }
+
+    // MARK: - Lifecycle
+
+    func load() {
+        guard let data = try? Data(contentsOf: indexURL),
+              let decoded = try? JSONDecoder().decode([Roll].self, from: data) else { return }
+        rolls = decoded
+    }
+
+    private func save() {
+        guard let data = try? JSONEncoder().encode(rolls) else { return }
+        try? data.write(to: indexURL, options: .atomic)
+    }
+
+    private func update(_ roll: Roll) {
+        if let i = rolls.firstIndex(where: { $0.id == roll.id }) {
+            rolls[i] = roll
+        } else {
+            rolls.insert(roll, at: 0)
+        }
+        save()
+    }
+
+    // MARK: - The ritual
+
+    /// Load a fresh roll into the camera. One roll at a time — always.
+    func loadRoll(stock: FilmStock, capacity: Int, honest: Bool, service: LabService) {
+        guard currentRoll == nil else { return }
+        let roll = Roll.new(stock: stock, capacity: capacity, honest: honest, service: service)
+        try? fm.createDirectory(at: rollDir(roll.id), withIntermediateDirectories: true)
+        update(roll)
+    }
+
+    /// Store a capture on the current roll. Returns the updated roll, or nil
+    /// if there is no roll or it is already full.
+    @discardableResult
+    func recordCapture(_ data: Data) -> Roll? {
+        guard var roll = currentRoll, !roll.isFull else { return nil }
+        let frame = Frame(id: UUID(), index: roll.shotsUsed + 1, capturedAt: Date())
+        do {
+            try data.write(to: latentURL(roll, index: frame.index), options: .atomic)
+        } catch {
+            return nil
+        }
+        roll.frames.append(frame)
+        update(roll)
+        if roll.isFull {
+            dropOff(roll)
+        }
+        return roll
+    }
+
+    /// Rewind early. Unshot frames are surrendered; the roll goes in anyway.
+    func rewindEarly() {
+        guard let roll = currentRoll else { return }
+        if roll.frames.isEmpty {
+            // Nothing exposed — quietly put the roll back in the fridge.
+            try? fm.removeItem(at: rollDir(roll.id))
+            rolls.removeAll { $0.id == roll.id }
+            save()
+            return
+        }
+        dropOff(roll)
+    }
+
+    private func dropOff(_ roll: Roll) {
+        var roll = roll
+        if roll.honest {
+            let ready = Date().addingTimeInterval(roll.service.interval)
+            roll.status = .atLab(ready: ready)
+            update(roll)
+            scheduleRevealNotification(for: roll, at: ready)
+        } else {
+            roll.status = .atLab(ready: Date())
+            update(roll)
+            developIfReady()
+        }
+    }
+
+    /// Develop every roll whose time has come. Called on launch, foreground,
+    /// and after drop-off.
+    func developIfReady() {
+        for roll in rolls where roll.isReadyToReveal && !developingRollIDs.contains(roll.id) {
+            developingRollIDs.insert(roll.id)
+            let store = self
+            Task.detached(priority: .userInitiated) {
+                await store.develop(roll)
+            }
+        }
+    }
+
+    private func develop(_ roll: Roll) async {
+        let stock = roll.stock
+        var developedCount = 0
+        for frame in roll.frames {
+            let latent = latentURL(roll, index: frame.index)
+            let out = frameURL(roll, index: frame.index)
+            if fm.fileExists(atPath: out.path) { developedCount += 1; continue }
+            guard let data = try? Data(contentsOf: latent) else { continue }
+            let rendered = await Task.detached(priority: .userInitiated) {
+                FilmRenderer.shared.develop(latent: data, stock: stock)
+            }.value
+            if let rendered {
+                try? rendered.write(to: out, options: .atomic)
+                developedCount += 1
+            }
+        }
+        var done = roll
+        done.status = .developed
+        update(done)
+        developingRollIDs.remove(roll.id)
+
+        // Deliver to the photo library, one album per roll.
+        let urls = roll.frames.map { frameURL(roll, index: $0.index) }.filter { fm.fileExists(atPath: $0.path) }
+        let albumName = "Revela · \(stock.name)"
+        PhotoSaver.save(urls: urls, toAlbum: albumName)
+        _ = developedCount
+    }
+
+    // MARK: - Reveal day notification
+
+    private func scheduleRevealNotification(for roll: Roll, at date: Date) {
+        let center = UNUserNotificationCenter.current()
+        center.requestAuthorization(options: [.alert, .sound]) { granted, _ in
+            guard granted else { return }
+            let content = UNMutableNotificationContent()
+            content.title = "Your roll is ready."
+            content.body = "\(roll.stock.name) · \(roll.shotsUsed) frames, back from the lab."
+            content.sound = .default
+            let trigger = UNTimeIntervalNotificationTrigger(
+                timeInterval: max(1, date.timeIntervalSinceNow), repeats: false)
+            let request = UNNotificationRequest(
+                identifier: "reveal-\(roll.id.uuidString)", content: content, trigger: trigger)
+            center.add(request)
+        }
+    }
+
+    #if DEBUG
+    /// Dev bypass: collapse the wait for a roll at the lab.
+    func labMagic() {
+        for i in rolls.indices {
+            if case .atLab = rolls[i].status {
+                rolls[i].status = .atLab(ready: Date())
+            }
+        }
+        save()
+        developIfReady()
+    }
+    #endif
+}

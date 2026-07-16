@@ -1,0 +1,157 @@
+import Foundation
+import CoreImage
+import CoreImage.CIFilterBuiltins
+#if canImport(UIKit)
+import UIKit
+#endif
+
+/// Develops a latent capture into a finished frame.
+///
+/// Order matters and mirrors the physical process: color response (the
+/// emulsion) → halation (light misbehaving inside the film base) → grain
+/// (the developed silver) → optics (the camera around the film).
+final class FilmRenderer {
+    static let shared = FilmRenderer()
+
+    private let context: CIContext
+    private let colorSpace = CGColorSpace(name: CGColorSpace.sRGB)!
+
+    private init() {
+        context = CIContext(options: [
+            .cacheIntermediates: false,
+            .name: "RevelaLab",
+        ])
+    }
+
+    /// Renders latent capture data (HEIF/JPEG bytes as they came off the
+    /// sensor) through a stock. Returns HEIF data of the developed frame at
+    /// full capture resolution.
+    func develop(latent data: Data, stock: FilmStock) -> Data? {
+        guard var image = CIImage(data: data, options: [.applyOrientationProperty: true]) else {
+            return nil
+        }
+        image = image.transformed(by: .init(translationX: -image.extent.origin.x,
+                                            y: -image.extent.origin.y))
+        let developed = apply(stock: stock, to: image)
+        return context.heifRepresentation(
+            of: developed,
+            format: .RGBA8,
+            colorSpace: colorSpace,
+            options: [CIImageRepresentationOption(rawValue: kCGImageDestinationLossyCompressionQuality as String): 0.92]
+        )
+    }
+
+    /// Full pipeline on a CIImage. Also used for thumbnails and, later, Lab Mode.
+    func apply(stock: FilmStock, to input: CIImage) -> CIImage {
+        var image = input
+
+        // 1. Emulsion: the baked characteristic-curve cube.
+        let cube = CIFilter.colorCubeWithColorSpace()
+        cube.inputImage = image
+        cube.cubeDimension = Float(CubeBuilder.dimension)
+        cube.cubeData = CubeBuilder.cubeData(for: stock)
+        cube.colorSpace = colorSpace
+        image = cube.outputImage ?? image
+
+        // Scale spatial effects relative to a 4032px-wide reference frame.
+        let scale = max(image.extent.width, image.extent.height) / 4032.0
+
+        // 2. Halation: bright highlights bleed red through the base.
+        if stock.halation > 0.01 {
+            image = halation(image, strength: stock.halation, scale: scale)
+        }
+
+        // 3. Grain: monochrome plate, soft-light blended.
+        if stock.grainAmount > 0.01 {
+            image = grain(image, amount: stock.grainAmount, size: stock.grainSize, scale: scale)
+        }
+
+        // 4. Optics: vignette.
+        if stock.vignette > 0.01 {
+            let vig = CIFilter.vignette()
+            vig.inputImage = image
+            vig.intensity = Float(stock.vignette * 1.4)
+            vig.radius = Float(1.6)
+            image = (vig.outputImage ?? image).cropped(to: input.extent)
+        }
+
+        return image.cropped(to: input.extent)
+    }
+
+    func halation(_ image: CIImage, strength: Double, scale: CGFloat) -> CIImage {
+        // Isolate energy above the knee, then let it glow red-orange.
+        let knee = CIFilter.colorMatrix()
+        knee.inputImage = image
+        let gain: CGFloat = 3.0
+        knee.rVector = CIVector(x: gain, y: 0, z: 0, w: 0)
+        knee.gVector = CIVector(x: 0, y: gain, z: 0, w: 0)
+        knee.bVector = CIVector(x: 0, y: 0, z: gain, w: 0)
+        knee.biasVector = CIVector(x: -gain + 1.15, y: -gain + 1.15, z: -gain + 1.15, w: 0)
+        guard var glow = knee.outputImage else { return image }
+        glow = glow.applyingFilter("CIColorClamp", parameters: [
+            "inputMinComponents": CIVector(x: 0, y: 0, z: 0, w: 0),
+            "inputMaxComponents": CIVector(x: 1, y: 1, z: 1, w: 1),
+        ])
+
+        let blur = CIFilter.gaussianBlur()
+        blur.inputImage = glow
+        blur.radius = Float(28 * scale)
+        guard let blurred = blur.outputImage else { return image }
+
+        let tintFilter = CIFilter.colorMatrix()
+        tintFilter.inputImage = blurred
+        let s = CGFloat(strength)
+        tintFilter.rVector = CIVector(x: 0.9 * s, y: 0, z: 0, w: 0)
+        tintFilter.gVector = CIVector(x: 0, y: 0.22 * s, z: 0, w: 0)
+        tintFilter.bVector = CIVector(x: 0, y: 0, z: 0.08 * s, w: 0)
+        guard let tinted = tintFilter.outputImage else { return image }
+
+        let add = CIFilter.additionCompositing()
+        add.inputImage = tinted.cropped(to: image.extent)
+        add.backgroundImage = image
+        // Addition sums alpha as well (1+1=2), which poisons every blend
+        // downstream of it — pin it back to opaque.
+        return add.outputImage?.settingAlphaOne(in: image.extent) ?? image
+    }
+
+    func grain(_ image: CIImage, amount: Double, size: Double, scale: CGFloat) -> CIImage {
+        guard let noise = CIFilter.randomGenerator().outputImage else { return image }
+
+        var plate = noise
+            .applyingFilter("CIColorControls", parameters: [
+                kCIInputSaturationKey: 0,
+                kCIInputContrastKey: 1.0,
+            ])
+        let radius = max(0.4, size * scale)
+        plate = plate.applyingFilter("CIGaussianBlur", parameters: [kCIInputRadiusKey: radius])
+
+        // Center the plate on 0.5 gray, scaled by amount, then soft-light it in.
+        let a = CGFloat(amount) * 0.9
+        plate = plate.applyingFilter("CIColorMatrix", parameters: [
+            "inputRVector": CIVector(x: a, y: 0, z: 0, w: 0),
+            "inputGVector": CIVector(x: a, y: 0, z: 0, w: 0),
+            "inputBVector": CIVector(x: a, y: 0, z: 0, w: 0),
+            // Alpha must come out exactly 1 (zero the row, bias w by 1) or the
+            // soft-light blend goes off the rails in premultiplied space.
+            "inputAVector": CIVector(x: 0, y: 0, z: 0, w: 0),
+            "inputBiasVector": CIVector(x: 0.5 - a / 2, y: 0.5 - a / 2, z: 0.5 - a / 2, w: 1),
+        ])
+        plate = plate.cropped(to: image.extent)
+
+        let blend = CIFilter.softLightBlendMode()
+        blend.inputImage = plate
+        blend.backgroundImage = image
+        return blend.outputImage ?? image
+    }
+
+    #if canImport(UIKit)
+    /// Small preview render for gallery thumbnails and the fridge.
+    func thumbnail(from developedData: Data, maxDimension: CGFloat = 480) -> UIImage? {
+        guard let image = CIImage(data: developedData, options: [.applyOrientationProperty: true]) else { return nil }
+        let factor = maxDimension / max(image.extent.width, image.extent.height)
+        let scaled = image.transformed(by: .init(scaleX: factor, y: factor))
+        guard let cg = context.createCGImage(scaled, from: scaled.extent) else { return nil }
+        return UIImage(cgImage: cg)
+    }
+    #endif
+}
