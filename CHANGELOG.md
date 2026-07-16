@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.2.1 — unreleased
+- Fidelity: 48 MP via Apple ProRAW (plain Bayer RAW is API-capped at 12 MP);
+  still developed with the neutral render so the film curve stays in charge.
+  Priority: ProRAW 48 → Bayer 12 → HEIF. Latent DNGs (~75 MB each) are
+  recycled after develop; the developed frame keeps full resolution.
+- Recipes v2.5: dialed texture back from v2 (grain ×0.62, bloom ×0.6,
+  vignette ×0.85, gentler S-curve) — nostalgia without the costume.
+- Fridge door: raised era panel, chrome trim, and a real inner liner with
+  door racks of spare canisters; front furniture crossfades at the edge-on
+  moment so the magnet no longer ghosts through an open door. Deeper shadow.
+- Finder is now 2:3 portrait when held upright, 3:2 in landscape.
+- RAW captures now respect EXIF orientation at develop (CIRAWFilter ignores
+  it; read from the DNG container).
+- Prints are physical about orientation: portrait shots lie sideways in the
+  stack, turn upright when they reach the top, and lie back down when tucked
+  away. Flick gesture axes stay screen-aligned while rotated.
+
 ## 0.2.0 — unreleased · "the experience pass"
 - The Kitchen replaces utility sheets: an interactive fridge whose door swings
   open (seal-pop sound, interior lamp) revealing film boxes on glass shelves;

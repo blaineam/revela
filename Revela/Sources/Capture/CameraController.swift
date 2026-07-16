@@ -104,6 +104,12 @@ final class CameraController: NSObject, ObservableObject {
         if session.canAddOutput(photoOutput) {
             session.addOutput(photoOutput)
             photoOutput.maxPhotoQualityPrioritization = .quality
+            // ProRAW is the only 48 MP RAW path — plain Bayer RAW is capped
+            // at 12 MP by the API. ProRAW DNGs are still linear scene data;
+            // our neutral CIRAWFilter render keeps the film curve in charge.
+            if photoOutput.isAppleProRAWSupported {
+                photoOutput.isAppleProRAWEnabled = true
+            }
             if let biggest = camera.activeFormat.supportedMaxPhotoDimensions.last {
                 photoOutput.maxPhotoDimensions = biggest
             }
@@ -116,14 +122,22 @@ final class CameraController: NSObject, ObservableObject {
     func capture(completion: @escaping (Capture?) -> Void) {
         sessionQueue.async { [self] in
             let settings: AVCapturePhotoSettings
-            let bayer = photoOutput.availableRawPhotoPixelFormatTypes.first {
-                AVCapturePhotoOutput.isBayerRAWPixelFormat($0)
-            }
-            if let bayer {
-                if photoOutput.availablePhotoCodecTypes.contains(.hevc) {
-                    settings = AVCapturePhotoSettings(
-                        rawPixelFormatType: bayer,
-                        processedFormat: [AVVideoCodecKey: AVVideoCodecType.hevc])
+            let rawTypes = photoOutput.availableRawPhotoPixelFormatTypes
+            let proRaw = rawTypes.first { AVCapturePhotoOutput.isAppleProRAWPixelFormat($0) }
+            let bayer = rawTypes.first { AVCapturePhotoOutput.isBayerRAWPixelFormat($0) }
+            let hevc: [String: Any]? = photoOutput.availablePhotoCodecTypes.contains(.hevc)
+                ? [AVVideoCodecKey: AVVideoCodecType.hevc] : nil
+
+            if let proRaw {
+                if let hevc {
+                    settings = AVCapturePhotoSettings(rawPixelFormatType: proRaw, processedFormat: hevc)
+                } else {
+                    settings = AVCapturePhotoSettings(rawPixelFormatType: proRaw)
+                }
+                settings.photoQualityPrioritization = .balanced
+            } else if let bayer {
+                if let hevc {
+                    settings = AVCapturePhotoSettings(rawPixelFormatType: bayer, processedFormat: hevc)
                 } else {
                     settings = AVCapturePhotoSettings(rawPixelFormatType: bayer)
                 }

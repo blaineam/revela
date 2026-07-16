@@ -47,7 +47,16 @@ final class FilmRenderer {
             raw.boostAmount = 0            // no adaptive "look" — flat, honest response
             raw.localToneMapAmount = 0     // no HDR local tone mapping
             if raw.isSharpnessSupported { raw.sharpnessAmount = 0 }
-            if let out = raw.outputImage { return out }
+            if var out = raw.outputImage {
+                // CIRAWFilter ignores the DNG's EXIF orientation — read it
+                // from the container so captures stand up the right way.
+                if let source = CGImageSourceCreateWithData(data as CFData, nil),
+                   let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+                   let exif = props[kCGImagePropertyOrientation] as? UInt32, exif != 1 {
+                    out = out.oriented(forExifOrientation: Int32(exif))
+                }
+                return out
+            }
         }
         return CIImage(data: data, options: [.applyOrientationProperty: true])
     }

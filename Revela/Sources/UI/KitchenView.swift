@@ -158,6 +158,28 @@ private struct FridgeBody: View {
     }
 
     private func door(size: CGSize) -> some View {
+        ZStack {
+            doorShell(size: size)
+            // Front furniture and the door's inner liner swap at the moment
+            // the door is edge-on, so magnets never ghost through the panel.
+            doorFront(size: size)
+                .opacity(doorOpen ? 0 : 1)
+            doorBack(size: size)
+                .opacity(doorOpen ? 1 : 0)
+        }
+        .animation(.linear(duration: 0.08).delay(0.26), value: doorOpen)
+        .compositingGroup()
+        .shadow(color: .black.opacity(doorOpen ? 0.55 : 0.3),
+                radius: doorOpen ? 18 : 6, x: doorOpen ? 26 : 3, y: 6)
+        .contentShape(RoundedRectangle(cornerRadius: 22))
+        .onTapGesture {
+            doorOpen.toggle()
+            SoundEngine.shared.play(doorOpen ? .fridgeOpen : .fridgeClose)
+            Haptics.advance()
+        }
+    }
+
+    private func doorShell(size: CGSize) -> some View {
         RoundedRectangle(cornerRadius: 22)
             .fill(
                 LinearGradient(colors: [mint, mintDark],
@@ -166,43 +188,102 @@ private struct FridgeBody: View {
             .overlay {
                 RoundedRectangle(cornerRadius: 22)
                     .strokeBorder(
-                        LinearGradient(colors: [.white.opacity(0.5), .black.opacity(0.25)],
+                        LinearGradient(colors: [.white.opacity(0.5), .black.opacity(0.3)],
                                        startPoint: .top, endPoint: .bottom),
-                        lineWidth: 2)
+                        lineWidth: 2.5)
             }
-            .overlay(alignment: .trailing) {
-                // Chrome handle
-                Capsule()
-                    .fill(LinearGradient(colors: [Color(white: 0.95), Color(white: 0.55)],
-                                         startPoint: .leading, endPoint: .trailing))
-                    .frame(width: 11, height: size.height * 0.34)
-                    .shadow(color: .black.opacity(0.35), radius: 3, x: 2, y: 2)
-                    .padding(.trailing, 14)
+    }
+
+    private func doorFront(size: CGSize) -> some View {
+        ZStack {
+            // Raised era panel: light catches the top edge, shadow pools below.
+            RoundedRectangle(cornerRadius: 16)
+                .fill(
+                    LinearGradient(colors: [mint.opacity(0.0), .white.opacity(0.10)],
+                                   startPoint: .top, endPoint: .bottom)
+                )
+                .overlay {
+                    RoundedRectangle(cornerRadius: 16)
+                        .strokeBorder(
+                            LinearGradient(colors: [.black.opacity(0.18), .white.opacity(0.45)],
+                                           startPoint: .top, endPoint: .bottom),
+                            lineWidth: 2)
+                        .blur(radius: 0.4)
+                }
+                .padding(EdgeInsets(top: size.height * 0.055, leading: size.width * 0.09,
+                                    bottom: size.height * 0.055, trailing: size.width * 0.09))
+
+            // Chrome trim line across the upper panel
+            Capsule()
+                .fill(LinearGradient(colors: [Color(white: 0.96), Color(white: 0.6)],
+                                     startPoint: .top, endPoint: .bottom))
+                .frame(height: 5)
+                .padding(.horizontal, size.width * 0.14)
+                .offset(y: -size.height * 0.285)
+                .shadow(color: .black.opacity(0.25), radius: 1, y: 1)
+
+            // Chrome script badge
+            Text("REVELA")
+                .font(Theme.display(size.width * 0.085))
+                .foregroundStyle(
+                    LinearGradient(colors: [Color(white: 0.98), Color(white: 0.62)],
+                                   startPoint: .top, endPoint: .bottom)
+                )
+                .shadow(color: .black.opacity(0.35), radius: 1, y: 1.2)
+                .offset(y: -size.height * 0.37)
+
+            // A little instant-photo magnet
+            PolaroidMagnet()
+                .rotationEffect(.degrees(-7))
+                .offset(x: -size.width * 0.24, y: -size.height * 0.12)
+
+            // Chrome handle, hinge side opposite
+            Capsule()
+                .fill(LinearGradient(colors: [Color(white: 0.95), Color(white: 0.55)],
+                                     startPoint: .leading, endPoint: .trailing))
+                .frame(width: 12, height: size.height * 0.34)
+                .shadow(color: .black.opacity(0.4), radius: 3, x: 2, y: 3)
+                .offset(x: size.width / 2 - 20)
+        }
+    }
+
+    /// The inside of the door: cream liner with racks of spare canisters.
+    /// Mirrored so it reads correctly once the door has swung around.
+    private func doorBack(size: CGSize) -> some View {
+        RoundedRectangle(cornerRadius: 22)
+            .fill(Color(red: 0.91, green: 0.89, blue: 0.82))
+            .overlay {
+                VStack(spacing: size.height * 0.16) {
+                    doorRack(size: size)
+                    doorRack(size: size)
+                }
+                .offset(y: size.height * 0.12)
             }
-            .overlay(alignment: .top) {
-                // Chrome script badge
-                Text("REVELA")
-                    .font(Theme.display(size.width * 0.09))
-                    .foregroundStyle(
-                        LinearGradient(colors: [Color(white: 0.98), Color(white: 0.62)],
-                                       startPoint: .top, endPoint: .bottom)
-                    )
-                    .shadow(color: .black.opacity(0.3), radius: 1, y: 1)
-                    .padding(.top, size.height * 0.1)
+            .overlay {
+                RoundedRectangle(cornerRadius: 22)
+                    .strokeBorder(Color.black.opacity(0.15), lineWidth: 2)
             }
-            .overlay(alignment: .topLeading) {
-                // A little instant-photo magnet
-                PolaroidMagnet()
-                    .rotationEffect(.degrees(-7))
-                    .padding(.leading, size.width * 0.14)
-                    .padding(.top, size.height * 0.26)
+            .clipShape(RoundedRectangle(cornerRadius: 22))
+            .scaleEffect(x: -1)
+    }
+
+    private func doorRack(size: CGSize) -> some View {
+        VStack(spacing: -7) {
+            HStack(spacing: 12) {
+                ForEach(0..<3, id: \.self) { _ in
+                    // Spare 35mm canisters riding in the door
+                    RoundedRectangle(cornerRadius: 4)
+                        .fill(LinearGradient(colors: [Color(white: 0.35), Color(white: 0.75), Color(white: 0.3)],
+                                             startPoint: .leading, endPoint: .trailing))
+                        .frame(width: 20, height: 30)
+                }
             }
-            .contentShape(RoundedRectangle(cornerRadius: 22))
-            .onTapGesture {
-                doorOpen.toggle()
-                SoundEngine.shared.play(doorOpen ? .fridgeOpen : .fridgeClose)
-                Haptics.advance()
-            }
+            RoundedRectangle(cornerRadius: 3)
+                .fill(LinearGradient(colors: [Color(white: 0.85), Color(white: 0.6)],
+                                     startPoint: .top, endPoint: .bottom))
+                .frame(width: size.width * 0.62, height: 9)
+                .shadow(color: .black.opacity(0.2), radius: 2, y: 2)
+        }
     }
 }
 

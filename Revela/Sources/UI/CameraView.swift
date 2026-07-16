@@ -7,6 +7,12 @@ struct CameraView: View {
     @ObservedObject var camera: CameraController
     let roll: Roll
 
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
+    /// 35mm frame: 2:3 held upright, 3:2 held wide.
+    private var finderAspect: CGFloat {
+        verticalSizeClass == .compact ? 3.0 / 2.0 : 2.0 / 3.0
+    }
+
     @State private var showKitchen = false
     @State private var confirmRewind = false
     @State private var shutterFlash = false
@@ -153,7 +159,7 @@ struct CameraView: View {
             }
             .allowsHitTesting(false)
         }
-        .aspectRatio(3 / 2, contentMode: .fit)
+        .aspectRatio(finderAspect, contentMode: .fit)
         .clipShape(RoundedRectangle(cornerRadius: 3))
         .overlay {
             // Bevel: dark outer, light inner — the window is *inset*.

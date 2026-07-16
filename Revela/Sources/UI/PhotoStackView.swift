@@ -29,7 +29,7 @@ struct PhotoStackView: View {
                     ForEach(visible, id: \.element.id) { pair in
                         let (i, frame) = pair
                         let isTop = frame.id == order.last?.id
-                        PrintView(roll: roll, frame: frame)
+                        PrintView(roll: roll, frame: frame, isTop: isTop)
                             .rotationEffect(.degrees(jitter(frame)))
                             .offset(y: CGFloat(visible.count - 1 - i) * -3)
                             .offset(isTop ? dragOffset : .zero)
@@ -100,7 +100,7 @@ struct PhotoStackView: View {
     }
 
     private func dragGesture(_ frame: Frame) -> some Gesture {
-        DragGesture()
+        DragGesture(coordinateSpace: .global)
             .onChanged { value in
                 dragOffset = value.translation
             }
@@ -135,25 +135,46 @@ struct PhotoStackView: View {
 }
 
 /// One print: white border, image, a penciled caption on the bottom margin.
+///
+/// The lab prints every frame on landscape paper — portrait shots lie on
+/// their side in the box, exactly like real prints. When a portrait print
+/// reaches the top of the stack it turns upright in your hand, and lies back
+/// down as it's tucked away.
 struct PrintView: View {
     @EnvironmentObject private var store: RollStore
     let roll: Roll
     let frame: Frame
+    var isTop: Bool = false
     @State private var image: UIImage?
+    @State private var isPortrait = false
+
+    private let paperWidth: CGFloat = 330
+    private var imageWidth: CGFloat { paperWidth - 20 }
+    private var imageHeight: CGFloat { imageWidth * 2 / 3 }
 
     var body: some View {
         VStack(spacing: 0) {
             ZStack {
                 Rectangle().fill(Color(white: 0.12))
                 if let image {
-                    Image(uiImage: image)
-                        .resizable()
-                        .scaledToFill()
+                    if isPortrait {
+                        // Portrait shot on landscape paper: lying on its side.
+                        Image(uiImage: image)
+                            .resizable()
+                            .scaledToFill()
+                            .frame(width: imageHeight, height: imageWidth)
+                            .clipped()
+                            .rotationEffect(.degrees(-90))
+                    } else {
+                        Image(uiImage: image)
+                            .resizable()
+                            .scaledToFill()
+                    }
                 } else {
                     ProgressView().tint(Theme.amber)
                 }
             }
-            .aspectRatio(3 / 2, contentMode: .fit)
+            .frame(width: imageWidth, height: imageHeight)
             .clipped()
 
             HStack {
@@ -169,13 +190,19 @@ struct PrintView: View {
         }
         .padding(10)
         .background(Color(red: 0.96, green: 0.95, blue: 0.91))
-        .frame(width: 330)
+        .frame(width: paperWidth)
+        .rotationEffect(.degrees(isPortrait && isTop ? 90 : 0))
+        .animation(.spring(duration: 0.45, bounce: 0.2), value: isTop)
         .task {
             guard image == nil else { return }
             let url = store.frameURL(roll, index: frame.index)
-            image = await Task.detached {
+            let loaded = await Task.detached {
                 ImageLoading.downsampled(url: url, maxDimension: 700)
             }.value
+            if let loaded {
+                image = loaded
+                isPortrait = loaded.size.height > loaded.size.width
+            }
         }
     }
 }

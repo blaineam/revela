@@ -139,6 +139,9 @@ final class RollStore: ObservableObject {
             if let rendered {
                 try? rendered.write(to: out, options: .atomic)
                 developedCount += 1
+                // The negative served its purpose — a 48 MP ProRAW latent is
+                // ~75 MB, and the developed frame keeps full resolution.
+                try? fm.removeItem(at: latent)
             }
         }
         var done = roll
