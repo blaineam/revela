@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.2.0 — unreleased · "the experience pass"
+- The Kitchen replaces utility sheets: an interactive fridge whose door swings
+  open (seal-pop sound, interior lamp) revealing film boxes on glass shelves;
+  swipe up to the shelf above, where developed rolls sit as labeled photo
+  boxes and lab rolls as stamped envelopes.
+- Photo boxes open onto a felt tabletop: a physical stack of bordered prints
+  with penciled captions — flick the top print and it slides off and tucks
+  under the stack; tap to hold it close with pinch-zoom and pan.
+- Sound design v1: fully procedural mechanical palette (scripts/make_sounds.py)
+  — shutter thwack, sprocket ticks, lever throw, foil-and-canister load,
+  rewind whir, fridge seal, print slides, box lids — wired to every ritual
+  moment alongside haptics. Ambient audio session; respects the mute switch.
+- Camera body reskin: brushed-metal top plate with rewind crank, engraved
+  wordmark, honest-roll lamp, mechanical frame-counter window; pebbled
+  leatherette skin; inset bevelled finder with vignette and bright-lines.
+- Launches straight to the camera when film is loaded; the kitchen otherwise.
+- Audio session setup moved off the main thread (faster first frame).
+
 ## 0.1.1 — unreleased
 - Fix crash on shutter with RAW: Bayer RAW capture only supports .speed
   quality prioritization; .balanced made AVCapturePhotoSettings throw.

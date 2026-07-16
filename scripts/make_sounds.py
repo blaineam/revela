@@ -1,0 +1,233 @@
+#!/usr/bin/env python3
+"""Synthesizes Revela's mechanical sound palette into WAV assets.
+
+Every sound is procedural — filtered noise bursts, pings, and AM motors —
+so the palette can be regenerated and tuned from code. Run:
+    python3 scripts/make_sounds.py Revela/Resources/Sounds
+"""
+import math
+import os
+import random
+import struct
+import sys
+import wave
+
+SR = 44100
+random.seed(1974)  # instant film year; deterministic assets
+
+
+def silence(dur):
+    return [0.0] * int(SR * dur)
+
+
+def mix(base, addition, at=0.0):
+    start = int(SR * at)
+    need = start + len(addition) - len(base)
+    if need > 0:
+        base.extend([0.0] * need)
+    for i, v in enumerate(addition):
+        base[start + i] += v
+    return base
+
+
+def env_exp(n, decay):
+    """Exponential decay envelope over n samples."""
+    return [math.exp(-i / (SR * decay)) for i in range(n)]
+
+
+def noise(dur):
+    return [random.uniform(-1, 1) for _ in range(int(SR * dur))]
+
+
+def lowpass(samples, cutoff):
+    """One-pole lowpass."""
+    out = []
+    alpha = 1 - math.exp(-2 * math.pi * cutoff / SR)
+    y = 0.0
+    for x in samples:
+        y += alpha * (x - y)
+        out.append(y)
+    return out
+
+
+def highpass(samples, cutoff):
+    lp = lowpass(samples, cutoff)
+    return [x - l for x, l in zip(samples, lp)]
+
+
+def bandpass(samples, low, high):
+    return highpass(lowpass(samples, high), low)
+
+
+def ping(freq, dur, decay):
+    n = int(SR * dur)
+    e = env_exp(n, decay)
+    return [math.sin(2 * math.pi * freq * i / SR) * e[i] for i in range(n)]
+
+
+def burst(dur, low, high, decay):
+    n = int(SR * dur)
+    e = env_exp(n, decay)
+    b = bandpass(noise(dur), low, high)
+    return [b[i] * e[i] for i in range(n)]
+
+
+def gain(samples, g):
+    return [s * g for s in samples]
+
+
+def write_wav(path, samples, peak=0.9):
+    m = max(1e-9, max(abs(s) for s in samples))
+    scale = peak / m
+    with wave.open(path, "w") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(SR)
+        frames = b"".join(
+            struct.pack("<h", int(max(-1, min(1, s * scale)) * 32767))
+            for s in samples
+        )
+        w.writeframes(frames)
+    print("wrote", path)
+
+
+def click(strength=1.0, tone=2400.0):
+    """A tight mechanical click: impulse + tiny ring."""
+    c = burst(0.012, 800, 6000, 0.004)
+    c = mix(c, gain(ping(tone, 0.03, 0.006), 0.4))
+    return gain(c, strength)
+
+
+def make_shutter():
+    """Cloth shutter thwack with mirror slap: two-part mechanical impact."""
+    s = silence(0.16)
+    mix(s, click(1.0, 1800), 0.0)                       # curtain release
+    mix(s, gain(burst(0.09, 120, 900, 0.02), 1.2), 0.004)  # body thump
+    mix(s, gain(ping(140, 0.09, 0.03), 0.5), 0.004)     # low knock
+    mix(s, click(0.7, 2600), 0.055)                     # mirror return
+    mix(s, gain(burst(0.05, 200, 1200, 0.012), 0.5), 0.055)
+    return s
+
+
+def make_wind_tick():
+    """One sprocket detent."""
+    s = silence(0.035)
+    mix(s, click(0.8, 3000), 0.0)
+    mix(s, gain(ping(420, 0.02, 0.008), 0.25), 0.001)
+    return s
+
+
+def make_wind_throw():
+    """Full lever throw: accelerating ratchet over gear texture."""
+    s = silence(0.4)
+    t = 0.0
+    step = 0.075
+    for i in range(6):
+        mix(s, click(0.5 + i * 0.08, 2800 + i * 120), t)
+        t += step
+        step *= 0.82
+    gear = gain(bandpass(noise(0.34), 900, 2600), 0.12)
+    am = [gear[i] * (0.6 + 0.4 * math.sin(2 * math.pi * 46 * i / SR)) for i in range(len(gear))]
+    mix(s, am, 0.02)
+    mix(s, gain(ping(180, 0.06, 0.02), 0.4), 0.34)      # end stop
+    return s
+
+
+def make_film_load():
+    """Foil crinkle, canister drop, leader thunk."""
+    s = silence(0.8)
+    crinkle = silence(0.3)
+    for _ in range(26):                                  # random micro-crackles
+        at = random.uniform(0, 0.26)
+        mix(crinkle, gain(burst(0.012, 1500, 7000, 0.003), random.uniform(0.2, 0.7)), at)
+    mix(s, crinkle, 0.0)
+    mix(s, gain(ping(110, 0.12, 0.04), 0.9), 0.34)      # canister drop
+    mix(s, gain(burst(0.06, 100, 700, 0.02), 0.8), 0.34)
+    mix(s, click(0.9, 1400), 0.52)                       # leader catch
+    mix(s, gain(burst(0.09, 400, 2000, 0.03), 0.35), 0.55)  # first wind
+    return s
+
+
+def make_rewind():
+    """Crank whir rising in pitch, then the tail snaps free."""
+    dur = 1.1
+    n = int(SR * dur)
+    out = silence(dur)
+    base = bandpass(noise(dur), 700, 2400)
+    for i in range(n):
+        f = 60 + 70 * (i / n)                            # accelerating motor AM
+        out[i] = base[i] * (0.5 + 0.5 * math.sin(2 * math.pi * f * i * (1 / SR))) * min(1, i / (SR * 0.08))
+    fade = int(SR * 0.15)
+    for i in range(fade):
+        out[n - 1 - i] *= i / fade
+    mix(out, click(0.9, 2000), dur - 0.09)               # tail snap
+    mix(out, gain(ping(150, 0.07, 0.02), 0.5), dur - 0.085)
+    return out
+
+
+def make_fridge_open():
+    """Magnetic seal pop and a breath of suction."""
+    s = silence(0.4)
+    mix(s, gain(ping(70, 0.12, 0.05), 1.0), 0.0)
+    mix(s, gain(burst(0.05, 150, 900, 0.02), 0.8), 0.005)
+    mix(s, gain(burst(0.25, 300, 1400, 0.1), 0.18), 0.05)  # suction breath
+    return s
+
+
+def make_fridge_close():
+    s = silence(0.35)
+    mix(s, gain(burst(0.05, 100, 700, 0.015), 1.0), 0.0)
+    mix(s, gain(ping(60, 0.16, 0.05), 1.1), 0.005)
+    mix(s, gain(burst(0.09, 500, 2500, 0.03), 0.25), 0.03)  # shelf rattle
+    return s
+
+
+def make_photo_flip():
+    """A print sliding across the stack."""
+    dur = 0.22
+    n = int(SR * dur)
+    swoosh = bandpass(noise(dur), 1200, 5200)
+    out = []
+    for i in range(n):
+        p = i / n                                        # swell then release
+        e = math.sin(math.pi * min(1, p * 1.25)) ** 2
+        out.append(swoosh[i] * e)
+    mix(out, click(0.25, 3500), dur - 0.03)              # landing tick
+    return out
+
+
+def make_envelope():
+    """Prints sliding out of the lab envelope."""
+    s = silence(0.55)
+    mix(s, gain(burst(0.3, 900, 4200, 0.12), 0.7), 0.0)
+    mix(s, gain(burst(0.18, 1400, 5200, 0.06), 0.5), 0.28)
+    mix(s, click(0.3, 2800), 0.46)
+    return s
+
+
+def make_box_open():
+    """Photo box lid coming off."""
+    s = silence(0.3)
+    mix(s, gain(burst(0.08, 300, 1800, 0.03), 0.8), 0.0)
+    mix(s, gain(ping(240, 0.05, 0.015), 0.3), 0.02)
+    mix(s, gain(burst(0.1, 800, 3000, 0.04), 0.3), 0.12)
+    return s
+
+
+def main():
+    out = sys.argv[1] if len(sys.argv) > 1 else "Revela/Resources/Sounds"
+    os.makedirs(out, exist_ok=True)
+    write_wav(f"{out}/shutter.wav", make_shutter())
+    write_wav(f"{out}/wind_tick.wav", make_wind_tick(), peak=0.5)
+    write_wav(f"{out}/wind_throw.wav", make_wind_throw(), peak=0.7)
+    write_wav(f"{out}/film_load.wav", make_film_load(), peak=0.8)
+    write_wav(f"{out}/rewind.wav", make_rewind(), peak=0.7)
+    write_wav(f"{out}/fridge_open.wav", make_fridge_open(), peak=0.7)
+    write_wav(f"{out}/fridge_close.wav", make_fridge_close(), peak=0.8)
+    write_wav(f"{out}/photo_flip.wav", make_photo_flip(), peak=0.5)
+    write_wav(f"{out}/envelope.wav", make_envelope(), peak=0.6)
+    write_wav(f"{out}/box_open.wav", make_box_open(), peak=0.6)
+
+
+if __name__ == "__main__":
+    main()

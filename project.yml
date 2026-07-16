@@ -18,6 +18,8 @@ targets:
     sources:
       - Revela/Sources
       - Revela/Resources/Assets.xcassets
+      - path: Revela/Resources/Sounds
+        buildPhase: resources
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.blaineam.revela
