@@ -7,12 +7,6 @@ struct CameraView: View {
     @ObservedObject var camera: CameraController
     let roll: Roll
 
-    @Environment(\.verticalSizeClass) private var verticalSizeClass
-    /// 35mm frame: 2:3 held upright, 3:2 held wide.
-    private var finderAspect: CGFloat {
-        verticalSizeClass == .compact ? 3.0 / 2.0 : 2.0 / 3.0
-    }
-
     @State private var showKitchen = false
     @State private var confirmRewind = false
     @State private var shutterFlash = false
@@ -159,7 +153,10 @@ struct CameraView: View {
             }
             .allowsHitTesting(false)
         }
-        .aspectRatio(finderAspect, contentMode: .fit)
+        // The body never re-layouts: hold the camera sideways and this same
+        // window becomes your 3:2 landscape frame. Captures stay gravity-
+        // correct via the rotation coordinator.
+        .aspectRatio(2 / 3, contentMode: .fit)
         .clipShape(RoundedRectangle(cornerRadius: 3))
         .overlay {
             // Bevel: dark outer, light inner — the window is *inset*.

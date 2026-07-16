@@ -35,8 +35,6 @@ targets:
           UIColorName: LaunchBackground
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
-          - UIInterfaceOrientationLandscapeLeft
-          - UIInterfaceOrientationLandscapeRight
         UIViewControllerBasedStatusBarAppearance: false
         NSCameraUsageDescription: "Revela is a camera. It needs the lens to shoot your rolls."
         NSMicrophoneUsageDescription: "Motion picture stocks record sound with your footage."

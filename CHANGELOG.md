@@ -1,6 +1,10 @@
 # Changelog
 
 ## 0.2.1 — unreleased
+- Camera body model: the interface is portrait-locked like a physical camera
+  — rotate the phone and you're composing landscape through the same finder
+  window; nothing re-layouts, and captures stay gravity-correct via the
+  rotation coordinator. (Replaces the brief, bad adaptive-layout attempt.)
 - Fidelity: 48 MP via Apple ProRAW (plain Bayer RAW is API-capped at 12 MP);
   still developed with the neutral render so the film curve stays in charge.
   Priority: ProRAW 48 → Bayer 12 → HEIF. Latent DNGs (~75 MB each) are
