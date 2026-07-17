@@ -57,7 +57,7 @@ struct PhotoStackView: View {
                     .frame(maxHeight: .infinity)
                     // Boxing up: the prints shrink down INTO the box below
                     .scaleEffect(boxingUp ? 0.16 : 1)
-                    .offset(y: boxingUp ? geo.size.height * 0.34 : 0)
+                    .offset(y: boxingUp ? geo.size.height * 0.12 : 0)
                     .opacity(boxingUp ? 0 : 1)
 
                     Text(zoomScale > 1.02
@@ -71,12 +71,9 @@ struct PhotoStackView: View {
 
             // The box itself, waiting to receive them
             if boxingUp {
-                VStack {
-                    Spacer()
-                    BoxUpBox(lidOn: lidOn)
-                        .padding(.bottom, geo.size.height * 0.16)
-                }
-                .transition(.move(edge: .bottom).combined(with: .opacity))
+                BoxUpBox(lidOn: lidOn)
+                    .position(x: geo.size.width / 2, y: geo.size.height * 0.62)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
         .onAppear {
@@ -125,6 +122,19 @@ struct PhotoStackView: View {
                     .background(.black.opacity(0.35), in: Circle())
             }
             .accessibilityLabel("Toss this print")
+            Button {
+                guard let top = order.last else { return }
+                SoundEngine.shared.play(.windTick, volume: 0.7)
+                Haptics.detent()
+                store.rotateFrame(rollID: roll.id, frameID: top.id)
+            } label: {
+                Image(systemName: "rotate.right")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(Theme.silver)
+                    .padding(10)
+                    .background(.black.opacity(0.35), in: Circle())
+            }
+            .accessibilityLabel("Rotate this print")
             Spacer()
             VStack(spacing: 2) {
                 Text(roll.stock.name.uppercased())
@@ -448,10 +458,21 @@ struct PrintPickupOverlay: View {
                 .shadow(color: .black.opacity(0.55), radius: 16, y: 10)
                 .gesture(pickupGestures)
 
-            // Share, out of the way in the corner
+            // Rotate + share, out of the way in the corner
             VStack {
                 HStack {
                     Spacer()
+                    Button {
+                        SoundEngine.shared.play(.windTick, volume: 0.7)
+                        Haptics.detent()
+                        store.rotateFrame(rollID: selection.roll.id, frameID: selection.frame.id)
+                    } label: {
+                        Image(systemName: "rotate.right")
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundStyle(Theme.paper)
+                            .padding(10)
+                            .background(.black.opacity(0.45), in: Circle())
+                    }
                     Button {
                         showShare = true
                     } label: {

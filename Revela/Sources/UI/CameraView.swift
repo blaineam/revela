@@ -13,11 +13,7 @@ struct CameraView: View {
     @State private var shutterFlash = false
     @State private var advanceNeeded = false
     @State private var recPulse = false
-
-    private var reelClock: String {
-        let remaining = Int(roll.remainingSeconds.rounded())
-        return String(format: "%d:%02d", remaining / 60, remaining % 60)
-    }
+    @State private var recordingStart: Date?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -31,7 +27,14 @@ struct CameraView: View {
                 Color.black.ignoresSafeArea().transition(.opacity)
             }
         }
-        .onAppear { camera.start() }
+        .onAppear {
+            camera.start()
+            // Scenes always land here — including reels that auto-stop at
+            // the end of the film while the finger is still down.
+            camera.onSceneFinished = { url in
+                handleScene(url: url)
+            }
+        }
         .onDisappear { camera.stop() }
         .sheet(isPresented: $showKitchen) { KitchenView() }
         .confirmationDialog("Rewind early?", isPresented: $confirmRewind,
@@ -99,10 +102,17 @@ struct CameraView: View {
             // Frame counter window (reels count seconds instead)
             VStack(spacing: 1) {
                 if roll.reelSeconds != nil {
-                    Text(reelClock)
-                        .font(Theme.edge(15))
-                        .foregroundStyle(Theme.amber)
-                        .contentTransition(.numericText())
+                    TimelineView(.periodic(from: .now, by: 0.5)) { timeline in
+                        let live = camera.isRecording
+                            ? max(0, roll.remainingSeconds
+                                  - timeline.date.timeIntervalSince(recordingStart ?? timeline.date))
+                            : roll.remainingSeconds
+                        let secs = Int(live.rounded())
+                        Text(String(format: "%d:%02d", secs / 60, secs % 60))
+                            .font(Theme.edge(15))
+                            .foregroundStyle(camera.isRecording ? Theme.stopBath : Theme.amber)
+                            .contentTransition(.numericText())
+                    }
                     Text("left")
                         .font(Theme.edge(8))
                         .foregroundStyle(Theme.amber.opacity(0.6))
@@ -272,6 +282,7 @@ struct CameraView: View {
             ? max(1, roll.remainingSeconds) : 30
         camera.startRecording(fps: fps, withAudio: roll.audioMode == .vinyl,
                               maxSeconds: maxSeconds)
+        recordingStart = Date()
         SoundEngine.shared.startLoop(.cineRun, volume: 0.55)
         Haptics.shutter()
         recPulse = false
@@ -282,24 +293,25 @@ struct CameraView: View {
 
     private func stopScene() {
         SoundEngine.shared.stopLoop(.cineRun)
-        camera.stopRecording { url in
-            guard let url else { return }
-            Task { @MainActor in
-                let asset = AVURLAsset(url: url)
-                let duration = (try? await asset.load(.duration).seconds) ?? 0
-                if let updated = store.recordVideo(from: url, duration: duration) {
-                    if updated.isFull {
-                        if !updated.honest {
-                            SoundEngine.shared.playRewind(frames: updated.shotsUsed)
-                        }
-                    } else if updated.honest, updated.reelSeconds == nil {
-                        // Reels motor-advance; only still rolls wind by hand
-                        withAnimation(.snappy) { advanceNeeded = true }
+        camera.stopRecording { _ in }   // delivery happens via onSceneFinished
+        Haptics.advance()
+    }
+
+    private func handleScene(url: URL) {
+        SoundEngine.shared.stopLoop(.cineRun)
+        Task { @MainActor in
+            let asset = AVURLAsset(url: url)
+            let duration = (try? await asset.load(.duration).seconds) ?? 0
+            if let updated = store.recordVideo(from: url, duration: duration) {
+                if updated.isFull {
+                    if !updated.honest {
+                        SoundEngine.shared.playRewind(frames: updated.shotsUsed)
                     }
+                } else if updated.honest, updated.reelSeconds == nil {
+                    withAnimation(.snappy) { advanceNeeded = true }
                 }
             }
         }
-        Haptics.advance()
     }
 
     private var statusLine: String {

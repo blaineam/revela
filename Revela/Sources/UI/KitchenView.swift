@@ -253,6 +253,8 @@ private struct FridgeFloor: View {
     @State private var wallPhoto: (roll: Roll, frame: Frame)?
     @State private var wallPhoto2: (roll: Roll, frame: Frame)?
     @State private var showCalendar = false
+    @State private var magnetSpots: [CGSize] = []
+    @State private var magnetAngles: [Double] = []
 
     @ObservedObject private var household = PetHousehold.shared
     @State private var activeDog: DogBreed?
@@ -269,7 +271,45 @@ private struct FridgeFloor: View {
 
     private var doorOpen: Bool { doorAngle < -90 }
 
+    @State private var hallIndex = 1   // 0 = the lab end, 1 = the fridge
+
     var body: some View {
+        TabView(selection: $hallIndex) {
+            labEnd.tag(0)
+            fridgeEnd.tag(1)
+        }
+        .tabViewStyle(.page(indexDisplayMode: .never))
+        .ignoresSafeArea()
+        #if DEBUG
+        .onAppear {
+            if ProcessInfo.processInfo.arguments.contains("-showLabHall") {
+                hallIndex = 0
+            }
+        }
+        #endif
+    }
+
+    /// The end of the hall with the darkroom door — nothing else near it.
+    private var labEnd: some View {
+        ZStack {
+            RoomBackground(lampGlow: false)
+            RadialGradient(colors: [Color(red: 0.8, green: 0.12, blue: 0.08).opacity(0.22), .clear],
+                           center: .init(x: 0.5, y: 0.5), startRadius: 30, endRadius: 420)
+                .ignoresSafeArea()
+            VStack(spacing: 26) {
+                Spacer()
+                LabDoor()
+                    .scaleEffect(1.9)
+                Spacer()
+                Text("swipe back for the fridge  ▸")
+                    .font(Theme.edge(10))
+                    .foregroundStyle(Theme.silver.opacity(0.6))
+                    .padding(.bottom, 90)
+            }
+        }
+    }
+
+    private var fridgeEnd: some View {
         ZStack {
             RoomBackground()
 
@@ -317,7 +357,9 @@ private struct FridgeFloor: View {
                         .padding(.bottom, 4)
                         .parallax(13)
                     FridgeBody(doorAngle: $doorAngle, selected: $selected,
-                               magnets: magnets, onManual: { showManual = true })
+                               magnets: magnets, magnetSpots: magnetSpots,
+                               magnetAngles: magnetAngles,
+                               onManual: { showManual = true })
                         .zIndex(2)   // the door always swings over the flora
                         .parallax(9)
                     FloraColumn(stage: growthStage, leading: false)
@@ -330,12 +372,23 @@ private struct FridgeFloor: View {
                 .padding(.bottom, 128)
             }
 
-            // The darkroom door at the end of the room, glowing
-            GeometryReader { geo in
-                LabDoor()
-                    .position(x: geo.size.width * 0.955, y: geo.size.height * 0.565)
+            // The red glow bleeding in from the lab end of the hall
+            HStack {
+                LinearGradient(colors: [Color(red: 0.85, green: 0.15, blue: 0.10).opacity(0.5), .clear],
+                               startPoint: .leading, endPoint: .trailing)
+                    .frame(width: 26)
+                    .ignoresSafeArea()
+                Spacer()
             }
-            .parallax(6)
+            .allowsHitTesting(false)
+
+            // The neon sign on the wall above the fridge points the way
+            GeometryReader { geo in
+                NeonLabSign {
+                    withAnimation(.spring(duration: 0.6)) { hallIndex = 0 }
+                }
+                .position(x: geo.size.width * 0.5, y: geo.size.height * 0.055)
+            }
 
             // Whoever's turn it is to be underfoot today
             if let activeDog {
@@ -343,18 +396,7 @@ private struct FridgeFloor: View {
                     .parallax(15)
             }
         }
-        .contentShape(Rectangle())
-        .simultaneousGesture(
-            DragGesture(minimumDistance: 40)
-                .onEnded { value in
-                    // Swipe toward the glow to step into the lab
-                    if value.translation.width < -110,
-                       abs(value.translation.height) < 80 {
-                        Haptics.advance()
-                        LabRouter.shared.isOpen = true
-                    }
-                }
-        )
+
         .sheet(isPresented: $showCalendar) { MonthCalendarView() }
         .onAppear {
             household.syncWithProgress(developedRolls: developedRolls)
@@ -383,6 +425,16 @@ private struct FridgeFloor: View {
         magnets = Array(pool.prefix(min(pool.count, 4)))
         wallPhoto = pool.dropFirst(4).first ?? pool.last
         wallPhoto2 = pool.dropFirst(5).first
+        // Fresh pinning every visit: pick distinct zones, then wobble them
+        magnetSpots = [
+            CGSize(width: -0.24, height: -0.14), CGSize(width: 0.15, height: -0.04),
+            CGSize(width: -0.13, height: 0.19), CGSize(width: 0.13, height: 0.07),
+            CGSize(width: -0.05, height: -0.10), CGSize(width: 0.02, height: 0.26),
+        ].shuffled().prefix(4).map {
+            CGSize(width: $0.width + CGFloat.random(in: -0.03...0.03),
+                   height: $0.height + CGFloat.random(in: -0.03...0.03))
+        }
+        magnetAngles = (0..<4).map { _ in Double.random(in: -8...8) }
     }
 }
 
@@ -409,19 +461,41 @@ extension View {
     func ruffleable() -> some View { modifier(Ruffleable()) }
 }
 
-/// The darkroom door: ajar at the end of the room, safelight spilling out,
-/// neon script above it. Tap it — or just swipe that way.
-private struct LabDoor: View {
+/// The neon script on the wall: tap it and the hall carries you to the lab.
+private struct NeonLabSign: View {
+    let action: () -> Void
     @State private var flicker = false
 
     var body: some View {
-        VStack(spacing: 6) {
-            Text("The Lab")
-                .font(.custom("SnellRoundhand-Bold", size: 21))
-                .foregroundStyle(Color(red: 1.0, green: 0.36, blue: 0.28))
-                .shadow(color: Color(red: 1, green: 0.2, blue: 0.1).opacity(flicker ? 0.95 : 0.55), radius: 7)
-                .shadow(color: Color(red: 1, green: 0.2, blue: 0.1).opacity(0.4), radius: 14)
+        Button(action: action) {
+            HStack(spacing: 8) {
+                Image(systemName: "arrow.left")
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundStyle(Color(red: 1.0, green: 0.42, blue: 0.32).opacity(0.8))
+                Text("The Lab")
+                    .font(.custom("SnellRoundhand-Bold", size: 24))
+                    .foregroundStyle(Color(red: 1.0, green: 0.36, blue: 0.28))
+            }
+            .shadow(color: Color(red: 1, green: 0.2, blue: 0.1).opacity(flicker ? 0.95 : 0.5), radius: 8)
+            .shadow(color: Color(red: 1, green: 0.2, blue: 0.1).opacity(0.4), radius: 16)
+        }
+        .onAppear {
+            withAnimation(.easeInOut(duration: 1.7).repeatForever(autoreverses: true)) {
+                flicker = true
+            }
+        }
+        .accessibilityLabel("The Lab — this way")
+    }
+}
 
+/// The darkroom door itself: tap it and you walk through — the doorway
+/// swells, the light dies, and the lab receives you.
+private struct LabDoor: View {
+    @State private var flicker = false
+    @State private var entering = false
+
+    var body: some View {
+        ZStack {
             ZStack(alignment: .leading) {
                 // Door frame + dark doorway
                 RoundedRectangle(cornerRadius: 3)
@@ -450,10 +524,25 @@ private struct LabDoor: View {
                     .offset(x: 12)
             }
             .shadow(color: .black.opacity(0.5), radius: 5, x: -3, y: 4)
+
+            // Walking through: black swallows the room
+            Color.black
+                .ignoresSafeArea()
+                .opacity(entering ? 1 : 0)
+                .allowsHitTesting(false)
         }
+        .scaleEffect(entering ? 3.4 : 1)
         .onTapGesture {
+            guard !entering else { return }
             Haptics.advance()
-            LabRouter.shared.isOpen = true
+            SoundEngine.shared.play(.fridgeOpen, volume: 0.5)
+            withAnimation(.easeIn(duration: 0.55)) { entering = true }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+                LabRouter.shared.isOpen = true
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+                    entering = false
+                }
+            }
         }
         .onAppear {
             withAnimation(.easeInOut(duration: 1.7).repeatForever(autoreverses: true)) {
@@ -606,7 +695,11 @@ private struct FridgeBody: View {
     @Binding var doorAngle: Double
     @Binding var selected: FilmStock?
     let magnets: [(roll: Roll, frame: Frame)]
+    var magnetSpots: [CGSize] = []
+    var magnetAngles: [Double] = []
     var onManual: () -> Void = {}
+    @State private var toggleTimes: [Date] = []
+    @State private var magnetsFallen = false
 
     @State private var dragging = false
     @State private var sealPopped = false
@@ -729,6 +822,7 @@ private struct FridgeBody: View {
     }
 
     private func toggleDoor() {
+        registerToggle()
         let opening = !doorOpen
         doorAngle = opening ? -104 : 0
         if opening {
@@ -851,9 +945,15 @@ private struct FridgeBody: View {
             } else {
                 ForEach(Array(magnets.enumerated()), id: \.element.frame.id) { i, item in
                     MagnetPhoto(roll: item.roll, frame: item.frame)
-                        .rotationEffect(.degrees([-7.0, 5.0, -3.0][i % 3]))
-                        .offset(magnetOffset(i, size: size))
-                        // Take the print off the fridge for a closer look.
+                        .rotationEffect(.degrees(magnetsFallen
+                                                 ? [78.0, -84, 95, -70][i % 4]
+                                                 : (magnetAngles[safe: i] ?? -5)))
+                        .offset(magnetsFallen
+                                ? CGSize(width: (magnetOffset(i, size: size).width) * 1.3,
+                                         height: size.height * 0.52)
+                                : magnetOffset(i, size: size))
+                        .animation(.spring(duration: 0.55, bounce: 0.4)
+                                   .delay(Double(i) * 0.07), value: magnetsFallen)
                         .onTapGesture {
                             SoundEngine.shared.play(.photoFlip, volume: 0.6)
                             Haptics.detent()
@@ -873,13 +973,26 @@ private struct FridgeBody: View {
     }
 
     private func magnetOffset(_ i: Int, size: CGSize) -> CGSize {
-        let spots: [CGSize] = [
-            CGSize(width: -size.width * 0.22, height: -size.height * 0.13),
-            CGSize(width: size.width * 0.16, height: -size.height * 0.02),
-            CGSize(width: -size.width * 0.12, height: size.height * 0.20),
-            CGSize(width: size.width * 0.14, height: size.height * 0.06),
-        ]
-        return spots[i % spots.count]
+        guard let spot = magnetSpots[safe: i] else {
+            return CGSize(width: -size.width * 0.2, height: -size.height * 0.1)
+        }
+        return CGSize(width: size.width * spot.width, height: size.height * spot.height)
+    }
+
+    /// Slam the door five times fast and the magnets lose their grip.
+    private func registerToggle() {
+        toggleTimes.append(Date())
+        toggleTimes = toggleTimes.filter { $0 > Date().addingTimeInterval(-4) }
+        if toggleTimes.count >= 5, !magnetsFallen {
+            magnetsFallen = true
+            SoundEngine.shared.play(.bookThump, volume: 0.6, after: 0.25)
+            SoundEngine.shared.play(.photoFlip, volume: 0.5, after: 0.4)
+            Haptics.transient(intensity: 0.9, sharpness: 0.3)
+            // They get picked back up eventually
+            DispatchQueue.main.asyncAfter(deadline: .now() + 6) {
+                withAnimation(.spring(duration: 0.6)) { magnetsFallen = false }
+            }
+        }
     }
 
     /// The inside of the door: cream liner with racks of spare canisters.
@@ -1208,8 +1321,11 @@ struct StockDetailView: View {
     @State private var reelChoice: Double = 60
     @State private var loading = false
 
+    @State private var loadMode: LoadMode = .photos
+    enum LoadMode { case photos, reel }
+
     private var cameraOccupied: Bool { store.currentRoll != nil }
-    private var isReelStock: Bool { stock.kind == .cine }
+    private var isReelStock: Bool { loadMode == .reel }
 
     var body: some View {
         ZStack {
@@ -1232,6 +1348,9 @@ struct StockDetailView: View {
         .background(Theme.darkroom)
         .preferredColorScheme(.dark)
         .interactiveDismissDisabled(loading)
+        .onAppear {
+            if stock.kind == .cine { loadMode = .reel }
+        }
     }
 
     private var detail: some View {
@@ -1274,6 +1393,11 @@ struct StockDetailView: View {
                     }
                     .padding(.vertical, 12)
                 } else {
+                    Picker("Mode", selection: $loadMode) {
+                        Text("Photos").tag(LoadMode.photos)
+                        Text("Motion reel").tag(LoadMode.reel)
+                    }
+                    .pickerStyle(.segmented)
                     if isReelStock {
                         VStack(alignment: .leading, spacing: 6) {
                             Text("Reel length — hold the shutter to film until it runs out")
@@ -2013,11 +2137,10 @@ private struct ShelfFloorPage: View {
             // over the boxes
             if growth >= 2, index % 2 == 0 {
                 GeometryReader { geo in
-                    HangingPlant(stage: min(growth, 6))
+                    SwayingHangingPlant(stage: min(growth, 6))
                         .position(x: geo.size.width * (index % 4 == 0 ? 0.92 : 0.08), y: 96)
                 }
                 .parallax(5)
-                .allowsHitTesting(false)
             }
 
             // This bay's resident(s), kept clear of the captions below
@@ -2089,6 +2212,26 @@ private struct ShelfFloorPage: View {
                 onZoomPhoto(MagnetSelection(roll: roll, frame: frame, framed: true))
             }
         }
+    }
+}
+
+/// A hanging plant that answers a tap with a sway and a breath of wind.
+struct SwayingHangingPlant: View {
+    let stage: Int
+    @State private var sway = false
+
+    var body: some View {
+        HangingPlant(stage: stage)
+            .rotationEffect(.degrees(sway ? 5 : 0), anchor: .top)
+            .animation(sway
+                       ? .interpolatingSpring(stiffness: 120, damping: 3.5)
+                       : .spring(duration: 0.8, bounce: 0.35), value: sway)
+            .onTapGesture {
+                SoundEngine.shared.play(.rustle, volume: 0.4)
+                Haptics.soft()
+                sway = true
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.1) { sway = false }
+            }
     }
 }
 
@@ -2239,10 +2382,10 @@ private struct WoodPlank: View {
         VStack(spacing: 0) {
             // Top surface, catching the light — the plane things stand on
             ShelfPlane()
-                .fill(LinearGradient(colors: [Color(red: 0.56, green: 0.41, blue: 0.25),
-                                              Color(red: 0.47, green: 0.33, blue: 0.19)],
+                .fill(LinearGradient(colors: [Color(red: 0.58, green: 0.43, blue: 0.27),
+                                              Color(red: 0.46, green: 0.32, blue: 0.18)],
                                      startPoint: .top, endPoint: .bottom))
-                .frame(height: 8)
+                .frame(height: 15)
             // Front edge board
             RoundedRectangle(cornerRadius: 2)
                 .fill(LinearGradient(colors: [Color(red: 0.42, green: 0.29, blue: 0.16),
@@ -2347,7 +2490,8 @@ private struct ShelfItemView: View {
             boxFront
         }
         .frame(width: 102, height: 76)
-        .shadow(color: .black.opacity(0.45), radius: 4, y: 3)
+        .contactShadow(width: 96, opacity: 0.5)
+        .shadow(color: .black.opacity(0.35), radius: 3, y: 2)
     }
 
     /// The exact outline of lid + box, used for the extruded back.
@@ -2417,6 +2561,7 @@ private struct ShelfItemView: View {
                 .font(.custom("Noteworthy-Bold", size: 11))
                 .foregroundStyle(Theme.silver)
         }
-        .shadow(color: .black.opacity(0.45), radius: 4, y: 3)
+        .contactShadow(width: 90, opacity: 0.45)
+        .shadow(color: .black.opacity(0.3), radius: 3, y: 2)
     }
 }

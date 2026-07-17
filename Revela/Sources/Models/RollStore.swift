@@ -1,5 +1,7 @@
 import Foundation
 import SwiftUI
+import AVFoundation
+import CoreImage
 @preconcurrency import UserNotifications
 
 /// Owns every roll and the files behind them.
@@ -266,6 +268,78 @@ final class RollStore: ObservableObject {
             try? data.write(to: frameURL(roll, index: frame.index), options: .atomic)
         }
         update(roll)
+    }
+
+    /// Turn a crooked frame upright: rotate the developed file 90° clockwise
+    /// and refresh its copy in Photos (delete + resave keeps them in sync).
+    func rotateFrame(rollID: UUID, frameID: UUID) {
+        guard let roll = rolls.first(where: { $0.id == rollID }),
+              let idx = roll.frames.firstIndex(where: { $0.id == frameID }) else { return }
+        let frame = roll.frames[idx]
+        let url = developedURL(roll, frame: frame)
+        let oldAsset = frame.assetID
+        Task.detached(priority: .userInitiated) { [weak self] in
+            if frame.isVideo {
+                await Self.rotateVideo(at: url)
+            } else {
+                Self.rotateImage(at: url)
+            }
+            await MainActor.run {
+                guard let self else { return }
+                if let oldAsset { PhotoSaver.deleteFromLibrary(assetIDs: [oldAsset]) }
+                PhotoSaver.save(stills: frame.isVideo ? [] : [url],
+                                movies: frame.isVideo ? [url] : [],
+                                toAlbum: "Revela") { ids in
+                    guard var live = self.rolls.first(where: { $0.id == rollID }),
+                          let i = live.frames.firstIndex(where: { $0.id == frameID }) else { return }
+                    live.frames[i].assetID = ids.first
+                    self.update(live)
+                }
+            }
+        }
+    }
+
+    private nonisolated static func rotateImage(at url: URL) {
+        guard let data = try? Data(contentsOf: url),
+              let image = CIImage(data: data, options: [.applyOrientationProperty: true]) else { return }
+        let rotated = image.oriented(.right)
+        let context = CIContext()
+        if let out = context.heifRepresentation(of: rotated, format: .RGBA8,
+                                                colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                                options: [:]) {
+            try? out.write(to: url, options: .atomic)
+        }
+    }
+
+    private nonisolated static func rotateVideo(at url: URL) async {
+        let asset = AVURLAsset(url: url)
+        guard let track = try? await asset.loadTracks(withMediaType: .video).first,
+              let transform = try? await track.load(.preferredTransform) else { return }
+        let composition = AVMutableComposition()
+        guard let compTrack = composition.addMutableTrack(withMediaType: .video,
+                                                          preferredTrackID: kCMPersistentTrackID_Invalid),
+              let duration = try? await asset.load(.duration) else { return }
+        try? compTrack.insertTimeRange(CMTimeRange(start: .zero, duration: duration),
+                                       of: track, at: .zero)
+        if let audio = try? await asset.loadTracks(withMediaType: .audio).first,
+           let compAudio = composition.addMutableTrack(withMediaType: .audio,
+                                                       preferredTrackID: kCMPersistentTrackID_Invalid) {
+            try? compAudio.insertTimeRange(CMTimeRange(start: .zero, duration: duration),
+                                           of: audio, at: .zero)
+        }
+        compTrack.preferredTransform = transform.concatenating(
+            CGAffineTransform(rotationAngle: .pi / 2))
+        let tmp = url.deletingLastPathComponent()
+            .appendingPathComponent("rotated-\(UUID().uuidString).mov")
+        guard let export = AVAssetExportSession(asset: composition,
+                                                presetName: AVAssetExportPresetPassthrough) else { return }
+        export.outputURL = tmp
+        export.outputFileType = .mov
+        await export.export()
+        if export.status == .completed {
+            try? FileManager.default.removeItem(at: url)
+            try? FileManager.default.moveItem(at: tmp, to: url)
+        }
     }
 
     /// Toss one print — from the app, and (optionally) from Photos too.

@@ -45,6 +45,32 @@
 	<string>Developed frames are delivered to your photo library, one album per roll.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Revela organizes each developed roll into its own album in your library.</string>
+	<key>UIApplicationSceneManifest</key>
+	<dict>
+		<key>UIApplicationSupportsMultipleScenes</key>
+		<true/>
+		<key>UISceneConfigurations</key>
+		<dict>
+			<key>UIWindowSceneSessionRoleExternalDisplay</key>
+			<array>
+				<dict>
+					<key>UISceneConfigurationName</key>
+					<string>Projection</string>
+					<key>UISceneDelegateClassName</key>
+					<string>Revela.ExternalSceneDelegate</string>
+				</dict>
+			</array>
+			<key>UIWindowSceneSessionRoleExternalDisplayNonInteractive</key>
+			<array>
+				<dict>
+					<key>UISceneConfigurationName</key>
+					<string>Projection</string>
+					<key>UISceneDelegateClassName</key>
+					<string>Revela.ExternalSceneDelegate</string>
+				</dict>
+			</array>
+		</dict>
+	</dict>
 	<key>UILaunchScreen</key>
 	<dict>
 		<key>UIColorName</key>

@@ -18,6 +18,8 @@ final class CameraController: NSObject, ObservableObject {
     @Published var isRunning = false
 
     @Published var isRecording = false
+    /// Every finished scene lands here (manual stop OR reel running out).
+    var onSceneFinished: ((URL) -> Void)?
 
     private let sessionQueue = DispatchQueue(label: "revela.camera.session")
     private let photoOutput = AVCapturePhotoOutput()
@@ -184,7 +186,10 @@ final class CameraController: NSObject, ObservableObject {
     private func makeMovieDelegate() -> MovieDelegate {
         let delegate = MovieDelegate { [weak self] url in
             self?.restoreFrameRate()
-            DispatchQueue.main.async { self?.isRecording = false }
+            DispatchQueue.main.async {
+                self?.isRecording = false
+                if let url { self?.onSceneFinished?(url) }
+            }
         }
         movieDelegate = delegate
         return delegate
@@ -291,7 +296,7 @@ private final class MovieDelegate: NSObject, AVCaptureFileOutputRecordingDelegat
         let ok = error == nil || FileManager.default.fileExists(atPath: outputFileURL.path)
         onFinish(ok ? outputFileURL : nil)
         let completion = completion
-        DispatchQueue.main.async { completion?(ok ? outputFileURL : nil) }
+        DispatchQueue.main.async { completion?(nil) }
     }
 }
 

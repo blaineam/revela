@@ -1,6 +1,29 @@
 # Changelog
 
 ## 0.4.0 — unreleased · "the lab pass"
+- The hall got longer: the lab now lives at its own end of the room —
+  swipe toward the red glow on the left (or tap the neon script above the
+  fridge) and the page carries you there; tap the door and it zooms in
+  and fades to black as you step through.
+- The envelope back is anatomically an envelope now: three folded
+  triangular flaps (sides, then bottom) under the swinging top flap, an
+  interior glimpsed through the V, and the prints pull up out of the V
+  opening OVER the opened flap.
+- Rotate a crooked shot: a rotate button lives on the stack header and in
+  the pickup viewer — stills re-encode 90° clockwise, movies get their
+  transform spun, and the copy in Photos is replaced so both stay in sync.
+- Reels: every stock can now load as a photo roll or a movie reel (cine
+  stocks default to reel), the viewfinder counts the reel's remaining
+  seconds live while filming, and running past the end auto-cuts and
+  keeps the scene instead of crashing and losing it.
+- Fridge magnets pin somewhere new every visit, at fresh crooked angles —
+  and if you slam the door five times fast they all fall off (they climb
+  back up after a moment, forgiving you).
+- Box-up animation is centered where the prints actually are.
+- Hanging corridor plants sway on a tap with a leaf rustle.
+- Dog pant sits lower in the mix.
+- AirPlay projection declares its external-display scene in the app
+  manifest so the projector actually claims the second screen.
 - Taptics: a real Core Haptics engine — transient clicks tuned per moment,
   and continuous textures the finger rides: the wind lever's film
   resistance rises through the throw, the fridge door rumbles on its

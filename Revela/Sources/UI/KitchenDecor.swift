@@ -1,7 +1,63 @@
 import SwiftUI
 import CoreMotion
 
+
+/// A collar drawn perpendicular to the neck line, computed from the actual
+/// shoulder→head geometry of each pose — with the tag hanging off its low end.
+struct PetCollar: View {
+    let mid: CGPoint
+    let neckAngle: Double
+    let length: CGFloat
+    let width: CGFloat
+    let tagSize: CGFloat
+
+    var body: some View {
+        let bandAngle = neckAngle + 90
+        let rad = (bandAngle + 90) * .pi / 180
+        Capsule()
+            .fill(Theme.stopBath)
+            .frame(width: width, height: length)
+            .rotationEffect(.degrees(bandAngle + 90))
+            .offset(x: mid.x, y: mid.y)
+        Circle()
+            .fill(Color(red: 0.95, green: 0.8, blue: 0.4))
+            .frame(width: tagSize, height: tagSize)
+            .offset(x: mid.x + CGFloat(cos(rad)) * (length / 2 + 2),
+                    y: mid.y + CGFloat(sin(rad)) * (length / 2 + 2))
+    }
+}
+
+/// A tail with an actual curve in it: an arc whose START sits exactly on the
+/// rump, swinging around that root.
+struct TailArc: View {
+    let color: Color
+    let lineWidth: CGFloat
+    let diameter: CGFloat
+    let from: CGFloat
+    let to: CGFloat
+    let baseRotation: Double
+    let swing: Double
+    let root: CGPoint
+
+    var body: some View {
+        let startAngle = (Double(from) * 360 + baseRotation) * .pi / 180
+        let r = diameter / 2
+        let startX = CGFloat(cos(startAngle)) * r
+        let startY = CGFloat(sin(startAngle)) * r
+        Circle()
+            .trim(from: from, to: to)
+            .stroke(color, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
+            .frame(width: diameter, height: diameter)
+            .rotationEffect(.degrees(baseRotation))
+            .rotationEffect(.degrees(swing),
+                            anchor: UnitPoint(x: 0.5 + startX / diameter,
+                                              y: 0.5 + startY / diameter))
+            .offset(x: root.x - startX, y: root.y - startY)
+    }
+}
+
 // MARK: - Parallax
+
 
 /// Tilting the phone shifts the room's layers — the single strongest cue
 /// that this is a space, not a picture.
@@ -507,7 +563,7 @@ struct RoamingDog: View {
     }
 
     private func pet(width: CGFloat) {
-        SoundEngine.shared.play(.dogPant)
+        SoundEngine.shared.play(.dogPant, volume: 0.45)
         Haptics.advance()
         excited = true
         DispatchQueue.main.asyncAfter(deadline: .now() + 2.4) { excited = false }
@@ -765,34 +821,34 @@ private struct CatFigure: View {
             let t = timeline.date.timeIntervalSinceReferenceDate
             let legSwing = walking ? sin(t * 10) * 11 : 0
             let bob = walking ? sin(t * 20) * 1.2 : 0
-            let tailSway = sin(t * (walking ? 5 : 1.6)) * (sitting ? 10 : 14)
+            let tailSway = sin(t * (walking ? 5 : 1.6)) * (sitting ? 8 : 12)
 
             ZStack {
                 if sitting {
-                    // One fused silhouette, tail curled around the paws.
-                    CatTail(sway: tailSway, curled: true, color: furDark)
-                        .offset(x: 6, y: 8)
+                    // Tail wrapped along the ground around the front
+                    TailArc(color: furDark, lineWidth: 4.4, diameter: 30,
+                            from: 0.34, to: 0.58, baseRotation: 22,
+                            swing: tailSway * 0.4, root: CGPoint(x: -7, y: 11))
                     ZStack {
-                        Ellipse()                       // haunch
-                            .frame(width: 28, height: 30)
-                            .offset(x: -4, y: 0)
-                        Capsule()                       // upright chest
-                            .frame(width: 16, height: 36)
-                            .rotationEffect(.degrees(-4))
-                            .offset(x: 4, y: -10)
+                        Ellipse()                       // haunch, modest
+                            .frame(width: 22, height: 25)
+                            .offset(x: -1, y: 3)
+                        Capsule()                       // torso upright, fused
+                            .frame(width: 16, height: 34)
+                            .rotationEffect(.degrees(-3))
+                            .offset(x: 3, y: -9)
                     }
                     .foregroundStyle(fur)
                     nearLeg(swing: 0, x: 2, y: 10)
                     nearLeg(swing: 0, x: 8, y: 10)
-                    head(bob: 0, x: 7, y: -32)
+                    head(bob: 0, x: 7, y: -30)
+                    PetCollar(mid: CGPoint(x: 5, y: -21), neckAngle: -76,
+                              length: 12, width: 3.8, tagSize: 3.8)
                 } else {
-                    // On the move — the tail carries that living curl
-                    CatTail(sway: tailSway, curled: false, color: furDark)
-                        .offset(x: -22, y: -16 + bob)
-                    Circle()
-                        .fill(furDark)
-                        .frame(width: 8, height: 8)
-                        .offset(x: -16, y: bob)
+                    // The question-mark tail, rooted at the rump
+                    TailArc(color: furDark, lineWidth: 4.6, diameter: 26,
+                            from: 0.28, to: 0.58, baseRotation: -6,
+                            swing: tailSway, root: CGPoint(x: -21, y: -4))
                     farLeg(swing: legSwing, x: -11, y: 8)
                     farLeg(swing: -legSwing, x: 14, y: 8)
                     Capsule()
@@ -805,6 +861,8 @@ private struct CatFigure: View {
                     nearLeg(swing: -legSwing, x: -15, y: 11)
                     nearLeg(swing: legSwing, x: 10, y: 11)
                     head(bob: bob, x: 22, y: -16)
+                    PetCollar(mid: CGPoint(x: 17, y: -11 + bob * 0.4), neckAngle: -45,
+                              length: 12.5, width: 3.8, tagSize: 3.8)
                 }
             }
             .frame(width: 80, height: 58)
@@ -832,7 +890,7 @@ private struct CatFigure: View {
         }
     }
 
-    /// Head, ears, face, and collar as one unit so nothing drifts apart.
+    /// Head, ears, face as one unit.
     private func head(bob: Double, x: CGFloat, y: CGFloat) -> some View {
         Group {
             Triangle().fill(furDark).frame(width: 8, height: 9)
@@ -854,16 +912,6 @@ private struct CatFigure: View {
                 .frame(width: 3.4, height: 2.6)
                 .rotationEffect(.degrees(180))
                 .offset(x: 4.5, y: 2)
-            // Collar: a band crossing the neck top-to-bottom (side view)
-            Capsule()
-                .fill(Theme.stopBath)
-                .frame(width: 4.2, height: 13)
-                .rotationEffect(.degrees(16))
-                .offset(x: -5.5, y: 5)
-            Circle()
-                .fill(Color(red: 0.95, green: 0.8, blue: 0.4))
-                .frame(width: 3.6, height: 3.6)
-                .offset(x: -7.5, y: 11)
         }
         .offset(x: x, y: y + bob * 0.7)
     }
@@ -883,30 +931,6 @@ private struct CatFigure: View {
             .frame(width: 5, height: 15)
             .rotationEffect(.degrees(swing), anchor: .top)
             .offset(x: x, y: y)
-    }
-}
-
-/// A cat's tail: never straight. Standing it rises in a question-mark
-/// hook; sitting it sweeps around the front paws.
-private struct CatTail: View {
-    let sway: Double
-    let curled: Bool
-    let color: Color
-
-    var body: some View {
-        if curled {
-            Circle()
-                .trim(from: 0.48, to: 0.98)
-                .stroke(color, style: StrokeStyle(lineWidth: 5, lineCap: .round))
-                .frame(width: 30, height: 22)
-                .rotationEffect(.degrees(178 + sway * 0.25))
-        } else {
-            Circle()
-                .trim(from: 0.5, to: 0.92)
-                .stroke(color, style: StrokeStyle(lineWidth: 4.6, lineCap: .round))
-                .frame(width: 20, height: 26)
-                .rotationEffect(.degrees(-12 + sway), anchor: .bottom)
-        }
     }
 }
 
@@ -987,47 +1011,30 @@ private struct DogFigure: View {
             let t = timeline.date.timeIntervalSinceReferenceDate
             let legSwing = walking ? sin(t * 11) * 12 : 0
             let bob = walking ? sin(t * 22) * 1.6 : 0
-            let wag = sin(t * (excited ? 18 : (walking ? 9 : 4))) * (excited ? 30 : 16)
+            let wag = sin(t * (excited ? 18 : (walking ? 9 : 4))) * (excited ? 34 : 18)
 
             ZStack {
                 if sitting {
-                    // One continuous silhouette: same solid fill everywhere,
-                    // so the shapes fuse into a single dog.
-                    tail(wag: wag, grounded: true)
+                    // Haunch low and modest, chest longer and upright,
+                    // everything one solid color so it fuses.
+                    tailView(wag: wag, grounded: true)
                     ZStack {
                         Ellipse()                       // haunch
-                            .frame(width: 38, height: 34)
-                            .offset(x: -8, y: 0)
-                        Capsule()                       // chest rising
-                            .frame(width: 22, height: 46)
+                            .frame(width: 27, height: 27)
+                            .offset(x: -3, y: 3)
+                        Capsule()                       // torso rising, fused
+                            .frame(width: 22, height: 44)
                             .rotationEffect(.degrees(-8))
-                            .offset(x: 8, y: -12)
-                        Circle()                        // shoulder joint
-                            .frame(width: 22, height: 22)
-                            .offset(x: 4, y: -22)
+                            .offset(x: 4, y: -11)
                     }
                     .foregroundStyle(fur)
-                    .overlay {
-                        // Ground shading, over the merged shape
-                        Ellipse()
-                            .fill(furDark.opacity(0.45))
-                            .frame(width: 40, height: 14)
-                            .offset(x: -6, y: 12)
-                            .blur(radius: 3)
-                            .mask {
-                                ZStack {
-                                    Ellipse().frame(width: 38, height: 34).offset(x: -8, y: 0)
-                                    Capsule().frame(width: 22, height: 46)
-                                        .rotationEffect(.degrees(-8)).offset(x: 8, y: -12)
-                                }
-                            }
-                    }
-                    nearLeg(swing: 0, x: 7, y: 12)
-                    nearLeg(swing: 0, x: 15, y: 12)
-                    head(x: 16, y: -38, bob: 0)
+                    nearLeg(swing: 0, x: 5, y: 12)
+                    nearLeg(swing: 0, x: 13, y: 12)
+                    head(x: 15, y: -36, bob: 0)
+                    PetCollar(mid: CGPoint(x: 10, y: -25), neckAngle: -66,
+                              length: 15, width: 4.6, tagSize: 4.4)
                 } else {
-                    tail(wag: wag, grounded: false)
-                    // Far-side legs: darker, tucked higher, behind the body
+                    tailView(wag: wag, grounded: false)
                     farLeg(swing: legSwing, x: -14, y: 10)
                     farLeg(swing: -legSwing, x: 16, y: 10)
                     Capsule()
@@ -1037,10 +1044,11 @@ private struct DogFigure: View {
                         .overlay { bodyMarkings }
                         .clipShape(Capsule())
                         .offset(y: bob)
-                    // Near-side legs: lighter, lower, in front
                     nearLeg(swing: -legSwing, x: -18, y: 13)
                     nearLeg(swing: legSwing, x: 12, y: 13)
                     head(x: 26, y: -18, bob: bob * 0.7)
+                    PetCollar(mid: CGPoint(x: 19, y: -12 + bob * 0.4), neckAngle: -41,
+                              length: 16, width: 4.8, tagSize: 4.6)
                 }
             }
             .frame(width: 90, height: 64)
@@ -1051,27 +1059,22 @@ private struct DogFigure: View {
     }
 
     @ViewBuilder
-    private func tail(wag: Double, grounded: Bool) -> some View {
+    private func tailView(wag: Double, grounded: Bool) -> some View {
         if spec.curlTail {
-            Circle()
-                .trim(from: 0.05, to: 0.72)
-                .stroke(furDark, style: StrokeStyle(lineWidth: 5, lineCap: .round))
-                .frame(width: 13, height: 13)
-                .rotationEffect(.degrees(wag * 0.4))
-                .offset(x: grounded ? -20 : -21, y: grounded ? -18 : -16)
+            TailArc(color: furDark, lineWidth: 5, diameter: 14,
+                    from: 0.55, to: 1.15, baseRotation: 0,
+                    swing: wag * 0.4,
+                    root: grounded ? CGPoint(x: -14, y: -6) : CGPoint(x: -22, y: -8))
         } else if grounded {
-            // Resting on the floor, sweeping happily
-            Capsule()
-                .fill(furDark)
-                .frame(width: 26, height: spec.featheredTail ? 7 : 5)
-                .rotationEffect(.degrees(wag * 0.5), anchor: .trailing)
-                .offset(x: -26, y: 10)
+            // Resting on the floor beside the haunch, sweeping
+            TailArc(color: furDark, lineWidth: spec.featheredTail ? 6.5 : 5,
+                    diameter: 36, from: 0.36, to: 0.57, baseRotation: 24,
+                    swing: wag * 0.35, root: CGPoint(x: -12, y: 13))
         } else {
-            Capsule()
-                .fill(furDark)
-                .frame(width: spec.featheredTail ? 7 : 5, height: spec.featheredTail ? 24 : 20)
-                .rotationEffect(.degrees(-42 + wag), anchor: .bottom)
-                .offset(x: -22, y: -14)
+            // Up and curving over the back
+            TailArc(color: furDark, lineWidth: spec.featheredTail ? 6.5 : 5,
+                    diameter: 34, from: 0.30, to: 0.55, baseRotation: 0,
+                    swing: wag, root: CGPoint(x: -24, y: -6))
         }
     }
 
@@ -1131,16 +1134,6 @@ private struct DogFigure: View {
                     .rotationEffect(.degrees(24), anchor: .top)
                     .offset(x: -4, y: -8)
             }
-            // Collar: a band crossing the neck top-to-bottom (side view)
-            Capsule()
-                .fill(Theme.stopBath)
-                .frame(width: 5, height: 16)
-                .rotationEffect(.degrees(18))
-                .offset(x: -7, y: 6)
-            Circle()
-                .fill(Color(red: 0.95, green: 0.8, blue: 0.4))
-                .frame(width: 4.4, height: 4.4)
-                .offset(x: -9.5, y: 13.5)
         }
         .offset(x: x, y: y + bob)
     }
@@ -1173,3 +1166,23 @@ private struct DogEarTriangle: Shape {
         return p
     }
 }
+
+
+#if DEBUG
+/// Debug-only fixed-pose wrappers for the showcase screen.
+struct DebugDog: View {
+    let walking: Bool
+    let sitting: Bool
+    var body: some View {
+        DogFigure(breed: .golden, walking: walking, sitting: sitting, excited: false)
+    }
+}
+
+struct DebugCat: View {
+    let walking: Bool
+    let sitting: Bool
+    var body: some View {
+        CatFigure(coat: .gray, walking: walking, sitting: sitting)
+    }
+}
+#endif

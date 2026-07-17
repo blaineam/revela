@@ -46,6 +46,15 @@ targets:
         NSPhotoLibraryAddUsageDescription: "Developed frames are delivered to your photo library, one album per roll."
         NSPhotoLibraryUsageDescription: "Revela organizes each developed roll into its own album in your library."
         ITSAppUsesNonExemptEncryption: false
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: true
+          UISceneConfigurations:
+            UIWindowSceneSessionRoleExternalDisplayNonInteractive:
+              - UISceneConfigurationName: Projection
+                UISceneDelegateClassName: Revela.ExternalSceneDelegate
+            UIWindowSceneSessionRoleExternalDisplay:
+              - UISceneConfigurationName: Projection
+                UISceneDelegateClassName: Revela.ExternalSceneDelegate
         LSSupportsOpeningDocumentsInPlace: false
         CFBundleDocumentTypes:
           - CFBundleTypeName: Image

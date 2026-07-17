@@ -29,17 +29,19 @@ struct EnvelopeRevealView: View {
                 Spacer()
 
                 ZStack {
-                    // Prints rising from behind the envelope once it's open
-                    if stage == .open {
-                        printsPeek
-                            .offset(y: printsOut ? -h * 0.9 : 0)
-                            .opacity(printsOut ? 1 : 0)
-                            .onTapGesture { takeThem() }
-                    }
-
                     envelope
                         .rotation3DEffect(.degrees(flipDegrees), axis: (x: 0, y: 1, z: 0),
                                           perspective: 0.3)
+
+                    // The prints emerge FROM the V opening, in front of the
+                    // opened flap — like pulling them from a real envelope.
+                    if stage == .open {
+                        printsPeek
+                            .offset(y: printsOut ? -h * 0.9 : -6)
+                            .opacity(printsOut ? 1 : 0)
+                            .zIndex(3)
+                            .onTapGesture { takeThem() }
+                    }
                 }
                 .frame(width: w, height: h + 130)
 
@@ -52,7 +54,15 @@ struct EnvelopeRevealView: View {
             }
         }
         .statusBarHidden()
-        .onAppear { SoundEngine.shared.play(.envelope, volume: 0.5) }
+        .onAppear {
+            SoundEngine.shared.play(.envelope, volume: 0.5)
+            #if DEBUG
+            if ProcessInfo.processInfo.arguments.contains("-autoPlay") {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { flipOver() }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 3.0) { breakSeal() }
+            }
+            #endif
+        }
     }
 
     private var caption: String {
@@ -121,23 +131,30 @@ struct EnvelopeRevealView: View {
 
     private var backFace: some View {
         ZStack(alignment: .top) {
+            // The pocket interior, glimpsed through the V
             RoundedRectangle(cornerRadius: 6)
-                .fill(paper)
+                .fill(Color(red: 0.62, green: 0.55, blue: 0.44))
                 .frame(width: w, height: h)
-                .overlay {
-                    // Envelope fold lines
-                    Path { p in
-                        p.move(to: CGPoint(x: 0, y: h))
-                        p.addLine(to: CGPoint(x: w / 2, y: h * 0.45))
-                        p.addLine(to: CGPoint(x: w, y: h))
-                    }
-                    .stroke(.black.opacity(0.12), lineWidth: 1)
-                    .frame(width: w, height: h)
-                }
 
-            // The flap, swinging on the top fold
+            // The three folded flaps of a real envelope back:
+            // left, right, then bottom over them.
+            SideFlap(leading: true)
+                .fill(paper)
+                .overlay(SideFlap(leading: true).stroke(.black.opacity(0.14), lineWidth: 1))
+                .frame(width: w, height: h)
+            SideFlap(leading: false)
+                .fill(paper)
+                .overlay(SideFlap(leading: false).stroke(.black.opacity(0.14), lineWidth: 1))
+                .frame(width: w, height: h)
+            BottomFlap()
+                .fill(paper)
+                .overlay(BottomFlap().stroke(.black.opacity(0.14), lineWidth: 1))
+                .frame(width: w, height: h)
+
+            // The top flap, swinging on its fold
             flap
         }
+        .clipShape(RoundedRectangle(cornerRadius: 6))
         .shadow(color: .black.opacity(0.5), radius: 14, y: 8)
     }
 
@@ -299,6 +316,39 @@ private struct EnvelopeFlapShape: Shape {
         p.move(to: CGPoint(x: 0, y: 0))
         p.addLine(to: CGPoint(x: rect.width, y: 0))
         p.addLine(to: CGPoint(x: rect.width / 2, y: rect.height))
+        p.closeSubpath()
+        return p
+    }
+}
+
+
+/// The side folds of the envelope back, meeting near the middle.
+private struct SideFlap: Shape {
+    let leading: Bool
+
+    func path(in rect: CGRect) -> Path {
+        var p = Path()
+        if leading {
+            p.move(to: CGPoint(x: 0, y: 0))
+            p.addLine(to: CGPoint(x: rect.width * 0.56, y: rect.height * 0.52))
+            p.addLine(to: CGPoint(x: 0, y: rect.height))
+        } else {
+            p.move(to: CGPoint(x: rect.width, y: 0))
+            p.addLine(to: CGPoint(x: rect.width * 0.44, y: rect.height * 0.52))
+            p.addLine(to: CGPoint(x: rect.width, y: rect.height))
+        }
+        p.closeSubpath()
+        return p
+    }
+}
+
+/// The bottom fold, over the side flaps.
+private struct BottomFlap: Shape {
+    func path(in rect: CGRect) -> Path {
+        var p = Path()
+        p.move(to: CGPoint(x: 0, y: rect.height))
+        p.addLine(to: CGPoint(x: rect.width / 2, y: rect.height * 0.40))
+        p.addLine(to: CGPoint(x: rect.width, y: rect.height))
         p.closeSubpath()
         return p
     }

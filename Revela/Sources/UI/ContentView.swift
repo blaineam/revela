@@ -6,6 +6,8 @@ struct ContentView: View {
     @EnvironmentObject private var store: RollStore
     @StateObject private var camera = CameraController()
     @ObservedObject private var lab = LabRouter.shared
+    @State private var showPetShowcase = false
+    @State private var envelopeDemo: Roll?
 
     var body: some View {
         Group {
@@ -24,11 +26,22 @@ struct ContentView: View {
         .fullScreenCover(isPresented: $lab.isOpen) {
             LabView()
         }
+        #if DEBUG
+        .fullScreenCover(isPresented: $showPetShowcase) {
+            PetShowcaseView()
+        }
+        .fullScreenCover(item: $envelopeDemo) { roll in
+            EnvelopeRevealView(roll: roll, onOpened: {})
+        }
+        #endif
         .onAppear {
             // The camera session waits for the camera screen — no early
             // permission prompt, no hot sensor in the kitchen.
             SoundEngine.shared.prepare()
             #if DEBUG
+            if ProcessInfo.processInfo.arguments.contains("-showPets") {
+                showPetShowcase = true
+            }
             if ProcessInfo.processInfo.arguments.contains("-showDropOff") {
                 var demo = Roll.new(stock: FilmStock.catalog[4], capacity: 24,
                                     honest: true, audioMode: .silent, service: .rush)
@@ -37,6 +50,15 @@ struct ContentView: View {
                     Frame(id: UUID(), index: $0, capturedAt: Date(), isRaw: false)
                 }
                 store.mailOffRoll = demo
+            }
+            if ProcessInfo.processInfo.arguments.contains("-showEnvelope") {
+                var demo = Roll.new(stock: FilmStock.catalog[4], capacity: 24,
+                                    honest: true, audioMode: .silent, service: .rush)
+                demo.status = .developed
+                demo.frames = (1...3).map {
+                    Frame(id: UUID(), index: $0, capturedAt: Date(), isRaw: false)
+                }
+                envelopeDemo = demo
             }
             #endif
         }
