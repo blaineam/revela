@@ -280,7 +280,8 @@ private struct FridgeFloor: View {
     /// rolls have come home.
     private var labUnlocked: Bool {
         #if DEBUG
-        if ProcessInfo.processInfo.arguments.contains("-showLabHall") { return true }
+        if ProcessInfo.processInfo.arguments.contains("-showLabHall")
+            || ProcessInfo.processInfo.arguments.contains("-labUnlocked") { return true }
         #endif
         return developedRolls >= 3 || UserDefaults.standard.bool(forKey: "labUnlockedOnce")
     }
@@ -352,6 +353,17 @@ private struct FridgeFloor: View {
                     Spacer()
                 }
                 .allowsHitTesting(false)
+
+                // A blade sign hung at the corridor mouth — the neon script
+                // turned on its side, right where the glow spills in.
+                GeometryReader { geo in
+                    NeonLabSign(pointsLeft: true) {
+                        withAnimation(.spring(duration: 0.6)) { hallIndex = 0 }
+                    }
+                    .scaleEffect(0.72)
+                    .rotationEffect(.degrees(-90))
+                    .position(x: 26, y: geo.size.height * 0.38)
+                }
             }
 
             // Wall furniture, drifting a touch slower than the fridge

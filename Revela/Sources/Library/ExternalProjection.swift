@@ -11,6 +11,9 @@ final class ProjectionState: ObservableObject {
     @Published var player: AVPlayer?
     @Published var caption: String = ""
     @Published var active = false
+    /// True while an external display scene (AirPlay Screen Mirroring or a
+    /// cable) is actually connected and showing the projector screen.
+    @Published var externalConnected = false
     private init() {}
 
     func show(image: UIImage?, player: AVPlayer?, caption: String) {
@@ -98,5 +101,11 @@ final class ExternalSceneDelegate: NSObject, UIWindowSceneDelegate {
         window.rootViewController = UIHostingController(rootView: ProjectorScreenView())
         window.isHidden = false
         self.window = window
+        Task { @MainActor in ProjectionState.shared.externalConnected = true }
+    }
+
+    func sceneDidDisconnect(_ scene: UIScene) {
+        window = nil
+        Task { @MainActor in ProjectionState.shared.externalConnected = false }
     }
 }

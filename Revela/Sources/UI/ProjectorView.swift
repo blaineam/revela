@@ -19,6 +19,10 @@ struct ProjectorView: View {
     /// The room sequence: lights on → dim → the projector clatters awake.
     @State private var lightsDimmed = false
     @State private var projectorOn = false
+    @ObservedObject private var projection = ProjectionState.shared
+    /// Sound is on an AirPlay speaker but no screen is attached — the one
+    /// situation that reads as "AirPlay does nothing."
+    @State private var audioOnlyAirPlay = false
     /// Set the moment the room is left — the delayed "projector on" work
     /// checks it so the fan can never start after the door closes.
     @State private var left = false
@@ -52,29 +56,36 @@ struct ProjectorView: View {
                         .transition(.opacity)
                 }
 
-                VStack(spacing: 0) {
-                    Spacer(minLength: geo.size.height * 0.06)
-                    // The screen on the wall — the slide lives on it
-                    slide
-                        .opacity(lampDip ? 0 : 1)
-                        .opacity(projectorOn ? 1 : 0)
-                        .scaleEffect(projectorOn ? 1 : 0.97)
-                        .animation(.easeOut(duration: 0.5), value: projectorOn)
-                    Spacer()
-                    controls
-                }
-
                 // The projector itself, whirring on its stand
                 ProjectorRig(running: projectorOn)
-                    .position(x: geo.size.width * 0.5, y: geo.size.height * 0.865)
+                    .position(x: geo.size.width * 0.5, y: geo.size.height * 0.80)
                     .allowsHitTesting(false)
 
                 // The couch you're watching from — the room's near edge
                 CouchSilhouette()
                     .frame(height: 110)
                     .frame(maxWidth: .infinity)
-                    .position(x: geo.size.width / 2, y: geo.size.height - 34)
+                    .position(x: geo.size.width / 2, y: geo.size.height - 30)
                     .allowsHitTesting(false)
+
+                // The screen and the remote's buttons live IN FRONT of the
+                // furniture — the couch is scenery, never a control cover.
+                VStack(spacing: 0) {
+                    Spacer(minLength: geo.size.height * 0.05)
+                    slide
+                        .opacity(lampDip ? 0 : 1)
+                        .opacity(projectorOn ? 1 : 0)
+                        .scaleEffect(projectorOn ? 1 : 0.97)
+                        .animation(.easeOut(duration: 0.5), value: projectorOn)
+                    Spacer()
+                    if projection.externalConnected {
+                        Text("· ON AIR — the TV has the picture ·")
+                            .font(Theme.edge(10))
+                            .foregroundStyle(Theme.stopBath)
+                            .padding(.bottom, 8)
+                    }
+                    controls
+                }
             }
         }
         .statusBarHidden()
@@ -181,17 +192,39 @@ struct ProjectorView: View {
                     .background(.white.opacity(0.08), in: Circle())
             }
         }
-        .padding(.horizontal, 24)
-        .padding(.bottom, 6)
+        .padding(.horizontal, 18)
+        .padding(.vertical, 10)
+        .background(.black.opacity(0.35), in: Capsule())
+        .padding(.horizontal, 16)
         .overlay(alignment: .bottom) {
-            // The route button carries reel AUDIO; the picture needs the
-            // real second screen.
-            Text("for the TV: Control Center → Screen Mirroring")
-                .font(Theme.edge(9))
-                .foregroundStyle(Theme.silver.opacity(0.45))
-                .offset(y: 16)
+            if audioOnlyAirPlay, !projection.externalConnected {
+                // They picked an AirPlay SPEAKER — teach the screen path.
+                VStack(spacing: 3) {
+                    Text("that route carries sound only")
+                        .font(Theme.edge(10))
+                        .foregroundStyle(Theme.amber)
+                    Text("for the picture: Control Center → Screen Mirroring → your TV or Mac")
+                        .font(Theme.edge(9))
+                        .foregroundStyle(Theme.silver.opacity(0.7))
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                .background(.black.opacity(0.6), in: RoundedRectangle(cornerRadius: 8))
+                .offset(y: 34)
+            }
         }
-        .padding(.bottom, 18)
+        .padding(.bottom, 22)
+        .onReceive(NotificationCenter.default.publisher(
+            for: AVAudioSession.routeChangeNotification)) { _ in
+            updateAirPlayState()
+        }
+        .onAppear { updateAirPlayState() }
+    }
+
+    private func updateAirPlayState() {
+        let outputs = AVAudioSession.sharedInstance().currentRoute.outputs
+        audioOnlyAirPlay = outputs.contains { $0.portType == .airPlay }
+            && !ProjectionState.shared.externalConnected
     }
 
     private func advance(_ direction: Int) {
