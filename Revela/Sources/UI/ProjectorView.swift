@@ -194,15 +194,18 @@ struct ProjectorView: View {
             }
             .overlay {
                 GeometryReader { win in
+                    // Fit, never fill: portrait media letterboxes against
+                    // the sheet (the mount hides the rest of the lamp) —
+                    // cropping someone's picture is not an option.
                     Group {
                         if let frame = frames[safe: index], frame.isVideo {
                             if let player {
-                                PlayerLayerView(player: player, gravity: .resizeAspectFill)
+                                PlayerLayerView(player: player, gravity: .resizeAspect)
                             }
                         } else if let image {
                             Image(uiImage: image)
                                 .resizable()
-                                .scaledToFill()
+                                .scaledToFit()
                         }
                     }
                     .frame(width: win.size.width, height: win.size.height)
