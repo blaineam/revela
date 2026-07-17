@@ -493,6 +493,8 @@ private struct ChemBottleTall: View {
                 .overlay {
                     Text(label)
                         .font(.system(size: 5.5, weight: .bold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
                         .foregroundStyle(Color(red: 0.35, green: 0.2, blue: 0.15))
                         .padding(.horizontal, 3)
                         .padding(.vertical, 2)

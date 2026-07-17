@@ -525,6 +525,9 @@ private struct NeonLabSign: View {
 struct LabDoor: View {
     @State private var flicker = false
     @State private var entering = false
+    /// The door's swing: ajar at rest, thrown wide as you walk in.
+    @State private var swing: Double = -26
+    @State private var zoomed = false
 
     var body: some View {
         ZStack {
@@ -569,7 +572,7 @@ struct LabDoor: View {
                         }
                         .padding(.horizontal, 14)
                     }
-                    .rotation3DEffect(.degrees(-26), axis: (x: 0, y: 1, z: 0),
+                    .rotation3DEffect(.degrees(swing), axis: (x: 0, y: 1, z: 0),
                                       anchor: .leading, perspective: 0.35)
                     .offset(x: 7)
             }
@@ -578,19 +581,27 @@ struct LabDoor: View {
             // Walking through: black swallows the room
             Color.black
                 .ignoresSafeArea()
-                .opacity(entering ? 1 : 0)
+                .opacity(zoomed ? 1 : 0)
                 .allowsHitTesting(false)
         }
-        .scaleEffect(entering ? 3.4 : 1)
+        .scaleEffect(zoomed ? 3.6 : 1)
         .onTapGesture {
             guard !entering else { return }
+            entering = true
             Haptics.advance()
+            // First the door swings wide…
             SoundEngine.shared.play(.fridgeOpen, volume: 0.5)
-            withAnimation(.easeIn(duration: 0.55)) { entering = true }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+            withAnimation(.easeOut(duration: 0.5)) { swing = -88 }
+            // …then you step through the doorway into the red.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) {
+                withAnimation(.easeIn(duration: 0.55)) { zoomed = true }
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
                 LabRouter.shared.isOpen = true
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
                     entering = false
+                    zoomed = false
+                    swing = -26
                 }
             }
         }

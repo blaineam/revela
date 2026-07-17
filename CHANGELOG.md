@@ -1,6 +1,11 @@
 # Changelog
 
 ## 0.4.0 — unreleased · "the lab pass"
+- The projector fan can never outlive the theater: the delayed "clatter
+  awake" checks whether you already left before starting the hum.
+- The lab door now SWINGS WIDE first, then you step through the doorway
+  into the black — the zoom follows the swing instead of replacing it.
+- Darkroom bottle labels never wrap ("DEVELOPER" is one word again).
 - The lab doorway, done right: a full-size paneled door standing on the
   floor, hinged left with the safelight pouring out of the OPENING on the
   handle side, and the neon "The Lab" script mounted over the doorframe —

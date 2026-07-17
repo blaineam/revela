@@ -19,6 +19,9 @@ struct ProjectorView: View {
     /// The room sequence: lights on → dim → the projector clatters awake.
     @State private var lightsDimmed = false
     @State private var projectorOn = false
+    /// Set the moment the room is left — the delayed "projector on" work
+    /// checks it so the fan can never start after the door closes.
+    @State private var left = false
 
     private var frames: [Frame] { roll.frames }
 
@@ -79,9 +82,11 @@ struct ProjectorView: View {
             show(index: 0, chunk: false)
             // Settle in: the lamp dims, then the projector clatters to life.
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                guard !left else { return }
                 withAnimation { lightsDimmed = true }
             }
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
+                guard !left else { return }
                 withAnimation { projectorOn = true }
                 SoundEngine.shared.play(.kachunk)
                 SoundEngine.shared.startLoop(.fanHum, volume: 0.5)
@@ -90,6 +95,7 @@ struct ProjectorView: View {
             scheduleAuto()
         }
         .onDisappear {
+            left = true
             SoundEngine.shared.stopLoop(.fanHum)
             timer?.invalidate()
             player?.pause()
