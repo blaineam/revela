@@ -79,7 +79,8 @@ struct PhotoStackView: View {
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
 
-            // The bin lives alone in the corner, far from the box button.
+            // Corner tools: the bin far left, the rotate far right —
+            // never neighbors with anything destructive.
             if !boxingUp {
                 Button {
                     confirmToss = true
@@ -91,6 +92,21 @@ struct PhotoStackView: View {
                         .background(.black.opacity(0.35), in: Circle())
                 }
                 .accessibilityLabel("Toss this print")
+                .position(x: 40, y: geo.size.height - 54)
+
+                Button {
+                    guard let top = order.last else { return }
+                    SoundEngine.shared.play(.windTick, volume: 0.7)
+                    Haptics.detent()
+                    store.rotateFrame(rollID: roll.id, frameID: top.id)
+                } label: {
+                    Image(systemName: "rotate.right")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(Theme.silver)
+                        .padding(10)
+                        .background(.black.opacity(0.35), in: Circle())
+                }
+                .accessibilityLabel("Rotate this print")
                 .position(x: geo.size.width - 40, y: geo.size.height - 54)
             }
         }
@@ -130,19 +146,6 @@ struct PhotoStackView: View {
                     .background(.black.opacity(0.35), in: Circle())
             }
             .accessibilityLabel("Box the prints up")
-            Button {
-                guard let top = order.last else { return }
-                SoundEngine.shared.play(.windTick, volume: 0.7)
-                Haptics.detent()
-                store.rotateFrame(rollID: roll.id, frameID: top.id)
-            } label: {
-                Image(systemName: "rotate.right")
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(Theme.silver)
-                    .padding(10)
-                    .background(.black.opacity(0.35), in: Circle())
-            }
-            .accessibilityLabel("Rotate this print")
             Spacer()
             VStack(spacing: 2) {
                 Text(roll.stock.name.uppercased())
@@ -167,7 +170,13 @@ struct PhotoStackView: View {
             .accessibilityLabel("Projector night")
         }
         .padding(.horizontal, 20)
-        .padding(.top, 18)
+        .padding(.top, 18 + Self.topInset)
+    }
+
+    /// Presented as an overlay, the view spans the notch — respect it.
+    private static var topInset: CGFloat {
+        (UIApplication.shared.connectedScenes.first as? UIWindowScene)?
+            .keyWindow?.safeAreaInsets.top ?? 0
     }
 
     private func close() {

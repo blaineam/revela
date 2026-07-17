@@ -1,6 +1,32 @@
 # Changelog
 
 ## 0.4.0 — unreleased · "the lab pass"
+- Mailing off happens on the desk now, like loading: the roll rewinds (the
+  crank runs exactly as long as your frame count deserves, rate-matched),
+  the camera back opens, the canister comes OUT, crosses the desk and
+  slides down INTO the mailer's open mouth (behind its front panel — no
+  phasing), the flap seals, the stamp lands ON the paper, and off it goes.
+- The shutter is an iris now: six blades close over the viewfinder and
+  reopen — no more full-screen blackout.
+- Flash for low-light film: a bolt toggle on the camera body cycles
+  off → auto → on.
+- Waiting rolls read as TIME: short waits are an hourglass whose sand is
+  the actual countdown; long waits are a desk calendar showing the return
+  day and hour.
+- The darkroom door's opening spills a room's worth of red — the doorway
+  behind it glows safelight, not void.
+- The owner's manual sits on the cabinet BEHIND the door plane — no more
+  collisions; fallen magnets live on the floor independent of the door,
+  only climb back when it's closed, and drop again if you open it on them.
+- The dog can't teleport anymore: strides are single-flight, posture never
+  changes mid-hop or mid-walk.
+- The photo stack honors the safe area; rotate lives bottom-right, the bin
+  bottom-left, both far from everything else.
+- Fridge slimmed a touch so the plants breathe; the door-back racks hold
+  their rolls behind a real front lip with pocket shadows; foil tearing
+  actually sounds like foil; the mug handle is a bar from above; the pug's
+  tail is a proper cinnamon roll; the "crevice" was the door's shadow all
+  along — a flush door now casts a flush shadow.
 - The projector fan can never outlive the theater: the delayed "clatter
   awake" checks whether you already left before starting the hum.
 - The lab door now SWINGS WIDE first, then you step through the doorway

@@ -91,6 +91,14 @@ struct ExtrusionBand: Shape {
         for pt in pts.reversed() {
             p.addLine(to: CGPoint(x: pt.x + depth.width, y: pt.y + depth.height))
         }
+        // Square left end-cap: when the band wraps the top-left corner, run
+        // the closing edge vertically so no wedge of wall peeks between the
+        // band and the front face's rounded corner.
+        if fromAngle <= 200 {
+            let front = pts[0]
+            let back = CGPoint(x: front.x + depth.width, y: front.y + depth.height)
+            p.addLine(to: CGPoint(x: front.x, y: back.y))
+        }
         p.closeSubpath()
         return p
     }
@@ -144,7 +152,7 @@ struct ExtrudedBox<Front: View>: View {
             // before the tangent and sits a hair proud of the front face so
             // the planes CONNECT — no crevice at the corners.
             ExtrusionBand(radius: radius, depth: depth,
-                          fromAngle: 224, toAngle: splitAngle, inset: -0.8)
+                          fromAngle: 186, toAngle: splitAngle, inset: -0.8)
                 .fill(top)
             // Side plane, turned away from it
             ExtrusionBand(radius: radius, depth: depth,

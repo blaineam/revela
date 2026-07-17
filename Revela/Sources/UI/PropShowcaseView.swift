@@ -59,8 +59,8 @@ struct PropShowcaseView: View {
                         WoodPlank()
                         HStack(alignment: .bottom, spacing: 8) {
                             HourglassTimer(progress: 0.55)
-                            ShelfParcelView(roll: demoWaiting,
-                                            ready: Date().addingTimeInterval(86_400))
+                            ShelfCalendarView(roll: demoWaiting,
+                                              ready: Date().addingTimeInterval(86_400))
                             Spacer().frame(width: 100)
                         }
                         .padding(.bottom, -14)

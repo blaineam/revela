@@ -397,7 +397,7 @@ private struct FridgeFloor: View {
 
                 Spacer(minLength: 8)
 
-                HStack(alignment: .bottom, spacing: 4) {
+                HStack(alignment: .bottom, spacing: 12) {
                     FloraColumn(stage: growthStage, leading: true)
                         .padding(.bottom, 4)
                         .parallax(13)
@@ -413,7 +413,7 @@ private struct FridgeFloor: View {
                                      // stands in front of the fridge's side
                         .parallax(13)
                 }
-                .padding(.horizontal, 6)
+                .padding(.horizontal, 12)
                 // The fridge stands back at the wall line; the dog's lane is
                 // the foreground strip below, clear of the door's swing.
                 .padding(.bottom, 128)
@@ -536,17 +536,20 @@ struct LabDoor: View {
                 RoundedRectangle(cornerRadius: 4)
                     .fill(Color(red: 0.30, green: 0.20, blue: 0.13))
                     .frame(width: 128, height: 300)
+                // The room behind the door is BATHED in safelight — an ajar
+                // darkroom shows red, not blackness.
                 RoundedRectangle(cornerRadius: 3)
-                    .fill(Color(red: 0.10, green: 0.06, blue: 0.05))
+                    .fill(LinearGradient(colors: [Color(red: 0.42, green: 0.08, blue: 0.05),
+                                                  Color(red: 0.72, green: 0.14, blue: 0.08)],
+                                         startPoint: .leading, endPoint: .trailing))
                     .frame(width: 116, height: 288)
                     .offset(x: 6)
-                // The safelight pouring out of the OPENING — the gap the
-                // ajar door leaves on its handle side.
+                // The brightest spill hugs the opening itself
                 LinearGradient(colors: [.clear,
-                                        Color(red: 0.9, green: 0.18, blue: 0.10).opacity(0.9)],
+                                        Color(red: 1.0, green: 0.30, blue: 0.16).opacity(0.95)],
                                startPoint: .leading, endPoint: .trailing)
-                    .frame(width: 46, height: 280)
-                    .offset(x: 74)
+                    .frame(width: 52, height: 280)
+                    .offset(x: 68)
                     .blur(radius: 6)
                 // The door itself, hinged on the LEFT, swung inward a crack —
                 // so the gap (and the light) live on the right.
@@ -761,6 +764,7 @@ private struct FridgeBody: View {
     var onManual: () -> Void = {}
     @State private var toggleTimes: [Date] = []
     @State private var magnetsFallen = false
+    @State private var flyingBack = false
 
     @State private var dragging = false
     @State private var sealPopped = false
@@ -774,21 +778,49 @@ private struct FridgeBody: View {
             ZStack {
                 cabinetDepth(size: geo.size)
                 interior(size: geo.size)
-                door(size: geo.size)
-            }
-            // The owner's manual lives on top of the fridge, on the handle
-            // side — the door swings the OTHER way.
-            .overlay(alignment: .topLeading) {
+                // The owner's manual sits on the cabinet top, BEHIND the
+                // door plane — the door can never collide with it.
                 ManualBooklet {
                     Haptics.detent()
                     SoundEngine.shared.play(.bookOpen, volume: 0.8)
                     onManual()
                 }
-                .offset(x: geo.size.width * 0.60, y: -24)
+                .position(x: geo.size.width * 0.62, y: -9)
+                if magnetsFallen {
+                    fallenMagnets(size: geo.size)
+                }
+                door(size: geo.size)
             }
         }
         .aspectRatio(0.62, contentMode: .fit)
-        .frame(maxWidth: 316)
+        .frame(maxWidth: 292)
+        .onChange(of: doorAngle) { _, angle in
+            // Photos climbing back up abort the trip if the door starts
+            // moving — back to the floor, never through the door.
+            if angle < -8, flyingBack {
+                flyingBack = false
+                magnetsFallen = true
+            }
+        }
+    }
+
+    /// The prints scattered flat at the fridge's feet — on the FLOOR plane,
+    /// independent of the door that dropped them.
+    private func fallenMagnets(size: CGSize) -> some View {
+        ForEach(Array(magnets.enumerated()), id: \.element.frame.id) { i, item in
+            MagnetPhoto(roll: item.roll, frame: item.frame)
+                .rotationEffect(.degrees([24.0, -38, 51, -19][i % 4]))
+                .rotation3DEffect(.degrees(62), axis: (x: 1, y: 0, z: 0),
+                                  perspective: 0.55)
+                .offset(x: magnetOffset(i, size: size).width * 1.5,
+                        y: size.height * 0.60 + CGFloat(i % 3) * 9)
+                .transition(.opacity)
+                .onTapGesture {
+                    SoundEngine.shared.play(.photoFlip, volume: 0.6)
+                    Haptics.detent()
+                    PickupRouter.shared.selection = MagnetSelection(roll: item.roll, frame: item.frame)
+                }
+        }
     }
 
     /// The cabinet is a box, not a poster: the depth is a stack of
@@ -799,7 +831,7 @@ private struct FridgeBody: View {
         // and hard corner edges — not a smear of shells.
         let depth = CGSize(width: 13, height: -11)
         return ZStack(alignment: .bottomLeading) {
-            ExtrusionBand(radius: 22, depth: depth, fromAngle: 224, toAngle: 322, inset: -1)
+            ExtrusionBand(radius: 22, depth: depth, fromAngle: 184, toAngle: 322, inset: -1)
                 .fill(LinearGradient(colors: [Color(red: 0.84, green: 0.92, blue: 0.87),
                                               Color(red: 0.74, green: 0.84, blue: 0.78)],
                                      startPoint: .top, endPoint: .bottom))
@@ -887,8 +919,8 @@ private struct FridgeBody: View {
         )
         .animation(dragging ? nil : .spring(duration: 0.7, bounce: 0.24), value: doorAngle)
         .compositingGroup()
-        .shadow(color: .black.opacity(doorOpen ? 0.55 : 0.3),
-                radius: doorOpen ? 18 : 6, x: doorOpen ? 26 : 3, y: 6)
+        .shadow(color: .black.opacity(doorOpen ? 0.55 : 0.10),
+                radius: doorOpen ? 18 : 2, x: doorOpen ? 26 : 1, y: doorOpen ? 6 : 2)
         .highPriorityGesture(doorDrag(size: size))
     }
 
@@ -1014,27 +1046,18 @@ private struct FridgeBody: View {
                     .rotationEffect(.degrees(-7))
                     .offset(x: -size.width * 0.24, y: -size.height * 0.12)
             } else {
-                ForEach(Array(magnets.enumerated()), id: \.element.frame.id) { i, item in
-                    MagnetPhoto(roll: item.roll, frame: item.frame)
-                        .rotationEffect(.degrees(magnetsFallen
-                                                 ? [24.0, -38, 51, -19][i % 4]
-                                                 : (magnetAngles[safe: i] ?? -5)))
-                        // On the floor they lie FLAT: foreshortened onto the
-                        // ground plane, scattered at the fridge's feet.
-                        .rotation3DEffect(.degrees(magnetsFallen ? 62 : 0),
-                                          axis: (x: 1, y: 0, z: 0),
-                                          perspective: 0.55)
-                        .offset(magnetsFallen
-                                ? CGSize(width: magnetOffset(i, size: size).width * 1.5,
-                                         height: size.height * 0.60 + CGFloat(i % 3) * 9)
-                                : magnetOffset(i, size: size))
-                        .animation(.spring(duration: 0.6, bounce: 0.3)
-                                   .delay(Double(i) * 0.07), value: magnetsFallen)
-                        .onTapGesture {
-                            SoundEngine.shared.play(.photoFlip, volume: 0.6)
-                            Haptics.detent()
-                            PickupRouter.shared.selection = MagnetSelection(roll: item.roll, frame: item.frame)
-                        }
+                if !magnetsFallen {
+                    ForEach(Array(magnets.enumerated()), id: \.element.frame.id) { i, item in
+                        MagnetPhoto(roll: item.roll, frame: item.frame)
+                            .rotationEffect(.degrees(magnetAngles[safe: i] ?? -5))
+                            .offset(magnetOffset(i, size: size))
+                            .transition(.opacity)
+                            .onTapGesture {
+                                SoundEngine.shared.play(.photoFlip, volume: 0.6)
+                                Haptics.detent()
+                                PickupRouter.shared.selection = MagnetSelection(roll: item.roll, frame: item.frame)
+                            }
+                    }
                 }
             }
 
@@ -1064,9 +1087,23 @@ private struct FridgeBody: View {
             SoundEngine.shared.play(.bookThump, volume: 0.6, after: 0.25)
             SoundEngine.shared.play(.photoFlip, volume: 0.5, after: 0.4)
             Haptics.transient(intensity: 0.9, sharpness: 0.3)
-            // They get picked back up eventually
-            DispatchQueue.main.asyncAfter(deadline: .now() + 6) {
-                withAnimation(.spring(duration: 0.6)) { magnetsFallen = false }
+            attemptMagnetRecovery()
+        }
+    }
+
+    /// The photos only climb back onto a CLOSED door; while it's open they
+    /// stay on the floor and try again later.
+    private func attemptMagnetRecovery() {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 6) {
+            guard magnetsFallen else { return }
+            if doorOpen {
+                attemptMagnetRecovery()
+                return
+            }
+            flyingBack = true
+            withAnimation(.spring(duration: 0.6)) { magnetsFallen = false }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) {
+                flyingBack = false
             }
         }
     }
@@ -1075,7 +1112,21 @@ private struct FridgeBody: View {
     /// Mirrored so it reads correctly once the door has swung around.
     private func doorBack(size: CGSize) -> some View {
         RoundedRectangle(cornerRadius: 22)
-            .fill(Color(red: 0.91, green: 0.89, blue: 0.82))
+            .fill(LinearGradient(colors: [Color(red: 0.93, green: 0.91, blue: 0.84),
+                                          Color(red: 0.85, green: 0.83, blue: 0.75)],
+                                 startPoint: .top, endPoint: .bottom))
+            .overlay {
+                // The liner is moulded, not flat: shaded walls box it in
+                HStack {
+                    LinearGradient(colors: [.black.opacity(0.16), .clear],
+                                   startPoint: .leading, endPoint: .trailing)
+                        .frame(width: 18)
+                    Spacer()
+                    LinearGradient(colors: [.clear, .black.opacity(0.18)],
+                                   startPoint: .leading, endPoint: .trailing)
+                        .frame(width: 18)
+                }
+            }
             .overlay {
                 VStack(spacing: size.height * 0.16) {
                     doorRack(size: size)
@@ -1092,20 +1143,29 @@ private struct FridgeBody: View {
     }
 
     private func doorRack(size: CGSize) -> some View {
-        VStack(spacing: -7) {
+        ZStack(alignment: .bottom) {
+            // The pocket's back shadow plants the rolls in the rack
+            RoundedRectangle(cornerRadius: 4)
+                .fill(.black.opacity(0.14))
+                .frame(width: size.width * 0.58, height: 34)
+                .blur(radius: 3)
+                .offset(y: -8)
             HStack(spacing: 12) {
                 ForEach(0..<3, id: \.self) { i in
                     // Spare 35mm canisters riding in the door
                     CanisterTopDown(stock: FilmStock.catalog[(i * 5) % FilmStock.catalog.count])
                         .scaleEffect(0.42)
                         .frame(width: 22, height: 36)
+                        .shadow(color: .black.opacity(0.3), radius: 1.5, x: 1, y: 2)
                 }
             }
+            .padding(.bottom, 5)
+            // The rack's front lip holds them in — drawn OVER their feet
             RoundedRectangle(cornerRadius: 3)
-                .fill(LinearGradient(colors: [Color(white: 0.85), Color(white: 0.6)],
+                .fill(LinearGradient(colors: [Color(white: 0.88), Color(white: 0.62)],
                                      startPoint: .top, endPoint: .bottom))
-                .frame(width: size.width * 0.62, height: 9)
-                .shadow(color: .black.opacity(0.2), radius: 2, y: 2)
+                .frame(width: size.width * 0.62, height: 10)
+                .shadow(color: .black.opacity(0.25), radius: 2, y: 2)
         }
     }
 }
@@ -1707,7 +1767,7 @@ private struct LoadRitualView: View {
 
     private func run() {
         SoundEngine.shared.play(.boxOpen)
-        after(1.1) { phase = .foil; SoundEngine.shared.play(.filmLoad) }
+        after(1.1) { phase = .foil; SoundEngine.shared.play(.foilTear) }
         after(2.4) { phase = .canister }
         after(3.4) { phase = .doorOpen; SoundEngine.shared.play(.windTick, volume: 0.8) }
         after(4.1) { phase = .dropIn; Haptics.advance() }
@@ -1725,7 +1785,7 @@ private struct LoadRitualView: View {
 }
 
 /// Warm wood, seen from directly above.
-private struct DeskSurface: View {
+struct DeskSurface: View {
     var body: some View {
         GeometryReader { geo in
             ZStack {
@@ -1768,7 +1828,7 @@ private struct LaptopTopDown: View {
     }
 }
 
-private struct CupTopDown: View {
+struct CupTopDown: View {
     let isTea: Bool
     var body: some View {
         ZStack {
@@ -1784,17 +1844,17 @@ private struct CupTopDown: View {
                 .fill(.white.opacity(0.12))
                 .frame(width: 20, height: 12)
                 .offset(x: -6, y: -8)
-            // Handle
-            Circle()
-                .strokeBorder(Color(red: 0.85, green: 0.83, blue: 0.79), lineWidth: 5)
-                .frame(width: 22, height: 22)
-                .offset(x: 30)
+            // Handle: from directly above, a handle is just a bar
+            Capsule()
+                .fill(Color(red: 0.85, green: 0.83, blue: 0.79))
+                .frame(width: 16, height: 6)
+                .offset(x: 32)
         }
         .shadow(color: .black.opacity(0.35), radius: 4, y: 3)
     }
 }
 
-private struct NotebookTopDown: View {
+struct NotebookTopDown: View {
     var body: some View {
         ZStack {
             RoundedRectangle(cornerRadius: 5)
@@ -1862,7 +1922,7 @@ private struct PlantTopDown: View {
     }
 }
 
-private struct LensTopDown: View {
+struct LensTopDown: View {
     let diameter: CGFloat
     var body: some View {
         ZStack {
@@ -1952,7 +2012,7 @@ struct CanisterTopDown: View {
 }
 
 /// The camera from above, back door swinging open on a bottom hinge.
-private struct CameraBackTopDown: View {
+struct CameraBackTopDown: View {
     let stock: FilmStock
     let doorOpen: Bool
     let canisterIn: Bool
@@ -2578,12 +2638,64 @@ struct ShelfItemView: View {
             if store.developingRollIDs.contains(roll.id) || Date() >= ready {
                 ShelfEnvelopeView(roll: live, ready: ready,
                                   developing: store.developingRollIDs.contains(roll.id))
+            } else if ready.timeIntervalSinceNow < 2.5 * 3600 {
+                // A short wait is an hourglass — the sand IS the countdown.
+                TimelineView(.periodic(from: .now, by: 30)) { _ in
+                    HourglassTimer(progress: waitProgress(ready: ready))
+                }
             } else {
-                // Still in the mail: a little parcel with the return date
-                // written on its label.
-                ShelfParcelView(roll: live, ready: ready)
+                // A long wait is a date on the desk calendar.
+                ShelfCalendarView(roll: live, ready: ready)
             }
         }
+    }
+
+    private func waitProgress(ready: Date) -> Double {
+        let total = live.service.interval
+        guard total > 0 else { return 0 }
+        let remaining = max(0, ready.timeIntervalSinceNow)
+        return min(1, max(0, 1 - remaining / total))
+    }
+}
+
+/// A standing desk calendar showing the day the roll comes home.
+struct ShelfCalendarView: View {
+    let roll: Roll
+    let ready: Date
+
+    var body: some View {
+        ExtrudedBox(size: CGSize(width: 58, height: 64), radius: 4,
+                    depth: CGSize(width: 6, height: -5),
+                    top: Color(red: 0.95, green: 0.93, blue: 0.88),
+                    side: Color(red: 0.62, green: 0.58, blue: 0.52)) {
+            VStack(spacing: 0) {
+                Text(ready.formatted(.dateTime.month(.wide)).uppercased())
+                    .font(.system(size: 7, weight: .heavy))
+                    .kerning(0.5)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                    .foregroundStyle(.white)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 14)
+                    .background(Theme.stopBath)
+                Text(ready.formatted(.dateTime.day()))
+                    .font(Theme.display(24))
+                    .foregroundStyle(Color(red: 0.22, green: 0.18, blue: 0.14))
+                Text(ready.formatted(.dateTime.hour().minute()))
+                    .font(.system(size: 7, weight: .semibold))
+                    .foregroundStyle(Color(red: 0.4, green: 0.34, blue: 0.28))
+                Text(roll.stock.name)
+                    .font(.system(size: 5.6, weight: .bold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                    .foregroundStyle(Theme.stopBath.opacity(0.8))
+                    .padding(.bottom, 3)
+            }
+            .background(Color(red: 0.96, green: 0.94, blue: 0.89))
+            .clipShape(RoundedRectangle(cornerRadius: 4))
+        }
+        .contactShadow(width: 56, opacity: 0.42)
+        .shadow(color: .black.opacity(0.3), radius: 3, y: 2)
     }
 }
 

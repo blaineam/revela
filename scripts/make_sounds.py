@@ -428,6 +428,21 @@ def make_book_open():
     return s
 
 
+def make_foil_tear():
+    """Foil giving way: a crisp crinkle ripping left to right."""
+    dur = 0.5
+    n = int(SR * dur)
+    base = bandpass(noise(dur), 1800, 7500)
+    out = []
+    for i in range(n):
+        p = i / n
+        # crackle: dense micro-bursts that intensify through the tear
+        crackle = 1.0 if (i * 7919) % 97 < (20 + 50 * p) else 0.25
+        env = math.sin(math.pi * min(1, p * 1.15)) ** 0.8
+        out.append(base[i] * crackle * env)
+    return out
+
+
 def make_clock_tick():
     """Tick, tock."""
     s = silence(0.5)
@@ -551,6 +566,7 @@ def main():
     write_wav(f"{out}/jar_rattle.wav", make_jar_rattle(), peak=0.4)
     write_wav(f"{out}/book_thump.wav", make_book_thump(), peak=0.5)
     write_wav(f"{out}/book_open.wav", make_book_open(), peak=0.4)
+    write_wav(f"{out}/foil_tear.wav", make_foil_tear(), peak=0.35)
     write_wav(f"{out}/clock_tick.wav", make_clock_tick(), peak=0.32)
     write_wav(f"{out}/rustle.wav", make_rustle(), peak=0.17)
     write_wav(f"{out}/dog_pant.wav", make_dog_pant(), peak=0.34)

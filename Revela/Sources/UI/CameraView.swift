@@ -10,7 +10,7 @@ struct CameraView: View {
 
     @State private var showKitchen = false
     @State private var confirmRewind = false
-    @State private var shutterFlash = false
+    @State private var shutterProgress: Double = 0
     @State private var advanceNeeded = false
     @State private var recPulse = false
     @State private var recordingStart: Date?
@@ -22,11 +22,7 @@ struct CameraView: View {
             controlSection
         }
         .background(Leatherette().ignoresSafeArea())
-        .overlay {
-            if shutterFlash {
-                Color.black.ignoresSafeArea().transition(.opacity)
-            }
-        }
+
         .onAppear {
             camera.start()
             // Scenes always land here — including reels that auto-stop at
@@ -160,6 +156,11 @@ struct CameraView: View {
                 }
             }
 
+            // The shutter closes over the FINDER, like a shutter would —
+            // an iris of blades, not a blackout.
+            IrisShutter(progress: shutterProgress)
+                .allowsHitTesting(false)
+
             // Finder vignette + bright-line frame
             RadialGradient(colors: [.clear, .black.opacity(0.42)],
                            center: .center, startRadius: 140, endRadius: 420)
@@ -215,6 +216,29 @@ struct CameraView: View {
                             .font(Theme.edge(8))
                     }
                     .foregroundStyle(Color(white: 0.55))
+                    .tiltRotated()
+                }
+                Spacer()
+                // Flash for low-light film: off → auto → on
+                Button {
+                    Haptics.detent()
+                    switch camera.flashMode {
+                    case .off: camera.flashMode = .auto
+                    case .auto: camera.flashMode = .on
+                    default: camera.flashMode = .off
+                    }
+                } label: {
+                    VStack(spacing: 3) {
+                        Image(systemName: camera.flashMode == .off
+                              ? "bolt.slash"
+                              : camera.flashMode == .auto ? "bolt.badge.automatic" : "bolt.fill")
+                            .font(.system(size: 18))
+                        Text(camera.flashMode == .off ? "FLASH"
+                             : camera.flashMode == .auto ? "AUTO" : "ON")
+                            .font(Theme.edge(8))
+                    }
+                    .foregroundStyle(camera.flashMode == .off
+                                     ? Color(white: 0.55) : Theme.amber)
                     .tiltRotated()
                 }
                 Spacer()
@@ -330,9 +354,9 @@ struct CameraView: View {
         }
         SoundEngine.shared.play(.shutter)
         Haptics.shutter()
-        withAnimation(.linear(duration: 0.05)) { shutterFlash = true }
+        withAnimation(.easeIn(duration: 0.07)) { shutterProgress = 1 }
         camera.capture { capture in
-            withAnimation(.linear(duration: 0.12)) { shutterFlash = false }
+            withAnimation(.easeOut(duration: 0.14)) { shutterProgress = 0 }
             guard let capture else { return }
             let updated = store.recordCapture(capture)
             if let updated {
@@ -445,5 +469,41 @@ struct Leatherette: View {
                     with: .color(bright ? .white.opacity(0.035) : .black.opacity(0.25)))
             }
         }
+    }
+}
+
+
+/// Six blades closing over the finder: a black field with a shrinking
+/// hexagonal aperture cut out of it.
+struct IrisShutter: View, Animatable {
+    var progress: Double   // 0 = open, 1 = fully closed
+
+    var animatableData: Double {
+        get { progress }
+        set { progress = newValue }
+    }
+
+    var body: some View {
+        GeometryReader { geo in
+            let w = geo.size.width, h = geo.size.height
+            let maxR = sqrt(w * w + h * h) / 2 * 1.02
+            let r = maxR * (1 - progress)
+            Path { p in
+                p.addRect(CGRect(x: 0, y: 0, width: w, height: h))
+                var hole = Path()
+                let c = CGPoint(x: w / 2, y: h / 2)
+                for i in 0..<6 {
+                    // The blades rotate slightly as they close, like real ones
+                    let a = (Double(i) / 6) * 2 * .pi + progress * 0.5
+                    let pt = CGPoint(x: c.x + CGFloat(cos(a)) * r,
+                                     y: c.y + CGFloat(sin(a)) * r)
+                    if i == 0 { hole.move(to: pt) } else { hole.addLine(to: pt) }
+                }
+                hole.closeSubpath()
+                p.addPath(hole)
+            }
+            .fill(Color.black, style: FillStyle(eoFill: true))
+        }
+        .opacity(progress > 0.01 ? 1 : 0)
     }
 }

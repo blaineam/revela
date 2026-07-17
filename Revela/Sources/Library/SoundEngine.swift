@@ -19,6 +19,7 @@ final class SoundEngine {
         case clockTick = "clock_tick", rustle
         case dogPant = "dog_pant", dogJingle = "dog_jingle"
         case bookOpen = "book_open"
+        case foilTear = "foil_tear"
         case gears, catMeow = "cat_meow"
     }
 
@@ -60,20 +61,27 @@ final class SoundEngine {
     }
 
     /// The rewind crank works as long as there's film on the spool.
+    private var rewindPlayer: AVAudioPlayer?
+
+    /// The rewind lasts as long as the roll deserves: the nearest asset is
+    /// rate-shifted so twelve frames crank longer than three.
     func playRewind(frames: Int) {
-        switch frames {
-        case ..<8: play(.rewindShort)
-        case ..<20: play(.rewindMed)
-        default: play(.rewindLong)
+        let target = Self.rewindDuration(frames: frames)
+        let sound: Sound = frames < 8 ? .rewindShort : frames < 20 ? .rewindMed : .rewindLong
+        queue.async { [self] in
+            guard let url = Bundle.main.url(forResource: sound.rawValue, withExtension: "wav"),
+                  let player = try? AVAudioPlayer(contentsOf: url) else { return }
+            player.enableRate = true
+            let natural = max(0.2, player.duration)
+            player.rate = Float(min(2.0, max(0.5, natural / target)))
+            player.volume = 0.9
+            player.play()
+            rewindPlayer = player
         }
     }
 
     static func rewindDuration(frames: Int) -> TimeInterval {
-        switch frames {
-        case ..<8: return 0.8
-        case ..<20: return 1.6
-        default: return 2.6
-        }
+        min(3.4, 0.6 + Double(frames) * 0.075)
     }
 
     func startLoop(_ sound: Sound, volume: Float = 1.0) {

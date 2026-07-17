@@ -15,6 +15,8 @@ final class CameraController: NSObject, ObservableObject {
     let session = AVCaptureSession()
 
     @Published var isAuthorized = false
+    /// Flash for low-light film: off → auto → on, set from the body toggle.
+    @Published var flashMode: AVCaptureDevice.FlashMode = .off
     @Published var isRunning = false
 
     @Published var isRecording = false
@@ -259,6 +261,10 @@ final class CameraController: NSObject, ObservableObject {
                 }
             }
             inflight[settings.uniqueID] = delegate
+            if photoOutput.supportedFlashModes.contains(flashMode) {
+                settings.flashMode = flashMode
+            }
+
             photoOutput.capturePhoto(with: settings, delegate: delegate)
         }
     }

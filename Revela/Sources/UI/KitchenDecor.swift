@@ -583,16 +583,20 @@ struct RoamingDog: View {
     private func pet(width: CGFloat) {
         SoundEngine.shared.play(.dogPant, volume: 0.45)
         Haptics.advance()
+        withAnimation(.spring(duration: 0.3)) { sitting = false }
         excited = true
         DispatchQueue.main.asyncAfter(deadline: .now() + 2.4) { excited = false }
         withAnimation(.spring(duration: 0.22, bounce: 0.6)) { hop = true }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.22) {
             withAnimation(.spring(duration: 0.3, bounce: 0.4)) { hop = false }
         }
-        // A pet is also a polite "excuse me" — he trots a few steps on.
-        guard !fleeing else { return }
+        // A pet is also a polite "excuse me" — he trots a few steps on,
+        // but ONLY if he wasn't already mid-stride (double-driving the
+        // walk is what made him teleport).
+        guard !fleeing, !walking else { return }
         Task {
-            try? await Task.sleep(for: .seconds(0.35))
+            try? await Task.sleep(for: .seconds(0.4))
+            guard !walking else { return }
             let step: CGFloat = 130 * (x > width / 2 ? -1 : 1)
             await walk(to: min(width - 60, max(60, x + step)), speed: 90)
         }
@@ -609,6 +613,9 @@ struct RoamingDog: View {
             try? await Task.sleep(for: .seconds(idle))
             guard !fleeing else { continue }
 
+            // Never change posture mid-hop or mid-stride — that way lies
+            // the sliding sitting dog.
+            guard !excited, !walking, !hop else { continue }
             if sitting {
                 withAnimation(.spring(duration: 0.3)) { sitting = false }
                 continue
@@ -627,13 +634,19 @@ struct RoamingDog: View {
         }
     }
 
+    @State private var moveSeq = 0
+
     private func walk(to target: CGFloat, speed: Double) async {
+        moveSeq += 1
+        let seq = moveSeq
         facingRight = target > x
+        withAnimation(.spring(duration: 0.25)) { sitting = false }
         walking = true
         let duration = Double(abs(target - x)) / speed
         withAnimation(.linear(duration: duration)) { x = target }
         try? await Task.sleep(for: .seconds(duration))
-        walking = false
+        // Only the newest stride gets to stop the legs.
+        if moveSeq == seq { walking = false }
     }
 
     private func fleeIfNeeded(angle: Double, width: CGFloat) {
@@ -1100,10 +1113,11 @@ private struct DogFigure: View {
     @ViewBuilder
     private func tailView(wag: Double, grounded: Bool) -> some View {
         if spec.curlTail {
-            TailArc(color: furDark, lineWidth: 5, diameter: 14,
-                    from: 0.55, to: 1.15, baseRotation: 0,
-                    swing: wag * 0.4,
-                    root: grounded ? CGPoint(x: -14, y: -6) : CGPoint(x: -22, y: -8))
+            // A pug's tail is a cinnamon roll: nearly the whole circle.
+            TailArc(color: furDark, lineWidth: 4.6, diameter: 12,
+                    from: 0.02, to: 0.94, baseRotation: -30,
+                    swing: wag * 0.3,
+                    root: grounded ? CGPoint(x: -13, y: -4) : CGPoint(x: -21, y: -7))
         } else if grounded {
             // Resting on the floor beside the haunch, sweeping
             // Start at the rump's ground line and sweep LEFT along the
