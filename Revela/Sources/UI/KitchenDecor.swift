@@ -479,6 +479,7 @@ struct RoamingDog: View {
     let doorAngle: Double
     var breed: DogBreed = .golden
 
+    @State private var excited = false
     @State private var x: CGFloat = 90
     @State private var facingRight = true
     @State private var walking = false
@@ -488,7 +489,7 @@ struct RoamingDog: View {
 
     var body: some View {
         GeometryReader { geo in
-            DogFigure(breed: breed, walking: walking, sitting: sitting)
+            DogFigure(breed: breed, walking: walking, sitting: sitting, excited: excited)
                 .scaleEffect(x: facingRight ? 1 : -1)
                 // Hit area is shaped on the figure BEFORE .position — after
                 // it, the positioned wrapper spans the whole floor and the
@@ -506,8 +507,10 @@ struct RoamingDog: View {
     }
 
     private func pet(width: CGFloat) {
-        SoundEngine.shared.play(.dogYip)
+        SoundEngine.shared.play(.dogPant)
         Haptics.advance()
+        excited = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.4) { excited = false }
         withAnimation(.spring(duration: 0.22, bounce: 0.6)) { hop = true }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.22) {
             withAnimation(.spring(duration: 0.3, bounce: 0.4)) { hop = false }
@@ -766,38 +769,26 @@ private struct CatFigure: View {
 
             ZStack {
                 if sitting {
-                    // The classic cat sit: tall haunch, upright chest, tail
-                    // wrapped around the front paws on the floor.
-                    Capsule()
-                        .fill(furDark)
-                        .frame(width: 22, height: 5)
-                        .rotationEffect(.degrees(tailSway * 0.2), anchor: .leading)
-                        .offset(x: -4, y: 11)
-                    farLeg(swing: 0, x: 9, y: 8)
-                    Ellipse()
-                        .fill(LinearGradient(colors: [fur, furDark],
-                                             startPoint: .top, endPoint: .bottom))
-                        .frame(width: 30, height: 32)
-                        .overlay { markings }
-                        .clipShape(Ellipse())
-                        .offset(x: -5, y: -3)
-                    // Chest column up to the head
-                    Capsule()
-                        .fill(LinearGradient(colors: [fur, furDark],
-                                             startPoint: .top, endPoint: .bottom))
-                        .frame(width: 17, height: 32)
-                        .rotationEffect(.degrees(-6))
-                        .offset(x: 6, y: -12)
-                    nearLeg(swing: 0, x: 4, y: 9)
-                    nearLeg(swing: 0, x: 11, y: 9)
-                    head(bob: 0, x: 9, y: -32)
+                    // One fused silhouette, tail curled around the paws.
+                    CatTail(sway: tailSway, curled: true, color: furDark)
+                        .offset(x: 6, y: 8)
+                    ZStack {
+                        Ellipse()                       // haunch
+                            .frame(width: 28, height: 30)
+                            .offset(x: -4, y: 0)
+                        Capsule()                       // upright chest
+                            .frame(width: 16, height: 36)
+                            .rotationEffect(.degrees(-4))
+                            .offset(x: 4, y: -10)
+                    }
+                    .foregroundStyle(fur)
+                    nearLeg(swing: 0, x: 2, y: 10)
+                    nearLeg(swing: 0, x: 8, y: 10)
+                    head(bob: 0, x: 7, y: -32)
                 } else {
-                    // On the move
-                    Capsule()
-                        .fill(furDark)
-                        .frame(width: 4.5, height: 26)
-                        .rotationEffect(.degrees(-34 + tailSway), anchor: .bottom)
-                        .offset(x: -15, y: -11 + bob)
+                    // On the move — the tail carries that living curl
+                    CatTail(sway: tailSway, curled: false, color: furDark)
+                        .offset(x: -22, y: -16 + bob)
                     Circle()
                         .fill(furDark)
                         .frame(width: 8, height: 8)
@@ -863,17 +854,16 @@ private struct CatFigure: View {
                 .frame(width: 3.4, height: 2.6)
                 .rotationEffect(.degrees(180))
                 .offset(x: 4.5, y: 2)
-            // Collar: an elliptical arc wrapping the neck, bell at the throat
-            Ellipse()
-                .trim(from: 0.0, to: 0.5)
-                .stroke(Theme.stopBath, style: StrokeStyle(lineWidth: 3.6, lineCap: .round))
-                .frame(width: 16, height: 9)
-                .rotationEffect(.degrees(-20))
-                .offset(x: -1.5, y: 7.5)
+            // Collar: a band crossing the neck top-to-bottom (side view)
+            Capsule()
+                .fill(Theme.stopBath)
+                .frame(width: 4.2, height: 13)
+                .rotationEffect(.degrees(16))
+                .offset(x: -5.5, y: 5)
             Circle()
                 .fill(Color(red: 0.95, green: 0.8, blue: 0.4))
-                .frame(width: 3.8, height: 3.8)
-                .offset(x: -1.5, y: 11.5)
+                .frame(width: 3.6, height: 3.6)
+                .offset(x: -7.5, y: 11)
         }
         .offset(x: x, y: y + bob * 0.7)
     }
@@ -893,6 +883,30 @@ private struct CatFigure: View {
             .frame(width: 5, height: 15)
             .rotationEffect(.degrees(swing), anchor: .top)
             .offset(x: x, y: y)
+    }
+}
+
+/// A cat's tail: never straight. Standing it rises in a question-mark
+/// hook; sitting it sweeps around the front paws.
+private struct CatTail: View {
+    let sway: Double
+    let curled: Bool
+    let color: Color
+
+    var body: some View {
+        if curled {
+            Circle()
+                .trim(from: 0.48, to: 0.98)
+                .stroke(color, style: StrokeStyle(lineWidth: 5, lineCap: .round))
+                .frame(width: 30, height: 22)
+                .rotationEffect(.degrees(178 + sway * 0.25))
+        } else {
+            Circle()
+                .trim(from: 0.5, to: 0.92)
+                .stroke(color, style: StrokeStyle(lineWidth: 4.6, lineCap: .round))
+                .frame(width: 20, height: 26)
+                .rotationEffect(.degrees(-12 + sway), anchor: .bottom)
+        }
     }
 }
 
@@ -961,46 +975,56 @@ private struct DogFigure: View {
     let breed: DogBreed
     let walking: Bool
     let sitting: Bool
+    var excited: Bool = false
 
     private var spec: BreedSpec { .of(breed) }
     private var fur: Color { spec.fur }
     private var furDark: Color { spec.furDark }
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: !walking && !sitting)) { timeline in
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0,
+                                paused: !walking && !sitting && !excited)) { timeline in
             let t = timeline.date.timeIntervalSinceReferenceDate
             let legSwing = walking ? sin(t * 11) * 12 : 0
             let bob = walking ? sin(t * 22) * 1.6 : 0
-            let wag = sin(t * (walking ? 9 : 4)) * 16
+            let wag = sin(t * (excited ? 18 : (walking ? 9 : 4))) * (excited ? 30 : 16)
 
             ZStack {
                 if sitting {
-                    // A dog sitting: broad haunch on the floor, thigh over
-                    // it, chest rising to a high head, front legs planted.
+                    // One continuous silhouette: same solid fill everywhere,
+                    // so the shapes fuse into a single dog.
                     tail(wag: wag, grounded: true)
-                    farLeg(swing: 0, x: 12, y: 9)
-                    Ellipse()
-                        .fill(LinearGradient(colors: [fur, furDark],
-                                             startPoint: .top, endPoint: .bottom))
-                        .frame(width: 40, height: 36)
-                        .overlay { bodyMarkings }
-                        .clipShape(Ellipse())
-                        .offset(x: -8, y: -2)
-                    // Thigh reads over the haunch
-                    Ellipse()
-                        .fill(fur.opacity(0.85))
-                        .frame(width: 20, height: 26)
-                        .offset(x: -4, y: 5)
-                    // Chest rising
-                    Capsule()
-                        .fill(LinearGradient(colors: [fur, furDark],
-                                             startPoint: .top, endPoint: .bottom))
-                        .frame(width: 23, height: 44)
-                        .rotationEffect(.degrees(-10))
-                        .offset(x: 10, y: -14)
-                    nearLeg(swing: 0, x: 8, y: 11)
-                    nearLeg(swing: 0, x: 17, y: 11)
-                    head(x: 20, y: -40, bob: 0)
+                    ZStack {
+                        Ellipse()                       // haunch
+                            .frame(width: 38, height: 34)
+                            .offset(x: -8, y: 0)
+                        Capsule()                       // chest rising
+                            .frame(width: 22, height: 46)
+                            .rotationEffect(.degrees(-8))
+                            .offset(x: 8, y: -12)
+                        Circle()                        // shoulder joint
+                            .frame(width: 22, height: 22)
+                            .offset(x: 4, y: -22)
+                    }
+                    .foregroundStyle(fur)
+                    .overlay {
+                        // Ground shading, over the merged shape
+                        Ellipse()
+                            .fill(furDark.opacity(0.45))
+                            .frame(width: 40, height: 14)
+                            .offset(x: -6, y: 12)
+                            .blur(radius: 3)
+                            .mask {
+                                ZStack {
+                                    Ellipse().frame(width: 38, height: 34).offset(x: -8, y: 0)
+                                    Capsule().frame(width: 22, height: 46)
+                                        .rotationEffect(.degrees(-8)).offset(x: 8, y: -12)
+                                }
+                            }
+                    }
+                    nearLeg(swing: 0, x: 7, y: 12)
+                    nearLeg(swing: 0, x: 15, y: 12)
+                    head(x: 16, y: -38, bob: 0)
                 } else {
                     tail(wag: wag, grounded: false)
                     // Far-side legs: darker, tucked higher, behind the body
@@ -1107,17 +1131,16 @@ private struct DogFigure: View {
                     .rotationEffect(.degrees(24), anchor: .top)
                     .offset(x: -4, y: -8)
             }
-            // Collar: an elliptical arc WRAPPING the neck, tag at the low point
-            Ellipse()
-                .trim(from: 0.0, to: 0.5)
-                .stroke(Theme.stopBath, style: StrokeStyle(lineWidth: 4.2, lineCap: .round))
-                .frame(width: 19, height: 11)
-                .rotationEffect(.degrees(-24))
-                .offset(x: -2, y: 9)
+            // Collar: a band crossing the neck top-to-bottom (side view)
+            Capsule()
+                .fill(Theme.stopBath)
+                .frame(width: 5, height: 16)
+                .rotationEffect(.degrees(18))
+                .offset(x: -7, y: 6)
             Circle()
                 .fill(Color(red: 0.95, green: 0.8, blue: 0.4))
                 .frame(width: 4.4, height: 4.4)
-                .offset(x: -2, y: 14)
+                .offset(x: -9.5, y: 13.5)
         }
         .offset(x: x, y: y + bob)
     }

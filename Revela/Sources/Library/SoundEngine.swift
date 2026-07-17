@@ -17,7 +17,7 @@ final class SoundEngine {
         case cineRun = "cine_run", kitchenRadio = "kitchen_radio"
         case clink, jarRattle = "jar_rattle", bookThump = "book_thump"
         case clockTick = "clock_tick", rustle
-        case dogYip = "dog_yip", dogJingle = "dog_jingle"
+        case dogPant = "dog_pant", dogJingle = "dog_jingle"
         case gears, catMeow = "cat_meow"
     }
 

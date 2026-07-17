@@ -15,6 +15,8 @@ struct PhotoStackView: View {
     @State private var dragOffset: CGSize = .zero
     @State private var showProjector = false
     @State private var boxingUp = false
+    @State private var lidOn = false
+    @State private var confirmToss = false
 
     // Inline zoom on the top print
     @State private var zoomScale: CGFloat = 1
@@ -53,9 +55,9 @@ struct PhotoStackView: View {
                         }
                     }
                     .frame(maxHeight: .infinity)
-                    // Boxing up: the whole stack drops back into its box
-                    .scaleEffect(boxingUp ? 0.1 : 1)
-                    .offset(y: boxingUp ? geo.size.height * 0.42 : 0)
+                    // Boxing up: the prints shrink down INTO the box below
+                    .scaleEffect(boxingUp ? 0.16 : 1)
+                    .offset(y: boxingUp ? geo.size.height * 0.34 : 0)
                     .opacity(boxingUp ? 0 : 1)
 
                     Text(zoomScale > 1.02
@@ -66,6 +68,16 @@ struct PhotoStackView: View {
                         .padding(.bottom, 22)
                 }
             }
+
+            // The box itself, waiting to receive them
+            if boxingUp {
+                VStack {
+                    Spacer()
+                    BoxUpBox(lidOn: lidOn)
+                        .padding(.bottom, geo.size.height * 0.16)
+                }
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
         }
         .onAppear {
             order = roll.frames
@@ -73,6 +85,18 @@ struct PhotoStackView: View {
         }
         .fullScreenCover(isPresented: $showProjector) {
             ProjectorView(roll: roll)
+        }
+        .confirmationDialog("Toss this print?", isPresented: $confirmToss,
+                            titleVisibility: .visible) {
+            Button("Delete here and from Photos", role: .destructive) {
+                tossTopPrint(alsoLibrary: true)
+            }
+            Button("Delete from Revela only", role: .destructive) {
+                tossTopPrint(alsoLibrary: false)
+            }
+            Button("Keep it", role: .cancel) {}
+        } message: {
+            Text("The top print goes in the bin. Photos deletion asks the system for one more confirmation.")
         }
         .preferredColorScheme(.dark)
         .statusBarHidden()
@@ -91,6 +115,16 @@ struct PhotoStackView: View {
                     .background(.black.opacity(0.35), in: Circle())
             }
             .accessibilityLabel("Box the prints up")
+            Button {
+                confirmToss = true
+            } label: {
+                Image(systemName: "trash")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(Theme.stopBath.opacity(0.85))
+                    .padding(10)
+                    .background(.black.opacity(0.35), in: Circle())
+            }
+            .accessibilityLabel("Toss this print")
             Spacer()
             VStack(spacing: 2) {
                 Text(roll.stock.name.uppercased())
@@ -118,11 +152,26 @@ struct PhotoStackView: View {
         .padding(.top, 18)
     }
 
+    private func tossTopPrint(alsoLibrary: Bool) {
+        guard let top = order.last else { return }
+        SoundEngine.shared.play(.photoFlip, volume: 0.5)
+        Haptics.shutter()
+        store.deleteFrame(rollID: roll.id, frameID: top.id, alsoLibrary: alsoLibrary)
+        withAnimation(.spring(duration: 0.3)) {
+            order.removeAll { $0.id == top.id }
+        }
+        if order.isEmpty { dismiss() }
+    }
+
     private func boxUp() {
-        SoundEngine.shared.play(.fridgeClose, volume: 0.6)
+        SoundEngine.shared.play(.photoFlip, volume: 0.5)
         Haptics.advance()
-        withAnimation(.easeIn(duration: 0.38)) { boxingUp = true }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { dismiss() }
+        withAnimation(.spring(duration: 0.42, bounce: 0.12)) { boxingUp = true }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+            withAnimation(.spring(duration: 0.3, bounce: 0.3)) { lidOn = true }
+            SoundEngine.shared.play(.fridgeClose, volume: 0.55)
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.85) { dismiss() }
     }
 
     private func jitter(_ frame: Frame) -> Double {
@@ -551,4 +600,28 @@ struct ActivityShareSheet: UIViewControllerRepresentable {
     }
 
     func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
+}
+
+
+/// The shoebox that swallows the stack on the way out.
+struct BoxUpBox: View {
+    let lidOn: Bool
+
+    var body: some View {
+        ZStack(alignment: .top) {
+            RoundedRectangle(cornerRadius: 4)
+                .fill(Color(red: 0.78, green: 0.72, blue: 0.59))
+                .frame(width: 150, height: 84)
+                .offset(y: 26)
+            RoundedRectangle(cornerRadius: 4)
+                .fill(LinearGradient(colors: [Color(red: 0.87, green: 0.81, blue: 0.68),
+                                              Color(red: 0.74, green: 0.68, blue: 0.55)],
+                                     startPoint: .top, endPoint: .bottom))
+                .frame(width: 160, height: 30)
+                .shadow(color: .black.opacity(0.3), radius: 2, y: 2)
+                .offset(y: lidOn ? 18 : -66)
+                .opacity(lidOn ? 1 : 0)
+        }
+        .shadow(color: .black.opacity(0.5), radius: 8, y: 5)
+    }
 }

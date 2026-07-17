@@ -48,6 +48,7 @@ struct ProjectorView: View {
             SoundEngine.shared.stopLoop(.fanHum)
             timer?.invalidate()
             player?.pause()
+            ProjectionState.shared.clear()
         }
         .contentShape(Rectangle())
         .onTapGesture { location in
@@ -66,19 +67,20 @@ struct ProjectorView: View {
             .fill(Color(red: 0.93, green: 0.91, blue: 0.86))
             .aspectRatio(1.35, contentMode: .fit)
             .overlay {
-                ZStack {
-                    Color.black
+                GeometryReader { win in
                     Group {
                         if let frame = frames[safe: index], frame.isVideo {
                             if let player {
-                                PlayerLayerView(player: player)
+                                PlayerLayerView(player: player, gravity: .resizeAspectFill)
                             }
                         } else if let image {
                             Image(uiImage: image)
                                 .resizable()
-                                .scaledToFit()
+                                .scaledToFill()
                         }
                     }
+                    .frame(width: win.size.width, height: win.size.height)
+                    .clipped()
                     .brightness(0.03)
                 }
                 .clipShape(RoundedRectangle(cornerRadius: 2))
@@ -156,12 +158,17 @@ struct ProjectorView: View {
             p.isMuted = false
             p.play()
             player = p
+            ProjectionState.shared.show(image: nil, player: p,
+                                        caption: "\(roll.stock.name) · \(newIndex + 1)")
         } else {
             let url = store.frameURL(roll, index: frame.index)
             Task {
-                image = await Task.detached {
-                    ImageLoading.downsampled(url: url, maxDimension: 1600)
+                let loaded = await Task.detached {
+                    ImageLoading.downsampled(url: url, maxDimension: 2200)
                 }.value
+                image = loaded
+                ProjectionState.shared.show(image: loaded, player: nil,
+                                            caption: "\(roll.stock.name) · \(newIndex + 1)")
             }
         }
     }
@@ -203,11 +210,12 @@ struct AirPlayButton: UIViewRepresentable {
 /// Bare AVPlayerLayer — playback with no system controls to collide with.
 struct PlayerLayerView: UIViewRepresentable {
     let player: AVPlayer
+    var gravity: AVLayerVideoGravity = .resizeAspect
 
     func makeUIView(context: Context) -> LayerView {
         let view = LayerView()
         view.playerLayer.player = player
-        view.playerLayer.videoGravity = .resizeAspect
+        view.playerLayer.videoGravity = gravity
         return view
     }
 

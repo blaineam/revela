@@ -2,6 +2,7 @@ import SwiftUI
 
 @main
 struct RevelaApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @StateObject private var store = RollStore()
     @Environment(\.scenePhase) private var scenePhase
 

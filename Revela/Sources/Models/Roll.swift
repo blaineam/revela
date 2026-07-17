@@ -30,6 +30,7 @@ struct Frame: Codable, Identifiable {
     var isRaw: Bool = false   // latent is a DNG rather than HEIF
     var isVideo: Bool = false // latent is a movie scene
     var duration: Double?     // scene length in seconds, for reels
+    var assetID: String?      // Photos-library identity, for cross-deletion
 
     init(id: UUID, index: Int, capturedAt: Date, isRaw: Bool,
          isVideo: Bool = false, duration: Double? = nil) {
@@ -49,6 +50,7 @@ struct Frame: Codable, Identifiable {
         isRaw = try c.decodeIfPresent(Bool.self, forKey: .isRaw) ?? false
         isVideo = try c.decodeIfPresent(Bool.self, forKey: .isVideo) ?? false
         duration = try c.decodeIfPresent(Double.self, forKey: .duration)
+        assetID = try c.decodeIfPresent(String.self, forKey: .assetID)
     }
 }
 

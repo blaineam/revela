@@ -1,22 +1,22 @@
 import SwiftUI
 
-/// The moment the whole app exists for: your envelope, back from the lab.
-/// Slide a finger across the flap to tear it — feel every perforation —
-/// then the flap lifts and your prints rise out to meet you.
+/// The envelope, done properly: it arrives address-side up — stamped,
+/// postmarked, addressed to you. Flip it over, break the seal with a pull,
+/// the flap swings, and the prints slide up out of it into your hand.
 struct EnvelopeRevealView: View {
     @EnvironmentObject private var store: RollStore
     @Environment(\.dismiss) private var dismiss
     let roll: Roll
     let onOpened: () -> Void
 
-    private enum Stage { case sealed, torn, open }
-    @State private var stage: Stage = .sealed
-    @State private var tearProgress: CGFloat = 0
-    @State private var lastTick = 0
-    @State private var printsRise = false
+    private enum Stage { case front, back, open }
+    @State private var stage: Stage = .front
+    @State private var flipDegrees: Double = 0
+    @State private var sealPull: CGFloat = 0
+    @State private var printsOut = false
 
-    private let envelopeWidth: CGFloat = 320
-    private var envelopeHeight: CGFloat { envelopeWidth * 0.68 }
+    private let w: CGFloat = 330
+    private var h: CGFloat { w * 0.66 }
 
     var body: some View {
         ZStack {
@@ -25,44 +25,31 @@ struct EnvelopeRevealView: View {
                            center: .center, startRadius: 60, endRadius: 460)
                 .ignoresSafeArea()
 
-            VStack(spacing: 30) {
+            VStack(spacing: 26) {
                 Spacer()
 
                 ZStack {
-                    envelope
-
-                    // The prints, rising out once it's open
+                    // Prints rising from behind the envelope once it's open
                     if stage == .open {
                         printsPeek
-                            .offset(y: printsRise ? -envelopeHeight * 0.72 : 0)
-                            .opacity(printsRise ? 1 : 0)
+                            .offset(y: printsOut ? -h * 0.9 : 0)
+                            .opacity(printsOut ? 1 : 0)
+                            .onTapGesture { takeThem() }
                     }
+
+                    envelope
+                        .rotation3DEffect(.degrees(flipDegrees), axis: (x: 0, y: 1, z: 0),
+                                          perspective: 0.3)
                 }
-                .frame(width: envelopeWidth, height: envelopeHeight + 120)
+                .frame(width: w, height: h + 130)
 
                 Text(caption)
                     .font(Theme.edge(13))
                     .foregroundStyle(Theme.silver)
                     .contentTransition(.opacity)
 
-                if stage == .open {
-                    Button {
-                        onOpened()
-                        dismiss()
-                    } label: {
-                        Text("See the prints")
-                            .font(Theme.display(16))
-                            .foregroundStyle(Theme.darkroom)
-                            .padding(.horizontal, 26)
-                            .padding(.vertical, 12)
-                            .background(Theme.amber, in: Capsule())
-                    }
-                    .transition(.opacity)
-                }
-
                 Spacer()
             }
-            .animation(.spring(duration: 0.5), value: stage)
         }
         .statusBarHidden()
         .onAppear { SoundEngine.shared.play(.envelope, volume: 0.5) }
@@ -70,118 +57,169 @@ struct EnvelopeRevealView: View {
 
     private var caption: String {
         switch stage {
-        case .sealed: return "Run your finger across the flap."
-        case .torn: return "…"
-        case .open: return "\(roll.shotsUsed) frames of \(roll.stock.name), back home."
+        case .front: return "It's addressed to you. Flip it over."
+        case .back: return "Pull the seal."
+        case .open: return printsOut ? "Take them." : "…"
         }
     }
 
-    // MARK: The envelope itself
+    // MARK: The envelope, both faces
 
+    @ViewBuilder
     private var envelope: some View {
-        ZStack(alignment: .top) {
-            // Body
-            RoundedRectangle(cornerRadius: 6)
-                .fill(LinearGradient(colors: [Color(red: 0.88, green: 0.83, blue: 0.72),
-                                              Color(red: 0.80, green: 0.74, blue: 0.62)],
-                                     startPoint: .top, endPoint: .bottom))
-                .frame(width: envelopeWidth, height: envelopeHeight)
-                .overlay {
-                    VStack(spacing: 5) {
-                        Text("REVELA LAB")
-                            .font(Theme.display(18))
-                        Text("\(roll.stock.name) · \(roll.shotsUsed) EXPOSURES")
-                            .font(Theme.edge(9))
-                    }
-                    .foregroundStyle(Color(red: 0.36, green: 0.28, blue: 0.18))
-                    .offset(y: 16)
+        if stage == .front {
+            frontFace
+                .onTapGesture { flipOver() }
+                .gesture(DragGesture(minimumDistance: 25).onEnded { _ in flipOver() })
+        } else {
+            backFace
+                // Un-mirror the back so its text reads correctly post-flip
+                .scaleEffect(x: -1)
+        }
+    }
+
+    private var paper: some ShapeStyle {
+        LinearGradient(colors: [Color(red: 0.88, green: 0.83, blue: 0.72),
+                                Color(red: 0.80, green: 0.74, blue: 0.62)],
+                       startPoint: .top, endPoint: .bottom)
+    }
+
+    private var frontFace: some View {
+        RoundedRectangle(cornerRadius: 6)
+            .fill(paper)
+            .frame(width: w, height: h)
+            .overlay(alignment: .topLeading) {
+                // The lab's return address — see you there someday
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("REVELA LAB")
+                    Text("1 SAFELIGHT WAY")
+                    Text("DARKROOM COUNTY, F/8")
                 }
-                .overlay(alignment: .topTrailing) {
-                    // Postage
-                    RoundedRectangle(cornerRadius: 2)
-                        .strokeBorder(Theme.stopBath.opacity(0.7),
-                                      style: StrokeStyle(lineWidth: 1.5, dash: [3, 2]))
-                        .frame(width: 38, height: 44)
-                        .overlay {
-                            Image(systemName: "film")
-                                .font(.system(size: 15))
-                                .foregroundStyle(Theme.stopBath.opacity(0.7))
-                        }
-                        .rotationEffect(.degrees(3))
-                        .padding(10)
+                .font(Theme.edge(7.5))
+                .foregroundStyle(Color(red: 0.42, green: 0.33, blue: 0.22))
+                .padding(12)
+            }
+            .overlay(alignment: .topTrailing) {
+                PostageStamp(seed: roll.id.hashValue)
+                    .padding(10)
+            }
+            .overlay {
+                // Addressed with a fountain pen, to whom it concerns
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("The Photographer")
+                        .font(.custom("SnellRoundhand-Bold", size: 19))
+                    Text("36 Exposure Lane")
+                        .font(.custom("SnellRoundhand", size: 15))
+                    Text("Grainfield, EK 1935")
+                        .font(.custom("SnellRoundhand", size: 15))
+                }
+                .foregroundStyle(Color(red: 0.22, green: 0.20, blue: 0.34))
+                .offset(x: 16, y: 14)
+            }
+            .shadow(color: .black.opacity(0.5), radius: 14, y: 8)
+    }
+
+    private var backFace: some View {
+        ZStack(alignment: .top) {
+            RoundedRectangle(cornerRadius: 6)
+                .fill(paper)
+                .frame(width: w, height: h)
+                .overlay {
+                    // Envelope fold lines
+                    Path { p in
+                        p.move(to: CGPoint(x: 0, y: h))
+                        p.addLine(to: CGPoint(x: w / 2, y: h * 0.45))
+                        p.addLine(to: CGPoint(x: w, y: h))
+                    }
+                    .stroke(.black.opacity(0.12), lineWidth: 1)
+                    .frame(width: w, height: h)
                 }
 
-            // Flap: tears along the top, then swings open
+            // The flap, swinging on the top fold
             flap
         }
         .shadow(color: .black.opacity(0.5), radius: 14, y: 8)
     }
 
     private var flap: some View {
-        ZStack(alignment: .leading) {
-            // Flap face
-            EnvelopeFlapShape()
-                .fill(LinearGradient(colors: [Color(red: 0.84, green: 0.78, blue: 0.66),
-                                              Color(red: 0.76, green: 0.70, blue: 0.58)],
-                                     startPoint: .top, endPoint: .bottom))
-                .overlay(EnvelopeFlapShape().stroke(.black.opacity(0.12), lineWidth: 1))
-
-            // The tear line eating across the fold
-            if stage == .sealed, tearProgress > 0 {
-                TearLine(progress: tearProgress)
-                    .stroke(Color(red: 0.55, green: 0.48, blue: 0.38),
-                            style: StrokeStyle(lineWidth: 2, lineCap: .round))
+        EnvelopeFlapShape()
+            .fill(LinearGradient(colors: [Color(red: 0.84, green: 0.78, blue: 0.66),
+                                          Color(red: 0.76, green: 0.70, blue: 0.58)],
+                                 startPoint: .top, endPoint: .bottom))
+            .overlay(EnvelopeFlapShape().stroke(.black.opacity(0.12), lineWidth: 1))
+            .overlay(alignment: .bottom) {
+                // The seal: a pressed paper disc with the lab's mark
+                ZStack {
+                    Circle()
+                        .fill(Color(red: 0.72, green: 0.32, blue: 0.24))
+                    Text("R")
+                        .font(Theme.display(15))
+                        .foregroundStyle(Color(red: 0.92, green: 0.82, blue: 0.7))
+                }
+                .frame(width: 34, height: 34)
+                .scaleEffect(1 + sealPull * 0.15)
+                .rotationEffect(.degrees(Double(sealPull) * 14))
+                .offset(y: 16)
             }
-        }
-        .frame(width: envelopeWidth, height: envelopeHeight * 0.46)
-        .rotation3DEffect(.degrees(stage == .sealed ? 0 : -168),
-                          axis: (x: 1, y: 0, z: 0), anchor: .top, perspective: 0.35)
-        .animation(.spring(duration: 0.65, bounce: 0.25), value: stage)
-        .contentShape(Rectangle())
-        .gesture(tearGesture)
+            .frame(width: w, height: h * 0.46)
+            .rotation3DEffect(.degrees(stage == .open ? -165 : Double(-sealPull) * 38),
+                              axis: (x: 1, y: 0, z: 0), anchor: .top, perspective: 0.35)
+            .animation(.spring(duration: 0.6, bounce: 0.25), value: stage)
+            .contentShape(Rectangle())
+            .gesture(sealGesture)
     }
 
-    private var tearGesture: some Gesture {
+    private var sealGesture: some Gesture {
         DragGesture(minimumDistance: 4)
             .onChanged { value in
-                guard stage == .sealed else { return }
-                let progress = min(1, max(0, value.translation.width / (envelopeWidth * 0.85)))
-                tearProgress = max(tearProgress, abs(progress))
-                // Perforation ticks under the finger
-                let tick = Int(tearProgress * 12)
-                if tick != lastTick {
-                    lastTick = tick
-                    SoundEngine.shared.play(.rustle, volume: 0.5)
+                guard stage == .back else { return }
+                // Pull up on the flap
+                sealPull = min(1, max(0, -value.translation.height / 130))
+                if Int(sealPull * 8) % 3 == 0, sealPull > 0.1 {
                     Haptics.detent()
                 }
             }
             .onEnded { _ in
-                guard stage == .sealed else { return }
-                if tearProgress > 0.85 {
-                    openUp()
+                guard stage == .back else { return }
+                if sealPull > 0.75 {
+                    breakSeal()
                 } else {
-                    withAnimation(.spring(duration: 0.4)) { tearProgress = 0 }
-                    lastTick = 0
+                    withAnimation(.spring(duration: 0.4)) { sealPull = 0 }
                 }
             }
     }
 
-    private func openUp() {
-        SoundEngine.shared.play(.envelope)
-        Haptics.shutter()
-        stage = .torn
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
-            withAnimation(.spring(duration: 0.6, bounce: 0.3)) { stage = .open }
-            SoundEngine.shared.play(.boxOpen, volume: 0.5, after: 0.25)
+    // MARK: Choreography
+
+    private func flipOver() {
+        SoundEngine.shared.play(.photoFlip, volume: 0.5)
+        Haptics.detent()
+        withAnimation(.spring(duration: 0.55, bounce: 0.18)) {
+            flipDegrees = 180
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
-            withAnimation(.spring(duration: 0.7, bounce: 0.22)) { printsRise = true }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.26) {
+            stage = .back
+        }
+    }
+
+    private func breakSeal() {
+        SoundEngine.shared.play(.boxOpen, volume: 0.7)
+        Haptics.shutter()
+        withAnimation(.spring(duration: 0.6, bounce: 0.3)) { stage = .open }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+            withAnimation(.spring(duration: 0.75, bounce: 0.22)) { printsOut = true }
             SoundEngine.shared.play(.photoFlip, volume: 0.7, after: 0.1)
             Haptics.advance()
         }
     }
 
-    // The top few prints, peeking out
+    private func takeThem() {
+        SoundEngine.shared.play(.photoFlip, volume: 0.5)
+        Haptics.advance()
+        onOpened()
+        dismiss()
+    }
+
     private var printsPeek: some View {
         ZStack {
             ForEach(Array(roll.frames.prefix(3).enumerated()), id: \.element.id) { i, frame in
@@ -189,6 +227,37 @@ struct EnvelopeRevealView: View {
                     .rotationEffect(.degrees(Double(i) * 4 - 4))
                     .offset(x: CGFloat(i) * 8 - 8, y: CGFloat(i) * -6)
             }
+        }
+    }
+}
+
+/// A little commemorative stamp — the design is the roll's own luck.
+private struct PostageStamp: View {
+    let seed: Int
+
+    var body: some View {
+        VStack(spacing: 2) {
+            Image(systemName: ["film", "sun.max.fill", "mountain.2.fill",
+                               "pawprint.fill", "camera.fill", "moon.stars.fill"][abs(seed) % 6])
+                .font(.system(size: 14))
+            Text("1¢")
+                .font(.system(size: 7, weight: .bold))
+        }
+        .foregroundStyle(Color(red: 0.35, green: 0.42, blue: 0.6))
+        .frame(width: 38, height: 46)
+        .background(Color(red: 0.92, green: 0.90, blue: 0.84))
+        .overlay {
+            Rectangle()
+                .strokeBorder(Color(red: 0.35, green: 0.42, blue: 0.6),
+                              style: StrokeStyle(lineWidth: 1.5, dash: [2.5, 2.5]))
+        }
+        .rotationEffect(.degrees(2.5))
+        .overlay {
+            // Postmark
+            Circle()
+                .stroke(Color(red: 0.3, green: 0.3, blue: 0.34).opacity(0.55), lineWidth: 1.4)
+                .frame(width: 40, height: 40)
+                .offset(x: -14, y: 8)
         }
     }
 }
@@ -230,30 +299,6 @@ private struct EnvelopeFlapShape: Shape {
         p.addLine(to: CGPoint(x: rect.width, y: 0))
         p.addLine(to: CGPoint(x: rect.width / 2, y: rect.height))
         p.closeSubpath()
-        return p
-    }
-}
-
-/// A jagged tear working its way across the fold.
-private struct TearLine: Shape {
-    var progress: CGFloat
-
-    var animatableData: CGFloat {
-        get { progress }
-        set { progress = newValue }
-    }
-
-    func path(in rect: CGRect) -> Path {
-        var p = Path()
-        let endX = rect.width * progress
-        p.move(to: CGPoint(x: 0, y: 3))
-        var x: CGFloat = 0
-        var up = true
-        while x < endX {
-            x += 9
-            p.addLine(to: CGPoint(x: min(x, endX), y: up ? 6.5 : 1.5))
-            up.toggle()
-        }
         return p
     }
 }

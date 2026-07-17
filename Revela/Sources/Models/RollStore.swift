@@ -209,12 +209,25 @@ final class RollStore: ObservableObject {
         developingRollIDs.remove(roll.id)
         developProgress[roll.id] = nil
 
-        // Deliver everything to the one Revela album.
-        let stills = roll.frames.filter { !$0.isVideo }
-            .map { frameURL(roll, index: $0.index) }.filter { fm.fileExists(atPath: $0.path) }
-        let movies = roll.frames.filter { $0.isVideo }
-            .map { videoURL(roll, index: $0.index) }.filter { fm.fileExists(atPath: $0.path) }
-        PhotoSaver.save(stills: stills, movies: movies, toAlbum: "Revela")
+        // Deliver everything to the one Revela album, and remember each
+        // asset's identity so deletion can reach the library later.
+        let stillFrames = roll.frames.filter { !$0.isVideo }
+        let movieFrames = roll.frames.filter { $0.isVideo }
+        let stills = stillFrames.map { frameURL(roll, index: $0.index) }
+            .filter { fm.fileExists(atPath: $0.path) }
+        let movies = movieFrames.map { videoURL(roll, index: $0.index) }
+            .filter { fm.fileExists(atPath: $0.path) }
+        let orderedFrameIDs = (stillFrames + movieFrames).map(\.id)
+        let rollID = roll.id
+        PhotoSaver.save(stills: stills, movies: movies, toAlbum: "Revela") { [weak self] ids in
+            guard let self, var live = self.rolls.first(where: { $0.id == rollID }) else { return }
+            for (frameID, assetID) in zip(orderedFrameIDs, ids) {
+                if let i = live.frames.firstIndex(where: { $0.id == frameID }) {
+                    live.frames[i].assetID = assetID
+                }
+            }
+            self.update(live)
+        }
         _ = developedCount
     }
 
@@ -251,6 +264,37 @@ final class RollStore: ObservableObject {
             try? data.write(to: frameURL(roll, index: frame.index), options: .atomic)
         }
         update(roll)
+    }
+
+    /// Toss one print — from the app, and (optionally) from Photos too.
+    func deleteFrame(rollID: UUID, frameID: UUID, alsoLibrary: Bool) {
+        guard var roll = rolls.first(where: { $0.id == rollID }),
+              let idx = roll.frames.firstIndex(where: { $0.id == frameID }) else { return }
+        let frame = roll.frames[idx]
+        try? fm.removeItem(at: developedURL(roll, frame: frame))
+        try? fm.removeItem(at: latentURL(roll, frame: frame))
+        if alsoLibrary, let assetID = frame.assetID {
+            PhotoSaver.deleteFromLibrary(assetIDs: [assetID])
+        }
+        roll.frames.remove(at: idx)
+        if roll.frames.isEmpty {
+            try? fm.removeItem(at: rollDir(roll.id))
+            rolls.removeAll { $0.id == roll.id }
+            save()
+        } else {
+            update(roll)
+        }
+    }
+
+    /// Toss a whole box.
+    func deleteRoll(rollID: UUID, alsoLibrary: Bool) {
+        guard let roll = rolls.first(where: { $0.id == rollID }) else { return }
+        if alsoLibrary {
+            PhotoSaver.deleteFromLibrary(assetIDs: roll.frames.compactMap(\.assetID))
+        }
+        try? fm.removeItem(at: rollDir(roll.id))
+        rolls.removeAll { $0.id == roll.id }
+        save()
     }
 
     /// The envelope's been torn open — from now on it's a photo box.

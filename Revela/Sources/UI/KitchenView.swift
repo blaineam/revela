@@ -70,30 +70,6 @@ struct KitchenView: View {
                 .padding(.top, 54)
             }
         }
-        .overlay(alignment: .topTrailing) {
-            // The darkroom door, lit by its safelight.
-            Button {
-                Haptics.detent()
-                LabRouter.shared.isOpen = true
-            } label: {
-                HStack(spacing: 6) {
-                    Circle()
-                        .fill(Color(red: 0.85, green: 0.2, blue: 0.15))
-                        .frame(width: 7, height: 7)
-                        .shadow(color: Color(red: 1, green: 0.2, blue: 0.1), radius: 4)
-                    Text("THE LAB")
-                        .font(Theme.edge(10))
-                }
-                .foregroundStyle(Color(red: 0.95, green: 0.55, blue: 0.45))
-                .padding(.horizontal, 12)
-                .padding(.vertical, 8)
-                .background(Color(red: 0.14, green: 0.05, blue: 0.05), in: Capsule())
-                .overlay(Capsule().strokeBorder(Color(red: 0.6, green: 0.15, blue: 0.1), lineWidth: 1))
-                .shadow(color: .black.opacity(0.4), radius: 4, y: 2)
-            }
-            .padding(.trailing, 16)
-            .padding(.top, 54)
-        }
         .overlay {
             if let selection = PickupRouter.shared.selection {
                 PrintPickupOverlay(selection: selection)
@@ -330,7 +306,7 @@ private struct FridgeFloor: View {
 
                 Spacer(minLength: 8)
 
-                HStack(alignment: .bottom, spacing: -6) {
+                HStack(alignment: .bottom, spacing: 4) {
                     FloraColumn(stage: growthStage, leading: true)
                         .padding(.bottom, 4)
                         .parallax(13)
@@ -348,12 +324,31 @@ private struct FridgeFloor: View {
                 .padding(.bottom, 128)
             }
 
+            // The darkroom door at the end of the room, glowing
+            GeometryReader { geo in
+                LabDoor()
+                    .position(x: geo.size.width * 0.955, y: geo.size.height * 0.565)
+            }
+            .parallax(6)
+
             // Whoever's turn it is to be underfoot today
             if let activeDog {
                 RoamingDog(doorAngle: doorAngle, breed: activeDog)
                     .parallax(15)
             }
         }
+        .contentShape(Rectangle())
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 40)
+                .onEnded { value in
+                    // Swipe toward the glow to step into the lab
+                    if value.translation.width < -110,
+                       abs(value.translation.height) < 80 {
+                        Haptics.advance()
+                        LabRouter.shared.isOpen = true
+                    }
+                }
+        )
         .onAppear {
             household.syncWithProgress(developedRolls: developedRolls)
             activeDog = household.pickDog()
@@ -400,6 +395,61 @@ private struct Ruffleable: ViewModifier {
 
 extension View {
     func ruffleable() -> some View { modifier(Ruffleable()) }
+}
+
+/// The darkroom door: ajar at the end of the room, safelight spilling out,
+/// neon script above it. Tap it — or just swipe that way.
+private struct LabDoor: View {
+    @State private var flicker = false
+
+    var body: some View {
+        VStack(spacing: 6) {
+            Text("The Lab")
+                .font(.custom("SnellRoundhand-Bold", size: 21))
+                .foregroundStyle(Color(red: 1.0, green: 0.36, blue: 0.28))
+                .shadow(color: Color(red: 1, green: 0.2, blue: 0.1).opacity(flicker ? 0.95 : 0.55), radius: 7)
+                .shadow(color: Color(red: 1, green: 0.2, blue: 0.1).opacity(0.4), radius: 14)
+
+            ZStack(alignment: .leading) {
+                // Door frame + dark doorway
+                RoundedRectangle(cornerRadius: 3)
+                    .fill(Color(red: 0.16, green: 0.10, blue: 0.08))
+                    .frame(width: 64, height: 170)
+                // The red glow escaping through the gap
+                LinearGradient(colors: [Color(red: 0.9, green: 0.18, blue: 0.10).opacity(0.85),
+                                        .clear],
+                               startPoint: .leading, endPoint: .trailing)
+                    .frame(width: 26, height: 158)
+                    .offset(x: 4)
+                    .blur(radius: 5)
+                // The door, ajar
+                RoundedRectangle(cornerRadius: 2)
+                    .fill(LinearGradient(colors: [Color(red: 0.30, green: 0.17, blue: 0.12),
+                                                  Color(red: 0.20, green: 0.11, blue: 0.08)],
+                                         startPoint: .leading, endPoint: .trailing))
+                    .frame(width: 46, height: 162)
+                    .overlay(alignment: .trailing) {
+                        Circle().fill(Color(red: 0.7, green: 0.6, blue: 0.4))
+                            .frame(width: 5, height: 5)
+                            .padding(.trailing, 5)
+                    }
+                    .rotation3DEffect(.degrees(32), axis: (x: 0, y: 1, z: 0),
+                                      anchor: .leading, perspective: 0.3)
+                    .offset(x: 12)
+            }
+            .shadow(color: .black.opacity(0.5), radius: 5, x: -3, y: 4)
+        }
+        .onTapGesture {
+            Haptics.advance()
+            LabRouter.shared.isOpen = true
+        }
+        .onAppear {
+            withAnimation(.easeInOut(duration: 1.7).repeatForever(autoreverses: true)) {
+                flicker = true
+            }
+        }
+        .accessibilityLabel("The Lab — enter the darkroom")
+    }
 }
 
 private struct PottedPlant: View {
@@ -519,13 +569,13 @@ private struct ClimbingVine: View {
                     .offset(x: CGFloat(i % 2 == 0 ? 9 : -9) * leaning,
                             y: -CGFloat(i) * 24 - 12)
             }
-            // Terminal leaf caps the stem — vines don't end in bare stick
+            // Terminal leaf grows FROM the stem tip
             Ellipse()
                 .fill(LinearGradient(colors: [Color(red: 0.30, green: 0.46, blue: 0.25),
                                               Color(red: 0.17, green: 0.30, blue: 0.15)],
                                      startPoint: .top, endPoint: .bottom))
                 .frame(width: 14, height: 19)
-                .offset(y: -height - 4)
+                .offset(y: -height + 6)
         }
         .ruffleable()
         .shadow(color: .black.opacity(0.35), radius: 3, y: 2)
@@ -569,16 +619,23 @@ private struct FridgeBody: View {
     /// interpolated shells between front and back, so the extrusion hugs
     /// the rounded corners with no crevice gaps (the Tilebreak trick).
     private func cabinetDepth(size: CGSize) -> some View {
-        ForEach(1...10, id: \.self) { layer in
-            let t = CGFloat(layer) / 10
+        ZStack {
+            ForEach(1...10, id: \.self) { layer in
+                let t = CGFloat(layer) / 10
+                RoundedRectangle(cornerRadius: 22)
+                    .fill(Color(red: 0.44, green: 0.55, blue: 0.48))
+                    .offset(x: 13 * t, y: -11 * t)
+            }
+            // Light catching the whole top edge of the extrusion
             RoundedRectangle(cornerRadius: 22)
-                .fill(
-                    LinearGradient(colors: [Color(red: 0.86, green: 0.93, blue: 0.88),
-                                            mintDark.opacity(0.9),
-                                            Color(red: 0.30, green: 0.40, blue: 0.34)],
-                                   startPoint: .top, endPoint: .bottomTrailing)
-                )
-                .offset(x: 13 * t, y: -11 * t)
+                .stroke(Color(red: 0.88, green: 0.95, blue: 0.90).opacity(0.85),
+                        lineWidth: 2)
+                .offset(x: 13, y: -11)
+                .mask {
+                    Rectangle().frame(height: 60)
+                        .frame(maxHeight: .infinity, alignment: .top)
+                        .offset(y: -22)
+                }
         }
     }
 
@@ -1018,7 +1075,7 @@ private struct FridgeShelfSurface: View {
     }
 }
 
-private struct ShelfPlane: Shape {
+struct ShelfPlane: Shape {
     func path(in rect: CGRect) -> Path {
         var p = Path()
         p.move(to: CGPoint(x: rect.minX + 9, y: rect.minY))
@@ -1053,15 +1110,22 @@ struct FilmBoxView: View {
 
     var body: some View {
         ZStack(alignment: .bottomLeading) {
+            // Solid side walls — one tone reads as one object
             ForEach(1...6, id: \.self) { layer in
                 let t = CGFloat(layer) / 6
                 RoundedRectangle(cornerRadius: 3)
-                    .fill(LinearGradient(colors: [Color(red: 0.98, green: 0.95, blue: 0.88),
-                                                  Color(red: 0.45, green: 0.42, blue: 0.34)],
-                                         startPoint: .top, endPoint: .bottomTrailing))
+                    .fill(Color(red: 0.62, green: 0.56, blue: 0.45))
                     .frame(width: 70, height: 62)
                     .offset(x: d * t, y: -d * t)
             }
+            // Corner connectors, corner to corner (the Tilebreak lines)
+            Path { p in
+                p.move(to: CGPoint(x: 2, y: d + 2))          // front top-left
+                p.addLine(to: CGPoint(x: 2 + d, y: 2))       // back top-left
+                p.move(to: CGPoint(x: 68, y: d + 60))        // front bottom-right
+                p.addLine(to: CGPoint(x: 68 + d, y: 60))     // back bottom-right
+            }
+            .stroke(.black.opacity(0.3), lineWidth: 1)
             frontFace
         }
         .frame(width: 70 + d, height: 62 + d)
@@ -1701,11 +1765,12 @@ private struct ShelfFloor: View {
     let onNavigateDown: () -> Void
     @State private var openRoll: Roll?
     @State private var revealRoll: Roll?
+    @State private var tossCandidate: Roll?
     @State private var slots: [ShelfSlot] = []
     @State private var floorIndex = 0
     @ObservedObject private var household = PetHousehold.shared
 
-    private let slotsPerFloor = 9
+    @State private var slotsPerFloor = 9
 
     private var shelfRolls: [Roll] {
         store.rolls.filter { $0.status != .loaded }
@@ -1729,6 +1794,16 @@ private struct ShelfFloor: View {
 
             // Paging slides the WHOLE corridor bay — wall, floor, lights,
             // title and all — so each swipe walks you down the hall.
+            GeometryReader { geo in
+                let rows = max(3, min(5, Int((geo.size.height - 320) / 128)))
+                Color.clear
+                    .onAppear { slotsPerFloor = rows * 3 }
+                    .onChange(of: geo.size.height) { _, h in
+                        slotsPerFloor = max(3, min(5, Int((h - 320) / 128))) * 3
+                    }
+            }
+            .frame(height: 0)
+
             TabView(selection: $floorIndex) {
                 ForEach(Array(pages.enumerated()), id: \.offset) { idx, page in
                     ShelfFloorPage(
@@ -1737,7 +1812,8 @@ private struct ShelfFloor: View {
                         page: page,
                         growth: min(10, developedRolls),
                         onOpenRoll: { open($0) },
-                        onZoomPhoto: { PickupRouter.shared.selection = $0 }
+                        onZoomPhoto: { PickupRouter.shared.selection = $0 },
+                        onTossRoll: { tossCandidate = $0 }
                     )
                     .tag(idx)
                 }
@@ -1765,6 +1841,28 @@ private struct ShelfFloor: View {
         .onChange(of: shelfRolls.count) { _, _ in dealSlots() }
         .fullScreenCover(item: $openRoll) { roll in
             PhotoStackView(roll: roll)
+        }
+        .confirmationDialog("Toss the whole box?",
+                            isPresented: Binding(get: { tossCandidate != nil },
+                                                 set: { if !$0 { tossCandidate = nil } }),
+                            titleVisibility: .visible) {
+            Button("Delete here and from Photos", role: .destructive) {
+                if let roll = tossCandidate {
+                    store.deleteRoll(rollID: roll.id, alsoLibrary: true)
+                    SoundEngine.shared.play(.bookThump, volume: 0.7)
+                }
+                tossCandidate = nil
+            }
+            Button("Delete from Revela only", role: .destructive) {
+                if let roll = tossCandidate {
+                    store.deleteRoll(rollID: roll.id, alsoLibrary: false)
+                    SoundEngine.shared.play(.bookThump, volume: 0.7)
+                }
+                tossCandidate = nil
+            }
+            Button("Keep it", role: .cancel) { tossCandidate = nil }
+        } message: {
+            Text("Every print in the box. Photos deletion asks the system for one more confirmation.")
         }
         .fullScreenCover(item: $revealRoll) { roll in
             EnvelopeRevealView(roll: roll) {
@@ -1820,7 +1918,8 @@ private struct ShelfFloor: View {
         slots = result
     }
 
-    private func open(_ roll: Roll) {
+    private func open(_ staleRoll: Roll) {
+        let roll = store.rolls.first { $0.id == staleRoll.id } ?? staleRoll
         switch roll.status {
         case .developed where roll.opened:
             Haptics.detent()
@@ -1849,6 +1948,7 @@ private struct ShelfFloorPage: View {
     let growth: Int
     let onOpenRoll: (Roll) -> Void
     let onZoomPhoto: (MagnetSelection) -> Void
+    let onTossRoll: (Roll) -> Void
 
     var body: some View {
         ZStack {
@@ -1883,7 +1983,7 @@ private struct ShelfFloorPage: View {
                             }
                         }
                         .frame(maxWidth: .infinity)
-                        .padding(.bottom, -5)
+                        .padding(.bottom, -14)
                         WoodPlank()
                     }
                     Spacer(minLength: 0)
@@ -1897,9 +1997,8 @@ private struct ShelfFloorPage: View {
             // over the boxes
             if growth >= 2, index % 2 == 0 {
                 GeometryReader { geo in
-                    HangingPlant(stage: min(growth, 4))
-                        .scaleEffect(0.7)
-                        .position(x: geo.size.width * (index % 4 == 0 ? 0.93 : 0.07), y: 88)
+                    HangingPlant(stage: min(growth, 6))
+                        .position(x: geo.size.width * (index % 4 == 0 ? 0.92 : 0.08), y: 96)
                 }
                 .parallax(5)
                 .allowsHitTesting(false)
@@ -1953,6 +2052,13 @@ private struct ShelfFloorPage: View {
         case .roll(let roll):
             ShelfItemView(roll: roll)
                 .onTapGesture { onOpenRoll(roll) }
+                .contextMenu {
+                    Button(role: .destructive) {
+                        onTossRoll(roll)
+                    } label: {
+                        Label("Toss this box", systemImage: "trash")
+                    }
+                }
         case .radio:
             RadioKnickknack()
         case .decor(let kind, _):
@@ -2141,8 +2247,15 @@ private struct ShelfItemView: View {
     @EnvironmentObject private var store: RollStore
     let roll: Roll
 
+    /// Slots are dealt from a snapshot; always render the LIVE roll so an
+    /// opened envelope becomes a box without re-dealing the shelf.
+    private var live: Roll {
+        store.rolls.first { $0.id == roll.id } ?? roll
+    }
+
     var body: some View {
-        Group {
+        let roll = live
+        return Group {
             switch roll.status {
             case .developed where roll.opened:
                 photoBox
@@ -2169,7 +2282,8 @@ private struct ShelfItemView: View {
         .animation(.spring(duration: 0.5, bounce: 0.3), value: roll.opened)
     }
 
-    private var readyEnvelope: some View {
+    private var readyEnvelope: some View { readyEnvelopeBody(live) }
+    private func readyEnvelopeBody(_ roll: Roll) -> some View {
         VStack(spacing: 5) {
             ZStack {
                 RoundedRectangle(cornerRadius: 3)
@@ -2195,18 +2309,25 @@ private struct ShelfItemView: View {
         .shadow(color: .black.opacity(0.45), radius: 4, y: 3)
     }
 
-    private var photoBox: some View {
+    private var photoBox: some View { photoBoxBody(live) }
+    private func photoBoxBody(_ roll: Roll) -> some View {
         ZStack(alignment: .bottomLeading) {
             // The whole lid+box silhouette (all eight corners) extruded as a
-            // stack of interpolated shells — corner-to-corner, no seams.
+            // stack of SOLID shells, plus corner connector lines.
             ForEach(1...6, id: \.self) { layer in
                 let t = CGFloat(layer) / 6
-                boxSilhouette(fill: LinearGradient(
-                    colors: [Color(red: 0.93, green: 0.89, blue: 0.78),
-                             Color(red: 0.50, green: 0.45, blue: 0.35)],
-                    startPoint: .top, endPoint: .bottomTrailing))
+                boxSilhouette(fill: Color(red: 0.60, green: 0.55, blue: 0.44))
                     .offset(x: 6 * t, y: -6 * t)
             }
+            Path { p in
+                p.move(to: CGPoint(x: 3, y: 8))              // lid front top-left
+                p.addLine(to: CGPoint(x: 9, y: 2))
+                p.move(to: CGPoint(x: 93, y: 74))            // box front bottom-right
+                p.addLine(to: CGPoint(x: 99, y: 68))
+                p.move(to: CGPoint(x: 93, y: 8))             // lid front top-right
+                p.addLine(to: CGPoint(x: 99, y: 2))
+            }
+            .stroke(.black.opacity(0.28), lineWidth: 1)
             boxFront
         }
         .frame(width: 102, height: 76)
@@ -2214,7 +2335,7 @@ private struct ShelfItemView: View {
     }
 
     /// The exact outline of lid + box, used for the extruded back.
-    private func boxSilhouette(fill: LinearGradient) -> some View {
+    private func boxSilhouette(fill: Color) -> some View {
         VStack(spacing: 0) {
             RoundedRectangle(cornerRadius: 3).fill(fill)
                 .frame(width: 96, height: 18)

@@ -3,8 +3,10 @@ import Photos
 
 /// Delivers developed frames to the photo library, one album per roll.
 enum PhotoSaver {
-    static func save(stills: [URL], movies: [URL] = [], toAlbum albumName: String) {
-        guard !stills.isEmpty || !movies.isEmpty else { return }
+    static func save(stills: [URL], movies: [URL] = [],
+                     toAlbum albumName: String,
+                     completion: @escaping ([String]) -> Void = { _ in }) {
+        guard !stills.isEmpty || !movies.isEmpty else { completion([]); return }
         // Album management reads the library, which needs readWrite — with
         // add-only access, fetching collections is a TCC privacy violation
         // (the OS aborts the process, no exception to catch).
@@ -12,17 +14,21 @@ enum PhotoSaver {
             switch status {
             case .authorized:
                 fetchOrCreateAlbum(named: albumName) { album in
-                    saveAssets(stills: stills, movies: movies, album: album)
+                    saveAssets(stills: stills, movies: movies, album: album, completion: completion)
                 }
             case .limited:
-                saveAssets(stills: stills, movies: movies, album: nil)
+                saveAssets(stills: stills, movies: movies, album: nil, completion: completion)
             default:
+                completion([])
                 return
             }
         }
     }
 
-    private static func saveAssets(stills: [URL], movies: [URL], album: PHAssetCollection?) {
+    private static func saveAssets(stills: [URL], movies: [URL],
+                                   album: PHAssetCollection?,
+                                   completion: @escaping ([String]) -> Void) {
+        var identifiers: [String] = []
         PHPhotoLibrary.shared().performChanges {
             var assetRequests = stills.compactMap {
                 PHAssetCreationRequest.creationRequestForAssetFromImage(atFileURL: $0)
@@ -30,11 +36,25 @@ enum PhotoSaver {
             assetRequests += movies.compactMap {
                 PHAssetCreationRequest.creationRequestForAssetFromVideo(atFileURL: $0)
             }
+            let placeholders = assetRequests.compactMap(\.placeholderForCreatedAsset)
+            identifiers = placeholders.map(\.localIdentifier)
             if let album,
                let albumChange = PHAssetCollectionChangeRequest(for: album) {
-                let placeholders = assetRequests.compactMap(\.placeholderForCreatedAsset)
                 albumChange.addAssets(placeholders as NSArray)
             }
+        } completionHandler: { success, _ in
+            DispatchQueue.main.async { completion(success ? identifiers : []) }
+        }
+    }
+
+    /// Delete assets from the user's library (the system asks them first).
+    static func deleteFromLibrary(assetIDs: [String]) {
+        let ids = assetIDs.filter { !$0.isEmpty }
+        guard !ids.isEmpty else { return }
+        let assets = PHAsset.fetchAssets(withLocalIdentifiers: ids, options: nil)
+        guard assets.count > 0 else { return }
+        PHPhotoLibrary.shared().performChanges {
+            PHAssetChangeRequest.deleteAssets(assets)
         }
     }
 

@@ -1,6 +1,34 @@
 # Changelog
 
 ## 0.4.0 — unreleased · "the lab pass"
+- Pets, gentler: no more barking — petting the dog gives a soft fur ruffle
+  and two warm pants (plus an excited tail-wag burst); ambient collar
+  jingles removed; sitting poses rebuilt as single fused silhouettes;
+  collars are neck-crossing bands; the cat's tail finally curls (hook
+  standing, wrapped around the paws sitting).
+- Depth honesty: box/fridge extrusions use solid side walls with
+  corner-to-corner connector lines (all eight shoebox corners included);
+  shelf items sit ON the plank front; flora sits beside the fridge, never
+  under it; vines' crown and terminal leaves attach properly; hanging
+  plants grew; corridor pages fit as many shelf rows as the screen affords.
+- The Lab is a room now: safelight fixture overhead, believable chemistry
+  bottles on a shelf, a real workbench whose trays are basins (not
+  buttons), the scanner slides onto the bench, and the doorway into it is
+  an actual glowing door at the end of the fridge room under a neon
+  "The Lab" script — swipe toward the glow or tap the door.
+- The envelope ceremony: arrives address-side up with a random 1¢
+  commemorative stamp and postmark, addressed to The Photographer at 36
+  Exposure Lane (from Revela Lab, 1 Safelight Way, Darkroom County, F/8);
+  flip it, pull the seal, the flap swings, prints slide out — tap them to
+  take them. Opened lab envelopes correctly become boxes (live shelf
+  state). Boxing up a stack now shows the box receiving them, lid and all.
+- Deletion: trash the top print from any stack, or long-press a box on the
+  shelf to toss it whole — both offer Photos-library deletion (default
+  path) or Revela-only; new saves remember their Photos identities.
+- Projector Night, for real: connect AirPlay and the TV renders its own
+  projection screen (not a mirror, not just audio) while the phone stays
+  the remote; slides fill their mounts with no black bars.
+- The system shutter no longer double-fires with ours.
 - THE LAB: a proper darkroom behind a safelight-lit door in the studio.
   Bring photos in (photo picker, or "Open in Revela" from any share sheet),
   pick your chemistry from the full stock catalog, drop them in the

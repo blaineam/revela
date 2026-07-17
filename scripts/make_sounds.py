@@ -428,51 +428,25 @@ def make_rustle():
     return out
 
 
-def _bark(f_start, f_end, dur, strength):
-    """A bark is a burst of turbulence shaped by a throat, not a note:
-    wideband noise through formants that sweep DOWN fast, over a chest
-    thump, stopping almost dead. No oscillators anywhere."""
-    n = int(SR * dur)
-    segs = 8
-    seg_len = n // segs
-    out = [0.0] * n
-    for s in range(segs):
-        p2 = s / (segs - 1)
-        f1c = f_start * (1 - p2) + f_end * p2              # F1 sweep
-        f2c = f1c * 2.1
-        raw = noise(dur)
-        band1 = bandpass(raw, f1c * 0.62, f1c * 1.45)
-        band2 = bandpass(raw, f2c * 0.7, f2c * 1.35)
-        lo = s * seg_len
-        hi = min(n, lo + seg_len * 2)                      # overlap for crossfade
-        for i in range(lo, hi):
-            w = 1.0 - abs((i - lo) / max(1, seg_len) - 0.5)  # triangular window
-            out[i] += (band1[i] * 1.25 + band2[i] * 0.5) * max(0, w)
-    # Chest thump at the onset
-    thump = gain(ping(105, 0.07, 0.022), 1.4)
-    # Envelope: snap on, gruff body, stop nearly dead
-    final = []
-    for i in range(n):
-        p2 = i / n
-        attack = min(1.0, i / (SR * 0.004))
-        if p2 < 0.75:
-            env = attack * (1.0 - p2 * 0.5)
-        else:
-            env = attack * 0.62 * math.exp(-(p2 - 0.75) * 26)
-        rough = 0.8 + 0.2 * random.uniform(-1, 1)
-        final.append(out[i] * env * rough * strength)
-    s2 = final
-    for i, v in enumerate(thump):
-        if i < len(s2):
-            s2[i] += v * strength
-    return s2
-
-
-def make_dog_yip():
-    """Ruff, ruff."""
-    s = silence(0.6)
-    mix(s, _bark(850, 420, 0.15, 1.0), 0.02)
-    mix(s, _bark(900, 460, 0.13, 0.62), 0.30)
+def make_dog_pant():
+    """A happy dog, up close: soft fur ruffle, then two warm breaths."""
+    s = silence(1.05)
+    # Fur under a hand
+    fur = bandpass(noise(0.3), 300, 1400)
+    shaped = []
+    for i, v in enumerate(fur):
+        p2 = i / len(fur)
+        shaped.append(v * math.sin(math.pi * min(1, p2 * 1.1)) ** 1.4)
+    mix(s, gain(shaped, 0.4), 0.0)
+    # Two breaths: hah... hah...
+    for k, t0 in enumerate([0.34, 0.68]):
+        breath = bandpass(noise(0.26), 250, 1100)
+        shaped = []
+        for i, v in enumerate(breath):
+            p2 = i / len(breath)
+            env = math.sin(math.pi * min(1, p2 * 1.05)) ** 1.8
+            shaped.append(v * env)
+        mix(s, gain(shaped, 0.55 - k * 0.1), t0)
     return s
 
 
@@ -557,7 +531,7 @@ def main():
     write_wav(f"{out}/book_thump.wav", make_book_thump(), peak=0.5)
     write_wav(f"{out}/clock_tick.wav", make_clock_tick(), peak=0.32)
     write_wav(f"{out}/rustle.wav", make_rustle(), peak=0.17)
-    write_wav(f"{out}/dog_yip.wav", make_dog_yip(), peak=0.5)
+    write_wav(f"{out}/dog_pant.wav", make_dog_pant(), peak=0.34)
     write_wav(f"{out}/dog_jingle.wav", make_dog_jingle(), peak=0.3)
     write_wav(f"{out}/gears.wav", make_gears(), peak=0.4)
     write_wav(f"{out}/cat_meow.wav", make_cat_meow(), peak=0.34)
