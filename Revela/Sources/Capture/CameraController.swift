@@ -235,6 +235,11 @@ final class CameraController: NSObject, ObservableObject {
                 settings.photoQualityPrioritization = .quality
             }
             settings.maxPhotoDimensions = photoOutput.maxPhotoDimensions
+            // Our mechanical shutter IS the shutter sound — mute the system
+            // one wherever regional law allows.
+            if photoOutput.isShutterSoundSuppressionSupported {
+                settings.isShutterSoundSuppressionEnabled = true
+            }
 
             if let angle = rotationCoordinator?.videoRotationAngleForHorizonLevelCapture,
                let connection = photoOutput.connection(with: .video),

@@ -157,22 +157,6 @@ struct CameraView: View {
                 .padding(18)
                 .allowsHitTesting(false)
 
-            // Stock reminder in the finder corner, like a DX window
-            VStack {
-                Spacer()
-                HStack {
-                    Text(roll.stock.name.uppercased())
-                        .font(Theme.edge(10))
-                        .foregroundStyle(Theme.amber.opacity(0.9))
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 4)
-                        .background(.black.opacity(0.45), in: Capsule())
-                        .tiltRotated()
-                    Spacer()
-                }
-                .padding(24)
-            }
-            .allowsHitTesting(false)
         }
         // The body never re-layouts: hold the camera sideways and this same
         // window becomes your 3:2 landscape frame. Captures stay gravity-
@@ -226,7 +210,18 @@ struct CameraView: View {
                     .font(Theme.edge(9))
                     .foregroundStyle(Color(white: 0.42))
                 Spacer()
-                Color.clear.frame(width: 44, height: 32)
+                // The DX window lives down here with the controls — never
+                // over the finder, in any orientation.
+                Text(roll.stock.name.uppercased())
+                    .font(Theme.edge(9))
+                    .foregroundStyle(Theme.amber.opacity(0.9))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 4)
+                    .background(.black.opacity(0.5), in: Capsule())
+                    .tiltRotated()
+                    .frame(width: 84, height: 44)
             }
             .padding(.horizontal, 26)
         }

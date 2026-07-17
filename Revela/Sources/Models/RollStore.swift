@@ -14,6 +14,8 @@ final class RollStore: ObservableObject {
     @Published private(set) var developingRollIDs: Set<UUID> = []
     /// Set when an honest roll heads to the lab — the cue for the mail-off ritual.
     @Published var mailOffRoll: Roll?
+    /// Live develop progress per roll (0…1) — the sand in the hourglass.
+    @Published private(set) var developProgress: [UUID: Double] = [:]
 
     /// The roll currently in the camera, if any.
     var currentRoll: Roll? { rolls.first { $0.status == .loaded } }
@@ -141,6 +143,7 @@ final class RollStore: ObservableObject {
 
     private func dropOff(_ roll: Roll) {
         var roll = roll
+        roll.opened = false   // sealed until the reveal
         if roll.honest {
             let ready = Date().addingTimeInterval(roll.service.interval)
             roll.status = .atLab(ready: ready)
@@ -170,7 +173,9 @@ final class RollStore: ObservableObject {
         let stock = roll.stock
         var developedCount = 0
         let audioMode = roll.audioMode
-        for frame in roll.frames {
+        let total = max(1, roll.frames.count)
+        for (done, frame) in roll.frames.enumerated() {
+            developProgress[roll.id] = Double(done) / Double(total)
             let latent = latentURL(roll, frame: frame)
             let out = developedURL(roll, frame: frame)
             if fm.fileExists(atPath: out.path) { developedCount += 1; continue }
@@ -199,8 +204,10 @@ final class RollStore: ObservableObject {
         }
         var done = roll
         done.status = .developed
+        done.opened = false
         update(done)
         developingRollIDs.remove(roll.id)
+        developProgress[roll.id] = nil
 
         // Deliver everything to the one Revela album.
         let stills = roll.frames.filter { !$0.isVideo }
@@ -227,6 +234,30 @@ final class RollStore: ObservableObject {
                 identifier: "reveal-\(roll.id.uuidString)", content: content, trigger: trigger)
             center.add(request)
         }
+    }
+
+    /// A roll born in the darkroom: outside photos developed by hand.
+    /// Arrives on the shelf sealed in its envelope, like any other roll.
+    func addLabRoll(stock: FilmStock, developedFrames: [Data]) {
+        guard !developedFrames.isEmpty else { return }
+        var roll = Roll.new(stock: stock, capacity: developedFrames.count,
+                            honest: false, audioMode: .silent, service: .rush)
+        roll.status = .developed
+        roll.opened = false
+        try? fm.createDirectory(at: rollDir(roll.id), withIntermediateDirectories: true)
+        for (i, data) in developedFrames.enumerated() {
+            let frame = Frame(id: UUID(), index: i + 1, capturedAt: Date(), isRaw: false)
+            roll.frames.append(frame)
+            try? data.write(to: frameURL(roll, index: frame.index), options: .atomic)
+        }
+        update(roll)
+    }
+
+    /// The envelope's been torn open — from now on it's a photo box.
+    func markOpened(_ roll: Roll) {
+        guard var r = rolls.first(where: { $0.id == roll.id }) else { return }
+        r.opened = true
+        update(r)
     }
 
     #if DEBUG

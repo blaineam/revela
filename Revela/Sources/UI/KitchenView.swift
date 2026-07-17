@@ -5,6 +5,7 @@ import SwiftUI
 struct KitchenView: View {
     @EnvironmentObject private var store: RollStore
     @ObservedObject private var pickup = PickupRouter.shared
+    @Environment(\.dismiss) private var dismissSelf
 
     enum Floor { case fridge, shelf }
     @State private var floor: Floor = .fridge
@@ -47,6 +48,52 @@ struct KitchenView: View {
         }
         .background(Theme.darkroom)
         .ignoresSafeArea()
+        .overlay(alignment: .topLeading) {
+            // Film's loaded — the camera is one tap away.
+            if store.currentRoll != nil {
+                Button {
+                    Haptics.detent()
+                    dismissSelf()
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "camera.fill")
+                        Text("CAMERA")
+                            .font(Theme.edge(10))
+                    }
+                    .foregroundStyle(Theme.darkroom)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
+                    .background(Theme.amber, in: Capsule())
+                    .shadow(color: .black.opacity(0.4), radius: 4, y: 2)
+                }
+                .padding(.leading, 16)
+                .padding(.top, 54)
+            }
+        }
+        .overlay(alignment: .topTrailing) {
+            // The darkroom door, lit by its safelight.
+            Button {
+                Haptics.detent()
+                LabRouter.shared.isOpen = true
+            } label: {
+                HStack(spacing: 6) {
+                    Circle()
+                        .fill(Color(red: 0.85, green: 0.2, blue: 0.15))
+                        .frame(width: 7, height: 7)
+                        .shadow(color: Color(red: 1, green: 0.2, blue: 0.1), radius: 4)
+                    Text("THE LAB")
+                        .font(Theme.edge(10))
+                }
+                .foregroundStyle(Color(red: 0.95, green: 0.55, blue: 0.45))
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .background(Color(red: 0.14, green: 0.05, blue: 0.05), in: Capsule())
+                .overlay(Capsule().strokeBorder(Color(red: 0.6, green: 0.15, blue: 0.1), lineWidth: 1))
+                .shadow(color: .black.opacity(0.4), radius: 4, y: 2)
+            }
+            .padding(.trailing, 16)
+            .padding(.top, 54)
+        }
         .overlay {
             if let selection = PickupRouter.shared.selection {
                 PrintPickupOverlay(selection: selection)
@@ -280,11 +327,6 @@ private struct FridgeFloor: View {
             VStack(spacing: 12) {
                 FloorHint(label: "SWIPE UP · THE SHELF", up: true, action: onNavigateUp)
                     .padding(.top, 62)
-
-                Text(doorOpen ? "Pick a box." : "Film keeps best in the fridge.")
-                    .font(Theme.edge(12))
-                    .foregroundStyle(Theme.silver.opacity(0.7))
-                    .padding(.top, 2)
 
                 Spacer(minLength: 8)
 
@@ -820,21 +862,41 @@ private struct DoorFlip<Front: View, Back: View>: View, Animatable {
         set { angle = newValue }
     }
 
+    /// How edge-on the door is (1 = exactly sideways).
+    private var edgeness: Double {
+        max(0, 1 - abs(abs(angle) - 90) / 9)
+    }
+
     var body: some View {
-        ZStack {
-            front.opacity(angle > -90 ? 1 : 0)
-            back.opacity(angle <= -90 ? 1 : 0)
+        ZStack(alignment: .leading) {
+            ZStack {
+                front.opacity(angle > -90 ? 1 : 0)
+                back.opacity(angle <= -90 ? 1 : 0)
+            }
+            // Hit area and tap live INSIDE the rotation, so when the door
+            // swings open its tap target swings away too.
+            .contentShape(RoundedRectangle(cornerRadius: 22))
+            .onTapGesture(perform: onTap)
+            .rotation3DEffect(
+                .degrees(angle),
+                axis: (x: 0, y: 1, z: 0),
+                anchor: .leading,
+                perspective: 0.32
+            )
+
+            // The door has thickness: edge-on you see its side, not nothing.
+            RoundedRectangle(cornerRadius: 5)
+                .fill(LinearGradient(colors: [Color(red: 0.62, green: 0.73, blue: 0.66),
+                                              Color(red: 0.45, green: 0.56, blue: 0.50)],
+                                     startPoint: .leading, endPoint: .trailing))
+                .frame(width: 13)
+                .overlay(alignment: .trailing) {
+                    Rectangle().fill(Color(red: 0.85, green: 0.85, blue: 0.8))
+                        .frame(width: 2.5)   // the door seal
+                }
+                .opacity(edgeness)
+                .allowsHitTesting(false)
         }
-        // Hit area and tap live INSIDE the rotation, so when the door swings
-        // open its tap target swings away too — leaving the shelves tappable.
-        .contentShape(RoundedRectangle(cornerRadius: 22))
-        .onTapGesture(perform: onTap)
-        .rotation3DEffect(
-            .degrees(angle),
-            axis: (x: 0, y: 1, z: 0),
-            anchor: .leading,
-            perspective: 0.32
-        )
     }
 }
 
@@ -913,9 +975,10 @@ private struct CalendarPad: View {
 private struct FridgeNote: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("develop the roll!")
+            Text("film keeps best")
                 .font(.custom("Noteworthy-Bold", size: 8.5))
-            Capsule().fill(Color(white: 0.6)).frame(width: 34, height: 1.4)
+            Text("in the fridge!")
+                .font(.custom("Noteworthy-Bold", size: 8.5))
             Capsule().fill(Color(white: 0.6)).frame(width: 26, height: 1.4)
         }
         .foregroundStyle(Color(red: 0.3, green: 0.28, blue: 0.26))
@@ -1637,6 +1700,7 @@ private struct ShelfFloor: View {
     @EnvironmentObject private var store: RollStore
     let onNavigateDown: () -> Void
     @State private var openRoll: Roll?
+    @State private var revealRoll: Roll?
     @State private var slots: [ShelfSlot] = []
     @State private var floorIndex = 0
     @ObservedObject private var household = PetHousehold.shared
@@ -1702,6 +1766,14 @@ private struct ShelfFloor: View {
         .fullScreenCover(item: $openRoll) { roll in
             PhotoStackView(roll: roll)
         }
+        .fullScreenCover(item: $revealRoll) { roll in
+            EnvelopeRevealView(roll: roll) {
+                store.markOpened(roll)
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                    openRoll = roll
+                }
+            }
+        }
     }
 
     /// Sprinkle knick-knacks into the grid between rolls. The variety grows
@@ -1750,9 +1822,12 @@ private struct ShelfFloor: View {
 
     private func open(_ roll: Roll) {
         switch roll.status {
-        case .developed:
+        case .developed where roll.opened:
             Haptics.detent()
             openRoll = roll
+        case .developed:
+            Haptics.detent()
+            revealRoll = roll
         case .atLab:
             Haptics.detent()
             store.developIfReady()
@@ -1902,18 +1977,30 @@ private struct HangingPlant: View {
     var body: some View {
         VStack(spacing: -2) {
             Rectangle().fill(Color(white: 0.35)).frame(width: 1.2, height: 26)
-            UnevenRoundedRectangle(topLeadingRadius: 3, bottomLeadingRadius: 9,
-                                   bottomTrailingRadius: 9, topTrailingRadius: 3)
-                .fill(LinearGradient(colors: [Color(red: 0.63, green: 0.36, blue: 0.24),
-                                              Color(red: 0.48, green: 0.26, blue: 0.17)],
-                                     startPoint: .top, endPoint: .bottom))
-                .frame(width: 36, height: 22)
-            ZStack {
-                vine(x: -12, length: 30 + CGFloat(stage) * 9, sway: -10)
-                vine(x: 0, length: 44 + CGFloat(stage) * 11, sway: 4)
-                vine(x: 12, length: 34 + CGFloat(stage) * 8, sway: 12)
+            ZStack(alignment: .top) {
+                UnevenRoundedRectangle(topLeadingRadius: 3, bottomLeadingRadius: 9,
+                                       bottomTrailingRadius: 9, topTrailingRadius: 3)
+                    .fill(LinearGradient(colors: [Color(red: 0.63, green: 0.36, blue: 0.24),
+                                                  Color(red: 0.48, green: 0.26, blue: 0.17)],
+                                         startPoint: .top, endPoint: .bottom))
+                    .frame(width: 36, height: 22)
+                // The foliage crowns the rim, and every strand hangs FROM it
+                HStack(spacing: 2) {
+                    ForEach(0..<5, id: \.self) { i in
+                        Ellipse()
+                            .fill(Color(red: 0.24, green: 0.38, blue: 0.21))
+                            .frame(width: 10, height: 8)
+                            .rotationEffect(.degrees(Double(i) * 14 - 28))
+                    }
+                }
+                .offset(y: -4)
+                vine(x: -13, length: 30 + CGFloat(stage) * 9, sway: -8)
+                    .offset(y: 2)
+                vine(x: 0, length: 44 + CGFloat(stage) * 11, sway: 3)
+                    .offset(y: 4)
+                vine(x: 13, length: 34 + CGFloat(stage) * 8, sway: 8)
+                    .offset(y: 2)
             }
-            .frame(height: 40 + CGFloat(stage) * 11, alignment: .top)
         }
         .shadow(color: .black.opacity(0.4), radius: 3, y: 2)
     }
@@ -1926,6 +2013,10 @@ private struct HangingPlant: View {
                     .frame(width: 8, height: 11)
                     .rotationEffect(.degrees(Double(i % 2 == 0 ? 16 : -16)))
             }
+            // …and each strand ends in a leaf
+            Ellipse()
+                .fill(Color(red: 0.28, green: 0.42, blue: 0.24))
+                .frame(width: 9, height: 12)
         }
         .rotationEffect(.degrees(sway), anchor: .top)
         .offset(x: x)
@@ -1949,6 +2040,75 @@ private enum ShelfSlot: Identifiable {
         case .framed(_, let frame, let n): return "framed-\(frame.id)-\(n)"
         case .radio: return "radio"
         }
+    }
+}
+
+/// The lab at work: an hourglass whose sand level IS the develop progress.
+struct HourglassTimer: View {
+    let progress: Double
+    @State private var wobble = false
+
+    var body: some View {
+        VStack(spacing: 6) {
+            ZStack {
+                HourglassShape()
+                    .stroke(Color(red: 0.72, green: 0.60, blue: 0.38), lineWidth: 3)
+                    .frame(width: 44, height: 58)
+                // Top sand drains…
+                VStack {
+                    Rectangle()
+                        .fill(Theme.amber.opacity(0.85))
+                        .frame(width: 26, height: 20 * (1 - progress))
+                        .offset(y: 6 + 20 * progress)
+                    Spacer()
+                }
+                .frame(width: 44, height: 58)
+                .clipShape(HourglassShape())
+                // …into the bottom
+                VStack {
+                    Spacer()
+                    Rectangle()
+                        .fill(Theme.amber.opacity(0.85))
+                        .frame(width: 30, height: 20 * progress)
+                        .offset(y: -4)
+                }
+                .frame(width: 44, height: 58)
+                .clipShape(HourglassShape())
+                // The falling stream
+                Rectangle()
+                    .fill(Theme.amber.opacity(0.7))
+                    .frame(width: 1.6, height: 18)
+            }
+            .rotationEffect(.degrees(wobble ? 2 : -2), anchor: .bottom)
+            .animation(.easeInOut(duration: 1.4).repeatForever(autoreverses: true), value: wobble)
+            .contactShadow(width: 40)
+
+            Text("developing…")
+                .font(.custom("Noteworthy-Bold", size: 10))
+                .foregroundStyle(Theme.silver)
+        }
+        .onAppear { wobble = true }
+    }
+}
+
+private struct HourglassShape: Shape {
+    func path(in rect: CGRect) -> Path {
+        var p = Path()
+        let w = rect.width, h = rect.height
+        let waist = w * 0.14
+        p.move(to: CGPoint(x: 2, y: 2))
+        p.addLine(to: CGPoint(x: w - 2, y: 2))
+        p.addQuadCurve(to: CGPoint(x: w / 2 + waist, y: h / 2),
+                       control: CGPoint(x: w - 4, y: h * 0.32))
+        p.addQuadCurve(to: CGPoint(x: w - 2, y: h - 2),
+                       control: CGPoint(x: w - 4, y: h * 0.68))
+        p.addLine(to: CGPoint(x: 2, y: h - 2))
+        p.addQuadCurve(to: CGPoint(x: w / 2 - waist, y: h / 2),
+                       control: CGPoint(x: 4, y: h * 0.68))
+        p.addQuadCurve(to: CGPoint(x: 2, y: 2),
+                       control: CGPoint(x: 4, y: h * 0.32))
+        p.closeSubpath()
+        return p
     }
 }
 
@@ -1982,11 +2142,57 @@ private struct ShelfItemView: View {
     let roll: Roll
 
     var body: some View {
-        switch roll.status {
-        case .developed: photoBox
-        case .atLab(let ready): envelope(ready: ready)
-        case .loaded: EmptyView()
+        Group {
+            switch roll.status {
+            case .developed where roll.opened:
+                photoBox
+            case .developed:
+                // Delivered! It drops in from the top of the shelf.
+                readyEnvelope
+                    .transition(.asymmetric(
+                        insertion: .move(edge: .top).combined(with: .opacity),
+                        removal: .opacity))
+                    .onAppear { SoundEngine.shared.play(.stamp, volume: 0.5) }
+            case .atLab(let ready):
+                if store.developingRollIDs.contains(roll.id) || Date() >= ready {
+                    // The lab is at work — the sand IS the progress.
+                    HourglassTimer(progress: store.developProgress[roll.id] ?? 0)
+                        .onAppear { store.developIfReady() }
+                } else {
+                    envelope(ready: ready)
+                }
+            case .loaded:
+                EmptyView()
+            }
         }
+        .animation(.spring(duration: 0.5, bounce: 0.3), value: roll.status)
+        .animation(.spring(duration: 0.5, bounce: 0.3), value: roll.opened)
+    }
+
+    private var readyEnvelope: some View {
+        VStack(spacing: 5) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 3)
+                    .fill(Color(red: 0.87, green: 0.82, blue: 0.72))
+                    .frame(width: 96, height: 62)
+                Path { p in
+                    p.move(to: .init(x: 0, y: 0))
+                    p.addLine(to: .init(x: 48, y: 26))
+                    p.addLine(to: .init(x: 96, y: 0))
+                }
+                .stroke(Color.black.opacity(0.2), lineWidth: 1)
+                .frame(width: 96, height: 62)
+                Text("OPEN ME!")
+                    .font(Theme.edge(10))
+                    .foregroundStyle(Theme.stopBath)
+                    .rotationEffect(.degrees(-8))
+                    .offset(y: 12)
+            }
+            Text(roll.stock.name)
+                .font(.custom("Noteworthy-Bold", size: 11))
+                .foregroundStyle(Theme.silver)
+        }
+        .shadow(color: .black.opacity(0.45), radius: 4, y: 3)
     }
 
     private var photoBox: some View {

@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.4.0 — unreleased · "the lab pass"
+- THE LAB: a proper darkroom behind a safelight-lit door in the studio.
+  Bring photos in (photo picker, or "Open in Revela" from any share sheet),
+  pick your chemistry from the full stock catalog, drop them in the
+  developer, and agitate the tray with your finger — small circles, steady
+  hand — while prints reveal on the line, clipped and red-lit. Your
+  agitation and the actual pipeline processing gate each other. Then the
+  scanner sweeps each print, the envelope is sealed and stamped, and the
+  roll lands on the shelf like any other — waiting to be torn open.
+- Reveal day is a ritual: developing rolls show an hourglass whose sand IS
+  the real develop progress; delivery drops a sealed OPEN ME envelope onto
+  the shelf; tearing it open is tactile — run a finger across the flap,
+  feel the perforations, watch the flap swing and your prints rise out.
+  (Also fixes the casual-roll envelope that couldn't be opened.)
+- Video scenes play INLINE on a clean white projection card in the stack —
+  no system controls, no chrome collisions; the projector uses the same
+  bare playback layer.
+- Camera: the stock label moved out of the finder into the control area
+  (stays put in landscape); the system shutter sound is suppressed where
+  the region allows — the mechanical shutter is the only voice.
+- Studio: a CAMERA button appears whenever film is loaded; the "film keeps
+  best" copy lives on the fridge note instead of floating in the room; the
+  hanging plant's strands anchor into a rim cluster and each ends in a
+  leaf; the fridge door has visible thickness when dragged edge-on.
+
 ## 0.3.0 — unreleased · "the lived-in pass"
 - QA gauntlet round: bark rebuilt as pure formant-swept noise (no
   oscillators — no more rubber band), ambient collar-jingle chirps removed,

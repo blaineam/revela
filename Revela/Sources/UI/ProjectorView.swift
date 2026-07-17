@@ -71,8 +71,7 @@ struct ProjectorView: View {
                     Group {
                         if let frame = frames[safe: index], frame.isVideo {
                             if let player {
-                                VideoPlayer(player: player)
-                                    .disabled(true)
+                                PlayerLayerView(player: player)
                             }
                         } else if let image {
                             Image(uiImage: image)
@@ -198,4 +197,26 @@ struct AirPlayButton: UIViewRepresentable {
     }
 
     func updateUIView(_ view: AVRoutePickerView, context: Context) {}
+}
+
+
+/// Bare AVPlayerLayer — playback with no system controls to collide with.
+struct PlayerLayerView: UIViewRepresentable {
+    let player: AVPlayer
+
+    func makeUIView(context: Context) -> LayerView {
+        let view = LayerView()
+        view.playerLayer.player = player
+        view.playerLayer.videoGravity = .resizeAspect
+        return view
+    }
+
+    func updateUIView(_ view: LayerView, context: Context) {
+        view.playerLayer.player = player
+    }
+
+    final class LayerView: UIView {
+        override class var layerClass: AnyClass { AVPlayerLayer.self }
+        var playerLayer: AVPlayerLayer { layer as! AVPlayerLayer }
+    }
 }

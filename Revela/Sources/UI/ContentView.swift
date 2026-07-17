@@ -5,6 +5,7 @@ import SwiftUI
 struct ContentView: View {
     @EnvironmentObject private var store: RollStore
     @StateObject private var camera = CameraController()
+    @ObservedObject private var lab = LabRouter.shared
 
     var body: some View {
         Group {
@@ -19,6 +20,9 @@ struct ContentView: View {
         .animation(.easeInOut(duration: 0.35), value: store.currentRoll?.id)
         .fullScreenCover(item: $store.mailOffRoll) { roll in
             DropOffView(roll: roll)
+        }
+        .fullScreenCover(isPresented: $lab.isOpen) {
+            LabView()
         }
         .onAppear {
             camera.start()

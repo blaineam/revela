@@ -15,6 +15,11 @@ struct RevelaApp: App {
                         store.developIfReady()
                     }
                 }
+                .onOpenURL { url in
+                    // Photos handed to Revela from other apps head straight
+                    // for the darkroom.
+                    LabRouter.shared.receive(url: url)
+                }
         }
     }
 }

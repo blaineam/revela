@@ -209,6 +209,47 @@ struct PrintView: View {
     private var imageHeight: CGFloat { imageWidth * 2 / 3 }
 
     var body: some View {
+        Group {
+            if frame.isVideo {
+                // A movie scene: a clean white card, like a little projection
+                // screen — the scene plays inline, no chrome, no caption.
+                ZStack {
+                    Color.white
+                    if isTop {
+                        LoopingPlayerView(url: store.videoURL(roll, index: frame.index))
+                    } else if let image {
+                        Image(uiImage: image).resizable().scaledToFit()
+                    } else {
+                        ProgressView().tint(Theme.amber)
+                    }
+                }
+                .frame(width: imageWidth, height: imageHeight)
+                .clipped()
+                .padding(14)
+                .background(Color.white)
+                .frame(width: paperWidth)
+            } else {
+                stillCard
+            }
+        }
+        .rotationEffect(.degrees(isPortrait && isTop ? 90 : 0))
+        .animation(.spring(duration: 0.45, bounce: 0.2), value: isTop)
+        .task {
+            guard image == nil else { return }
+            let url = store.developedURL(roll, frame: frame)
+            let isVideo = frame.isVideo
+            let loaded = await Task.detached {
+                isVideo ? ImageLoading.videoPoster(url: url, maxDimension: 700)
+                        : ImageLoading.downsampled(url: url, maxDimension: 700)
+            }.value
+            if let loaded {
+                image = loaded
+                isPortrait = loaded.size.height > loaded.size.width
+            }
+        }
+    }
+
+    private var stillCard: some View {
         VStack(spacing: 0) {
             ZStack {
                 Rectangle().fill(Color(white: 0.12))
@@ -231,19 +272,6 @@ struct PrintView: View {
             }
             .frame(width: imageWidth, height: imageHeight)
             .clipped()
-            .overlay {
-                if frame.isVideo {
-                    VStack {
-                        SprocketStrip()
-                        Spacer()
-                        SprocketStrip()
-                    }
-                    Image(systemName: "play.circle.fill")
-                        .font(.system(size: 40))
-                        .foregroundStyle(.white.opacity(0.85))
-                        .shadow(color: .black.opacity(0.6), radius: 4)
-                }
-            }
 
             HStack {
                 Text("\(roll.stock.name)  ·  fr. \(frame.index)")
@@ -259,20 +287,46 @@ struct PrintView: View {
         .padding(10)
         .background(Color(red: 0.96, green: 0.95, blue: 0.91))
         .frame(width: paperWidth)
-        .rotationEffect(.degrees(isPortrait && isTop ? 90 : 0))
-        .animation(.spring(duration: 0.45, bounce: 0.2), value: isTop)
-        .task {
-            guard image == nil else { return }
-            let url = store.developedURL(roll, frame: frame)
-            let isVideo = frame.isVideo
-            let loaded = await Task.detached {
-                isVideo ? ImageLoading.videoPoster(url: url, maxDimension: 700)
-                        : ImageLoading.downsampled(url: url, maxDimension: 700)
-            }.value
-            if let loaded {
-                image = loaded
-                isPortrait = loaded.size.height > loaded.size.width
-            }
+    }
+}
+
+/// Inline looping playback with zero system chrome.
+/// (AVPlayerLooper demands an EMPTY AVQueuePlayer at init — pre-seeding it
+/// is a SIGABRT.)
+struct LoopingPlayerView: UIViewRepresentable {
+    let url: URL
+
+    func makeUIView(context: Context) -> PlayerContainerView {
+        PlayerContainerView(url: url)
+    }
+
+    func updateUIView(_ view: PlayerContainerView, context: Context) {}
+
+    static func dismantleUIView(_ view: PlayerContainerView, coordinator: ()) {
+        view.stop()
+    }
+
+    final class PlayerContainerView: UIView {
+        private let player: AVQueuePlayer
+        private var looper: AVPlayerLooper?
+
+        init(url: URL) {
+            player = AVQueuePlayer()
+            super.init(frame: .zero)
+            looper = AVPlayerLooper(player: player, templateItem: AVPlayerItem(url: url))
+            playerLayer.player = player
+            playerLayer.videoGravity = .resizeAspect
+            player.play()
+        }
+
+        required init?(coder: NSCoder) { fatalError() }
+
+        override class var layerClass: AnyClass { AVPlayerLayer.self }
+        private var playerLayer: AVPlayerLayer { layer as! AVPlayerLayer }
+
+        func stop() {
+            player.pause()
+            looper = nil
         }
     }
 }
