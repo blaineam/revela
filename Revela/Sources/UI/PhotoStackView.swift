@@ -368,77 +368,74 @@ struct PhotoZoomView: View {
 }
 
 
-/// One print held over the felt — the bordered lab print first, the raw
-/// close-up only if you lean in. Used when a photo is plucked off the
-/// fridge or a shelf frame.
-struct SinglePrintView: View {
-    @Environment(\.dismiss) private var dismiss
-    let roll: Roll
-    let frame: Frame
+/// Picking a print up off the fridge or a frame: the room softly blurs and
+/// the bordered print zooms into your hand. Tap it to lean all the way in;
+/// tap the room to set it back down.
+@MainActor
+final class PickupRouter: ObservableObject {
+    static let shared = PickupRouter()
+    @Published var selection: MagnetSelection?
+    private init() {}
+}
 
+struct PrintPickupOverlay: View {
+    @EnvironmentObject private var store: RollStore
+    @ObservedObject private var router = PickupRouter.shared
+    let selection: MagnetSelection
+
+    @State private var held = false
     @State private var zooming = false
 
     var body: some View {
         ZStack {
-            RadialGradient(colors: [Color(red: 0.13, green: 0.20, blue: 0.15),
-                                    Color(red: 0.06, green: 0.10, blue: 0.07)],
-                           center: .center, startRadius: 60, endRadius: 500)
+            // The room falls out of focus behind the print
+            Rectangle()
+                .fill(.ultraThinMaterial)
                 .ignoresSafeArea()
+                .opacity(held ? 1 : 0)
+                .onTapGesture { putDown() }
 
-            VStack {
-                HStack {
-                    Button {
-                        SoundEngine.shared.play(.photoFlip, volume: 0.4)
-                        dismiss()
-                    } label: {
-                        Image(systemName: "xmark")
-                            .font(.system(size: 17, weight: .semibold))
-                            .foregroundStyle(Theme.silver)
-                            .padding(10)
-                            .background(.black.opacity(0.35), in: Circle())
-                    }
-                    Spacer()
-                    ShareLink(item: frame.isVideo
-                              ? URL(fileURLWithPath: "") : shareURL,
-                              preview: SharePreview("\(roll.stock.name) · frame \(frame.index)")) {
-                        Image(systemName: "square.and.arrow.up")
-                            .font(.system(size: 16, weight: .semibold))
-                            .foregroundStyle(Theme.silver)
-                            .padding(10)
-                            .background(.black.opacity(0.35), in: Circle())
-                    }
-                }
-                .padding(.horizontal, 20)
-                .padding(.top, 18)
-
-                Spacer()
-                PrintView(roll: roll, frame: frame, isTop: true)
-                    .shadow(color: .black.opacity(0.5), radius: 12, y: 8)
+            VStack(spacing: 18) {
+                PrintView(roll: selection.roll, frame: selection.frame, isTop: true)
+                    .shadow(color: .black.opacity(0.55), radius: 16, y: 10)
+                    .scaleEffect(held ? 1 : 0.22)
+                    .opacity(held ? 1 : 0)
                     .onTapGesture {
                         Haptics.detent()
                         zooming = true
                     }
-                Spacer()
 
-                Text("tap the print to look closer")
-                    .font(Theme.edge(11))
-                    .foregroundStyle(Theme.silver.opacity(0.55))
-                    .padding(.bottom, 22)
+                HStack(spacing: 22) {
+                    ShareLink(item: store.developedURL(selection.roll, frame: selection.frame),
+                              preview: SharePreview("\(selection.roll.stock.name) · frame \(selection.frame.index)")) {
+                        Label("Share", systemImage: "square.and.arrow.up")
+                            .font(Theme.edge(12))
+                            .foregroundStyle(Theme.paper)
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 9)
+                            .background(.black.opacity(0.45), in: Capsule())
+                    }
+                    Text("tap the print to look closer")
+                        .font(Theme.edge(10))
+                        .foregroundStyle(Theme.paper.opacity(0.75))
+                }
+                .opacity(held ? 1 : 0)
             }
         }
-        .onAppear { SoundEngine.shared.play(.photoFlip, volume: 0.6) }
-        .fullScreenCover(isPresented: $zooming) {
-            PhotoZoomView(roll: roll, frame: frame)
+        .onAppear {
+            SoundEngine.shared.play(.photoFlip, volume: 0.6)
+            withAnimation(.spring(duration: 0.45, bounce: 0.3)) { held = true }
         }
-        .preferredColorScheme(.dark)
-        .statusBarHidden()
+        .fullScreenCover(isPresented: $zooming) {
+            PhotoZoomView(roll: selection.roll, frame: selection.frame)
+        }
     }
 
-    private var shareURL: URL {
-        // Environment isn't available in computed props for the store, so
-        // rebuild the path the same way RollStore does.
-        let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-        return docs.appendingPathComponent(
-            "rolls/\(roll.id.uuidString)/frame-\(String(format: "%02d", frame.index)).heic")
+    private func putDown() {
+        SoundEngine.shared.play(.photoFlip, volume: 0.35)
+        withAnimation(.spring(duration: 0.3)) { held = false }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.28) {
+            router.selection = nil
+        }
     }
 }

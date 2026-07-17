@@ -89,8 +89,12 @@ struct Speckle: View {
 @MainActor
 final class RadioState: ObservableObject {
     static let shared = RadioState()
-    @Published var isOn = true
-    private init() {}
+    @Published var isOn: Bool {
+        didSet { UserDefaults.standard.set(isOn, forKey: "radio.isOn") }
+    }
+    private init() {
+        isOn = UserDefaults.standard.object(forKey: "radio.isOn") as? Bool ?? true
+    }
 
     func toggle() {
         isOn.toggle()
@@ -917,112 +921,51 @@ private struct DogFigure: View {
     private var furDark: Color { spec.furDark }
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: !walking)) { timeline in
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: !walking && !sitting)) { timeline in
             let t = timeline.date.timeIntervalSinceReferenceDate
             let legSwing = walking ? sin(t * 11) * 12 : 0
             let bob = walking ? sin(t * 22) * 1.6 : 0
             let wag = sin(t * (walking ? 9 : 4)) * 16
 
             ZStack {
-                // Tail — always at least a little happy
-                if spec.curlTail {
-                    Circle()
-                        .trim(from: 0.05, to: 0.72)
-                        .stroke(furDark, style: StrokeStyle(lineWidth: 5, lineCap: .round))
-                        .frame(width: 13, height: 13)
-                        .rotationEffect(.degrees(wag * 0.4))
-                        .offset(x: -21, y: -16 + bob)
+                if sitting {
+                    // Haunches down, chest up, tail sweeping the floor.
+                    tail(wag: wag, grounded: true)
+                    Ellipse()
+                        .fill(LinearGradient(colors: [fur, furDark],
+                                             startPoint: .top, endPoint: .bottom))
+                        .frame(width: 34, height: 32)
+                        .overlay { bodyMarkings }
+                        .clipShape(Ellipse())
+                        .offset(x: -8, y: -6)
+                    // Chest rising to the head
+                    Capsule()
+                        .fill(LinearGradient(colors: [fur, furDark],
+                                             startPoint: .top, endPoint: .bottom))
+                        .frame(width: 22, height: 34)
+                        .rotationEffect(.degrees(-12))
+                        .offset(x: 8, y: -12)
+                    // Front legs planted
+                    Capsule().fill(furDark).frame(width: 6, height: 18)
+                        .offset(x: 8, y: 10)
+                    Capsule().fill(fur).frame(width: 6, height: 18)
+                        .offset(x: 16, y: 10)
+                    head(x: 18, y: -34, bob: 0)
                 } else {
-                    // Rooted just inside the rump so it reads as attached
+                    tail(wag: wag, grounded: false)
+                    legPair(swing: -legSwing, xOffset: -18)
                     Capsule()
-                        .fill(furDark)
-                        .frame(width: spec.featheredTail ? 7 : 5, height: spec.featheredTail ? 24 : 20)
-                        .rotationEffect(.degrees(-42 + wag), anchor: .bottom)
-                        .offset(x: -22, y: -14 + bob + (sitting ? -3 : 0))
+                        .fill(LinearGradient(colors: [fur, furDark],
+                                             startPoint: .top, endPoint: .bottom))
+                        .frame(width: 52, height: 26)
+                        .overlay { bodyMarkings }
+                        .clipShape(Capsule())
+                        .offset(y: bob)
+                    legPair(swing: legSwing, xOffset: 14)
+                    head(x: 26, y: -18, bob: bob * 0.7)
                 }
-
-                // Back legs
-                legPair(swing: -legSwing, xOffset: -18, hidden: sitting)
-                // Body
-                Capsule()
-                    .fill(LinearGradient(colors: [fur, furDark],
-                                         startPoint: .top, endPoint: .bottom))
-                    .frame(width: 52, height: 26)
-                    .overlay {
-                        if spec.spots {
-                            ForEach(0..<5, id: \.self) { i in
-                                Circle()
-                                    .fill(.black.opacity(0.8))
-                                    .frame(width: [5.0, 4, 6, 4, 5][i],
-                                           height: [5.0, 4, 6, 4, 5][i])
-                                    .offset(x: [-14.0, -2, 8, 16, -8][i],
-                                            y: [-4.0, 5, -6, 3, 6][i])
-                            }
-                        }
-                        if spec.saddle {
-                            Ellipse()
-                                .fill(furDark.opacity(0.9))
-                                .frame(width: 34, height: 16)
-                                .offset(x: -6, y: -5)
-                        }
-                        if spec.merle {
-                            Ellipse().fill(Color(red: 0.72, green: 0.48, blue: 0.30).opacity(0.7))
-                                .frame(width: 13, height: 9).offset(x: 12, y: 4)
-                            Ellipse().fill(.white.opacity(0.5))
-                                .frame(width: 10, height: 7).offset(x: -12, y: -5)
-                            Ellipse().fill(Color(red: 0.72, green: 0.48, blue: 0.30).opacity(0.6))
-                                .frame(width: 8, height: 6).offset(x: -2, y: 6)
-                        }
-                    }
-                    .clipShape(Capsule())
-                    .rotationEffect(.degrees(sitting ? -18 : 0), anchor: .bottomTrailing)
-                    .offset(y: (sitting ? -4 : 0) + bob)
-                // Front legs
-                legPair(swing: legSwing, xOffset: 14, hidden: false)
-
-                // Head
-                Group {
-                    if spec.pointyEars {
-                        DogEarTriangle().fill(furDark).frame(width: 9, height: 11)
-                            .offset(x: -6, y: -14)
-                        DogEarTriangle().fill(furDark).frame(width: 9, height: 11)
-                            .rotationEffect(.degrees(12))
-                            .offset(x: 3, y: -15)
-                    }
-                    Circle()
-                        .fill(fur)
-                        .frame(width: 24, height: 24)
-                    // Snout
-                    Capsule()
-                        .fill(spec.mask ? spec.snout : spec.snout)
-                        .frame(width: spec.mask ? 10 : 13, height: spec.mask ? 10 : 9)
-                        .offset(x: spec.mask ? 8 : 10, y: 3)
-                    Circle().fill(.black).frame(width: 3.4, height: 3.4)
-                        .offset(x: spec.mask ? 13 : 16, y: 2)
-                    // Eye
-                    Circle().fill(.black).frame(width: 2.6, height: 2.6)
-                        .offset(x: 4, y: -3)
-                    if !spec.pointyEars {
-                        // Floppy ear
-                        Capsule()
-                            .fill(furDark)
-                            .frame(width: 9, height: spec.bodyScale < 0.9 ? 11 : 15)
-                            .rotationEffect(.degrees(24), anchor: .top)
-                            .offset(x: -4, y: -8)
-                    }
-                    // Collar around the neck, tag hanging at the chest
-                    Capsule()
-                        .fill(Theme.stopBath)
-                        .frame(width: 15, height: 4.6)
-                        .rotationEffect(.degrees(-14))
-                        .offset(x: -1, y: 10.5)
-                    Circle()
-                        .fill(Color(red: 0.95, green: 0.8, blue: 0.4))
-                        .frame(width: 4.4, height: 4.4)
-                        .offset(x: 1, y: 14.5)
-                }
-                .offset(x: 26, y: -18 + bob * 0.7 + (sitting ? -6 : 0))
             }
+            .frame(width: 90, height: 64)
             .scaleEffect(1.55 * spec.bodyScale)
             .frame(width: 140, height: 100)
         }
@@ -1030,21 +973,110 @@ private struct DogFigure: View {
     }
 
     @ViewBuilder
-    private func legPair(swing: Double, xOffset: CGFloat, hidden: Bool) -> some View {
-        if !hidden {
-            Capsule().fill(furDark).frame(width: 6, height: 18)
-                .rotationEffect(.degrees(swing), anchor: .top)
-                .offset(x: xOffset - 4, y: 12)
-            Capsule().fill(fur).frame(width: 6, height: 18)
-                .rotationEffect(.degrees(-swing), anchor: .top)
-                .offset(x: xOffset + 4, y: 12)
+    private func tail(wag: Double, grounded: Bool) -> some View {
+        if spec.curlTail {
+            Circle()
+                .trim(from: 0.05, to: 0.72)
+                .stroke(furDark, style: StrokeStyle(lineWidth: 5, lineCap: .round))
+                .frame(width: 13, height: 13)
+                .rotationEffect(.degrees(wag * 0.4))
+                .offset(x: grounded ? -20 : -21, y: grounded ? -18 : -16)
+        } else if grounded {
+            // Resting on the floor, sweeping happily
+            Capsule()
+                .fill(furDark)
+                .frame(width: 26, height: spec.featheredTail ? 7 : 5)
+                .rotationEffect(.degrees(wag * 0.5), anchor: .trailing)
+                .offset(x: -26, y: 10)
         } else {
-            Capsule().fill(furDark).frame(width: 8, height: 14)
-                .offset(x: xOffset, y: 14)
+            Capsule()
+                .fill(furDark)
+                .frame(width: spec.featheredTail ? 7 : 5, height: spec.featheredTail ? 24 : 20)
+                .rotationEffect(.degrees(-42 + wag), anchor: .bottom)
+                .offset(x: -22, y: -14)
         }
     }
-}
 
+    @ViewBuilder
+    private var bodyMarkings: some View {
+        if spec.spots {
+            ForEach(0..<5, id: \.self) { i in
+                Circle()
+                    .fill(.black.opacity(0.8))
+                    .frame(width: [5.0, 4, 6, 4, 5][i],
+                           height: [5.0, 4, 6, 4, 5][i])
+                    .offset(x: [-14.0, -2, 8, 16, -8][i],
+                            y: [-4.0, 5, -6, 3, 6][i])
+            }
+        }
+        if spec.saddle {
+            Ellipse()
+                .fill(furDark.opacity(0.9))
+                .frame(width: 34, height: 16)
+                .offset(x: -6, y: -5)
+        }
+        if spec.merle {
+            Ellipse().fill(Color(red: 0.72, green: 0.48, blue: 0.30).opacity(0.7))
+                .frame(width: 13, height: 9).offset(x: 12, y: 4)
+            Ellipse().fill(.white.opacity(0.5))
+                .frame(width: 10, height: 7).offset(x: -12, y: -5)
+            Ellipse().fill(Color(red: 0.72, green: 0.48, blue: 0.30).opacity(0.6))
+                .frame(width: 8, height: 6).offset(x: -2, y: 6)
+        }
+    }
+
+    /// Head, ears, face, and collar as one unit so nothing drifts apart.
+    private func head(x: CGFloat, y: CGFloat, bob: Double) -> some View {
+        Group {
+            if spec.pointyEars {
+                DogEarTriangle().fill(furDark).frame(width: 9, height: 11)
+                    .offset(x: -6, y: -14)
+                DogEarTriangle().fill(furDark).frame(width: 9, height: 11)
+                    .rotationEffect(.degrees(12))
+                    .offset(x: 3, y: -15)
+            }
+            Circle()
+                .fill(fur)
+                .frame(width: 24, height: 24)
+            Capsule()
+                .fill(spec.snout)
+                .frame(width: spec.mask ? 10 : 13, height: spec.mask ? 10 : 9)
+                .offset(x: spec.mask ? 8 : 10, y: 3)
+            Circle().fill(.black).frame(width: 3.4, height: 3.4)
+                .offset(x: spec.mask ? 13 : 16, y: 2)
+            Circle().fill(.black).frame(width: 2.6, height: 2.6)
+                .offset(x: 4, y: -3)
+            if !spec.pointyEars {
+                Capsule()
+                    .fill(furDark)
+                    .frame(width: 9, height: spec.bodyScale < 0.9 ? 11 : 15)
+                    .rotationEffect(.degrees(24), anchor: .top)
+                    .offset(x: -4, y: -8)
+            }
+            // Collar around the neck, tag hanging at the chest
+            Capsule()
+                .fill(Theme.stopBath)
+                .frame(width: 15, height: 4.6)
+                .rotationEffect(.degrees(-14))
+                .offset(x: -1, y: 10.5)
+            Circle()
+                .fill(Color(red: 0.95, green: 0.8, blue: 0.4))
+                .frame(width: 4.4, height: 4.4)
+                .offset(x: 1, y: 14.5)
+        }
+        .offset(x: x, y: y + bob)
+    }
+
+    @ViewBuilder
+    private func legPair(swing: Double, xOffset: CGFloat) -> some View {
+        Capsule().fill(furDark).frame(width: 6, height: 18)
+            .rotationEffect(.degrees(swing), anchor: .top)
+            .offset(x: xOffset - 4, y: 12)
+        Capsule().fill(fur).frame(width: 6, height: 18)
+            .rotationEffect(.degrees(-swing), anchor: .top)
+            .offset(x: xOffset + 4, y: 12)
+    }
+}
 
 private struct DogEarTriangle: Shape {
     func path(in rect: CGRect) -> Path {

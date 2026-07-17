@@ -9,7 +9,7 @@ settings:
     SWIFT_VERSION: "5.0"
     DEVELOPMENT_TEAM: 8ZVSPZYSVF
     CODE_SIGN_STYLE: Automatic
-    TARGETED_DEVICE_FAMILY: "1"
+    TARGETED_DEVICE_FAMILY: "1,2"
     ENABLE_USER_SCRIPT_SANDBOXING: YES
 targets:
   Revela:
@@ -33,8 +33,13 @@ targets:
         CFBundleDisplayName: Revela
         UILaunchScreen:
           UIColorName: LaunchBackground
+        UIRequiresFullScreen: true
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
         UIViewControllerBasedStatusBarAppearance: false
         NSCameraUsageDescription: "Revela is a camera. It needs the lens to shoot your rolls."
         NSMicrophoneUsageDescription: "Motion picture stocks record sound with your footage."

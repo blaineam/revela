@@ -4,6 +4,7 @@ import SwiftUI
 /// everything you've shot. Swipe (or tap the hints) to move between them.
 struct KitchenView: View {
     @EnvironmentObject private var store: RollStore
+    @ObservedObject private var pickup = PickupRouter.shared
 
     enum Floor { case fridge, shelf }
     @State private var floor: Floor = .fridge
@@ -46,6 +47,11 @@ struct KitchenView: View {
         }
         .background(Theme.darkroom)
         .ignoresSafeArea()
+        .overlay {
+            if let selection = PickupRouter.shared.selection {
+                PrintPickupOverlay(selection: selection)
+            }
+        }
         .onAppear {
             if RadioState.shared.isOn {
                 SoundEngine.shared.startLoop(.kitchenRadio, volume: 0.22)
@@ -202,7 +208,7 @@ private struct FridgeFloor: View {
     @State private var selected: FilmStock?
     @State private var magnets: [(roll: Roll, frame: Frame)] = []
     @State private var wallPhoto: (roll: Roll, frame: Frame)?
-    @State private var zoomWall: MagnetSelection?
+    @State private var wallPhoto2: (roll: Roll, frame: Frame)?
 
     @ObservedObject private var household = PetHousehold.shared
     @State private var activeDog: DogBreed?
@@ -227,16 +233,25 @@ private struct FridgeFloor: View {
             GeometryReader { geo in
                 WallClock()
                     .position(x: geo.size.width * 0.82, y: geo.size.height * 0.20)
+                CalendarPad()
+                    .position(x: geo.size.width * 0.46, y: geo.size.height * 0.215)
                 Group {
                     if let wall = wallPhoto {
                         FramedUserPhoto(roll: wall.roll, frame: wall.frame, maxSide: 66) {
-                            zoomWall = MagnetSelection(roll: wall.roll, frame: wall.frame)
+                            PickupRouter.shared.selection = MagnetSelection(roll: wall.roll, frame: wall.frame)
                         }
                     } else {
                         FramedMiniPrint()
                     }
                 }
-                .position(x: geo.size.width * 0.16, y: geo.size.height * 0.24)
+                .position(x: geo.size.width * 0.14, y: geo.size.height * 0.22)
+                if let second = wallPhoto2 {
+                    FramedUserPhoto(roll: second.roll, frame: second.frame, maxSide: 52) {
+                        PickupRouter.shared.selection = MagnetSelection(roll: second.roll, frame: second.frame)
+                    }
+                    .rotationEffect(.degrees(-2))
+                    .position(x: geo.size.width * 0.31, y: geo.size.height * 0.145)
+                }
             }
             .parallax(4)
 
@@ -274,9 +289,6 @@ private struct FridgeFloor: View {
                     .parallax(15)
             }
         }
-        .fullScreenCover(item: $zoomWall) { selection in
-            SinglePrintView(roll: selection.roll, frame: selection.frame)
-        }
         .onAppear {
             household.syncWithProgress(developedRolls: developedRolls)
             activeDog = household.pickDog()
@@ -296,8 +308,9 @@ private struct FridgeFloor: View {
     /// one for the frame on the wall.
     private func dealMagnets() {
         let pool = store.fridgeWorthyFrames.shuffled()
-        magnets = Array(pool.prefix(pool.count >= 3 ? 3 : min(pool.count, 2)))
-        wallPhoto = pool.dropFirst(3).first ?? pool.last
+        magnets = Array(pool.prefix(min(pool.count, 4)))
+        wallPhoto = pool.dropFirst(4).first ?? pool.last
+        wallPhoto2 = pool.dropFirst(5).first
     }
 }
 
@@ -429,7 +442,6 @@ private struct FridgeBody: View {
 
     @State private var dragging = false
     @State private var sealPopped = false
-    @State private var zoomMagnet: MagnetSelection?
 
     private let mint = Color(red: 0.72, green: 0.82, blue: 0.76)
     private let mintDark = Color(red: 0.55, green: 0.67, blue: 0.60)
@@ -445,9 +457,6 @@ private struct FridgeBody: View {
         }
         .aspectRatio(0.62, contentMode: .fit)
         .frame(maxWidth: 316)
-        .fullScreenCover(item: $zoomMagnet) { selection in
-            SinglePrintView(roll: selection.roll, frame: selection.frame)
-        }
     }
 
     /// The cabinet is a box, not a poster: a lit top and a shaded right
@@ -654,6 +663,11 @@ private struct FridgeBody: View {
                     onManual()
                 }
 
+            // A grocery-list note, because it's a real fridge
+            FridgeNote()
+                .rotationEffect(.degrees(4))
+                .offset(x: -size.width * 0.02, y: size.height * 0.36)
+
             // The user's own prints, pinned with magnets
             if magnets.isEmpty {
                 PolaroidMagnet()
@@ -668,7 +682,7 @@ private struct FridgeBody: View {
                         .onTapGesture {
                             SoundEngine.shared.play(.photoFlip, volume: 0.6)
                             Haptics.detent()
-                            zoomMagnet = MagnetSelection(roll: item.roll, frame: item.frame)
+                            PickupRouter.shared.selection = MagnetSelection(roll: item.roll, frame: item.frame)
                         }
                 }
             }
@@ -688,6 +702,7 @@ private struct FridgeBody: View {
             CGSize(width: -size.width * 0.22, height: -size.height * 0.13),
             CGSize(width: size.width * 0.16, height: -size.height * 0.02),
             CGSize(width: -size.width * 0.12, height: size.height * 0.20),
+            CGSize(width: size.width * 0.14, height: -size.height * 0.24),
         ]
         return spots[i % spots.count]
     }
@@ -805,6 +820,54 @@ private struct MagnetPhoto: View {
                 isPortrait = loaded.size.height > loaded.size.width
             }
         }
+    }
+}
+
+/// A little wall calendar, always on this month.
+private struct CalendarPad: View {
+    var body: some View {
+        VStack(spacing: 0) {
+            Text(Date().formatted(.dateTime.month(.abbreviated)).uppercased())
+                .font(Theme.edge(8))
+                .foregroundStyle(.white)
+                .frame(width: 44, height: 13)
+                .background(Theme.stopBath)
+            VStack(spacing: 3.5) {
+                ForEach(0..<4, id: \.self) { _ in
+                    HStack(spacing: 4.5) {
+                        ForEach(0..<5, id: \.self) { _ in
+                            Circle().fill(Color(white: 0.55)).frame(width: 2.4, height: 2.4)
+                        }
+                    }
+                }
+            }
+            .frame(width: 44, height: 40)
+            .background(Color(red: 0.94, green: 0.92, blue: 0.86))
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 3))
+        .shadow(color: .black.opacity(0.45), radius: 3, y: 2)
+    }
+}
+
+/// The eternal fridge note.
+private struct FridgeNote: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("develop the roll!")
+                .font(.custom("Noteworthy-Bold", size: 8.5))
+            Capsule().fill(Color(white: 0.6)).frame(width: 34, height: 1.4)
+            Capsule().fill(Color(white: 0.6)).frame(width: 26, height: 1.4)
+        }
+        .foregroundStyle(Color(red: 0.3, green: 0.28, blue: 0.26))
+        .padding(7)
+        .background(Color(red: 0.97, green: 0.95, blue: 0.85))
+        .overlay(alignment: .top) {
+            Circle().fill(Color(red: 0.35, green: 0.5, blue: 0.65))
+                .frame(width: 9, height: 9)
+                .shadow(color: .black.opacity(0.4), radius: 1, y: 1)
+                .offset(y: -4)
+        }
+        .shadow(color: .black.opacity(0.3), radius: 2, x: 1, y: 2)
     }
 }
 
@@ -1082,92 +1145,138 @@ struct StockDetailView: View {
     }
 }
 
-/// The load ritual, timed to the film_load sound: foil tears at 0.0s, the
-/// canister drops at ~0.34s, the leader catches at ~0.52s.
+/// The load ritual, seen from above your own desk: the box opens, the foil
+/// tears, the canister drops into the camera back, the leader threads, and
+/// the door clicks shut. Slow enough to savor.
 private struct LoadRitualView: View {
     let stock: FilmStock
     let onLoaded: () -> Void
 
-    private enum Phase { case foil, drop, thread, ready }
-    @State private var phase: Phase = .foil
-    @State private var foilSplit: CGFloat = 0
+    private enum Phase: Int, Comparable {
+        case boxIn, foil, canister, doorOpen, dropIn, thread, doorShut, ready
+        static func < (a: Phase, b: Phase) -> Bool { a.rawValue < b.rawValue }
+    }
+    @State private var phase: Phase = .boxIn
+    @State private var isTea = Bool.random()
 
     var body: some View {
-        VStack(spacing: 34) {
-            Spacer()
+        GeometryReader { geo in
+            let landscape = geo.size.width > geo.size.height
+            let stageScale = min(geo.size.width / 380, geo.size.height / 640, 1.5)
 
             ZStack {
-                // Camera back silhouette
-                RoundedRectangle(cornerRadius: 14)
-                    .fill(Color(white: 0.09))
-                    .frame(width: 250, height: 160)
-                    .overlay {
-                        HStack {
-                            Circle().strokeBorder(Color(white: 0.3), lineWidth: 3)
-                                .frame(width: 62, height: 62)
-                            Spacer()
-                            RoundedRectangle(cornerRadius: 3)
-                                .strokeBorder(Color(white: 0.3), lineWidth: 2)
-                                .frame(width: 54, height: 74)
-                        }
-                        .padding(.horizontal, 36)
-                    }
-                    .opacity(phase == .foil ? 0 : 1)
+                DeskSurface()
 
-                // The canister
-                RoundedRectangle(cornerRadius: 7)
-                    .fill(LinearGradient(colors: [Color(white: 0.35), Color(white: 0.78), Color(white: 0.3)],
-                                         startPoint: .leading, endPoint: .trailing))
-                    .frame(width: 46, height: 66)
-                    .overlay {
-                        LinearGradient(colors: stock.swatch, startPoint: .top, endPoint: .bottom)
-                            .frame(width: 46, height: 26)
-                            .clipShape(RoundedRectangle(cornerRadius: 2))
-                    }
-                    .offset(x: phase == .foil ? 0 : -66,
-                            y: phase == .foil ? 0 : (phase == .drop ? -8 : 0))
-                    .scaleEffect(phase == .foil ? 1.35 : 1)
-                    .animation(.spring(duration: 0.45, bounce: 0.3), value: phase)
+                deskClutter(size: geo.size, landscape: landscape)
 
-                // Foil halves tearing apart
-                if phase == .foil {
-                    HStack(spacing: foilSplit) {
-                        foilHalf(leading: true)
-                        foilHalf(leading: false)
-                    }
-                    .transition(.opacity)
-                }
+                stage
+                    .scaleEffect(stageScale)
+                    .position(x: geo.size.width / 2, y: geo.size.height * 0.46)
 
-                // The leader threading across
-                if phase == .thread || phase == .ready {
-                    RoundedRectangle(cornerRadius: 2)
-                        .fill(Color(red: 0.75, green: 0.42, blue: 0.16))
-                        .frame(width: phase == .ready ? 128 : 30, height: 30)
-                        .offset(x: phase == .ready ? 8 : -40)
-                        .animation(.easeOut(duration: 0.4), value: phase)
+                VStack {
+                    Spacer()
+                    Text(caption)
+                        .font(Theme.edge(13))
+                        .foregroundStyle(Color(red: 0.92, green: 0.88, blue: 0.78))
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 8)
+                        .background(.black.opacity(0.35), in: Capsule())
+                        .contentTransition(.opacity)
+                        .padding(.bottom, 30)
                 }
             }
-            .frame(height: 220)
-
-            Text(caption)
-                .font(Theme.edge(13))
-                .foregroundStyle(Theme.silver)
-                .contentTransition(.opacity)
-
-            Spacer()
         }
-        .frame(maxWidth: .infinity)
-        .background(Theme.darkroom)
+        .ignoresSafeArea()
         .onAppear { run() }
     }
 
     private var caption: String {
         switch phase {
-        case .foil: return "Tearing the foil…"
-        case .drop: return "Dropping the canister in…"
-        case .thread: return "Threading the leader…"
-        case .ready: return "Wound to frame one. Go."
+        case .boxIn: return "A fresh box of \(stock.name)…"
+        case .foil: return "Tear the foil."
+        case .canister: return "There she is."
+        case .doorOpen: return "Open the back."
+        case .dropIn: return "Drop the canister in."
+        case .thread: return "Thread the leader across."
+        case .doorShut: return "Close it up. No peeking now."
+        case .ready: return "Wound to frame one. Go shoot."
         }
+    }
+
+    // MARK: The desk around you
+
+    @ViewBuilder
+    private func deskClutter(size: CGSize, landscape: Bool) -> some View {
+        let w = size.width, h = size.height
+        if landscape {
+            LaptopTopDown().rotationEffect(.degrees(9))
+                .position(x: w * 0.11, y: h * 0.32)
+            CupTopDown(isTea: isTea).position(x: w * 0.88, y: h * 0.18)
+            NotebookTopDown().rotationEffect(.degrees(-7))
+                .position(x: w * 0.87, y: h * 0.70)
+            PlantTopDown().position(x: w * 0.09, y: h * 0.82)
+            LensTopDown(diameter: 56).position(x: w * 0.70, y: h * 0.88)
+            LensTopDown(diameter: 42).position(x: w * 0.78, y: h * 0.80)
+        } else {
+            LaptopTopDown().rotationEffect(.degrees(-11))
+                .position(x: w * 0.22, y: h * 0.09)
+            CupTopDown(isTea: isTea).position(x: w * 0.84, y: h * 0.16)
+            NotebookTopDown().rotationEffect(.degrees(7))
+                .position(x: w * 0.20, y: h * 0.88)
+            PlantTopDown().position(x: w * 0.86, y: h * 0.90)
+            LensTopDown(diameter: 54).position(x: w * 0.12, y: h * 0.52)
+            LensTopDown(diameter: 40).position(x: w * 0.90, y: h * 0.55)
+        }
+    }
+
+    // MARK: Center stage
+
+    private var stage: some View {
+        VStack(spacing: 26) {
+            // The box and its foil
+            ZStack {
+                // Box
+                RoundedRectangle(cornerRadius: 8)
+                    .fill(LinearGradient(colors: stock.swatch,
+                                         startPoint: .topLeading, endPoint: .bottomTrailing))
+                    .frame(width: 128, height: 78)
+                    .overlay {
+                        Text(stock.name)
+                            .font(Theme.display(15))
+                            .foregroundStyle(.white)
+                            .shadow(color: .black.opacity(0.6), radius: 2)
+                    }
+                    .rotationEffect(.degrees(-4))
+                    .offset(x: phase == .boxIn ? 0 : -110,
+                            y: phase == .boxIn ? 0 : -14)
+                    .opacity(phase <= .canister ? 1 : 0.35)
+
+                // Foil packet, tearing in two
+                if phase >= .foil, phase <= .canister {
+                    HStack(spacing: phase >= .canister ? 44 : 2) {
+                        foilHalf(leading: true)
+                        foilHalf(leading: false)
+                    }
+                    .transition(.opacity)
+                    .offset(y: 8)
+                }
+
+                // The canister emerges…
+                if phase >= .canister, phase < .dropIn {
+                    CanisterTopDown(stock: stock)
+                        .offset(y: phase == .canister ? 26 : 108)
+                        .transition(.opacity)
+                }
+            }
+            .frame(height: 130)
+
+            // The camera, back open
+            CameraBackTopDown(stock: stock,
+                              doorOpen: phase >= .doorOpen && phase < .doorShut,
+                              canisterIn: phase >= .dropIn,
+                              threaded: phase >= .thread)
+        }
+        .animation(.spring(duration: 0.6, bounce: 0.18), value: phase)
     }
 
     private func foilHalf(leading: Bool) -> some View {
@@ -1176,36 +1285,281 @@ private struct LoadRitualView: View {
             bottomTrailingRadius: leading ? 3 : 8, topTrailingRadius: leading ? 1 : 8)
             .fill(LinearGradient(colors: [Color(white: 0.72), Color(white: 0.5), Color(white: 0.68)],
                                  startPoint: .topLeading, endPoint: .bottomTrailing))
-            .frame(width: 52, height: 104)
+            .frame(width: 52, height: 96)
     }
 
+    // MARK: Direction — unhurried, legible
+
     private func run() {
-        SoundEngine.shared.play(.filmLoad)
-        withAnimation(.easeIn(duration: 0.3)) { foilSplit = 60 }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.32) {
-            withAnimation { phase = .drop }
-            Haptics.advance()
-        }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.62) {
-            withAnimation { phase = .thread }
-        }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.15) {
-            withAnimation { phase = .ready }
-            Haptics.detent()
-        }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.9) {
-            onLoaded()
+        SoundEngine.shared.play(.boxOpen)
+        after(1.1) { phase = .foil; SoundEngine.shared.play(.filmLoad) }
+        after(2.4) { phase = .canister }
+        after(3.4) { phase = .doorOpen; SoundEngine.shared.play(.windTick, volume: 0.8) }
+        after(4.1) { phase = .dropIn; Haptics.advance() }
+        after(4.8) { phase = .thread; SoundEngine.shared.play(.windThrow, volume: 0.7) }
+        after(5.7) { phase = .doorShut; SoundEngine.shared.play(.windTick) }
+        after(6.3) { phase = .ready; Haptics.detent() }
+        after(7.2) { onLoaded() }
+    }
+
+    private func after(_ delay: TimeInterval, _ work: @escaping () -> Void) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+            withAnimation { work() }
         }
     }
 }
 
+/// Warm wood, seen from directly above.
+private struct DeskSurface: View {
+    var body: some View {
+        GeometryReader { geo in
+            ZStack {
+                VStack(spacing: 2) {
+                    ForEach(0..<10, id: \.self) { i in
+                        Rectangle()
+                            .fill(LinearGradient(
+                                colors: [Color(red: 0.38 - Double(i % 3) * 0.02,
+                                               green: 0.26 - Double(i % 3) * 0.015,
+                                               blue: 0.16 - Double(i % 3) * 0.01),
+                                         Color(red: 0.33, green: 0.22, blue: 0.13)],
+                                startPoint: .leading, endPoint: .trailing))
+                            .frame(maxHeight: .infinity)
+                    }
+                }
+                Speckle(density: 800, lightAlpha: 0.03, darkAlpha: 0.06, seed: 0xDE5C)
+                RadialGradient(colors: [.clear, .black.opacity(0.4)],
+                               center: .center,
+                               startRadius: geo.size.width * 0.35,
+                               endRadius: geo.size.width * 1.0)
+            }
+        }
+        .ignoresSafeArea()
+    }
+}
+
+private struct LaptopTopDown: View {
+    var body: some View {
+        RoundedRectangle(cornerRadius: 12)
+            .fill(LinearGradient(colors: [Color(white: 0.72), Color(white: 0.55)],
+                                 startPoint: .topLeading, endPoint: .bottomTrailing))
+            .frame(width: 150, height: 104)
+            .overlay(alignment: .bottom) {
+                RoundedRectangle(cornerRadius: 2)
+                    .fill(Color(white: 0.4))
+                    .frame(width: 130, height: 5)
+                    .offset(y: -4)
+            }
+            .shadow(color: .black.opacity(0.35), radius: 6, y: 4)
+    }
+}
+
+private struct CupTopDown: View {
+    let isTea: Bool
+    var body: some View {
+        ZStack {
+            Circle()
+                .fill(Color(red: 0.9, green: 0.88, blue: 0.84))
+                .frame(width: 52, height: 52)
+            Circle()
+                .fill(isTea
+                      ? Color(red: 0.72, green: 0.46, blue: 0.18)
+                      : Color(red: 0.28, green: 0.17, blue: 0.10))
+                .frame(width: 42, height: 42)
+            Circle()
+                .fill(.white.opacity(0.12))
+                .frame(width: 20, height: 12)
+                .offset(x: -6, y: -8)
+            // Handle
+            Circle()
+                .strokeBorder(Color(red: 0.85, green: 0.83, blue: 0.79), lineWidth: 5)
+                .frame(width: 22, height: 22)
+                .offset(x: 30)
+        }
+        .shadow(color: .black.opacity(0.35), radius: 4, y: 3)
+    }
+}
+
+private struct NotebookTopDown: View {
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 5)
+                .fill(Color(red: 0.88, green: 0.84, blue: 0.74))
+                .frame(width: 88, height: 116)
+                .overlay(alignment: .leading) {
+                    VStack(spacing: 7) {
+                        ForEach(0..<8, id: \.self) { _ in
+                            Circle().fill(Color(white: 0.45)).frame(width: 3.4, height: 3.4)
+                        }
+                    }
+                    .padding(.leading, 5)
+                }
+                .overlay {
+                    VStack(alignment: .leading, spacing: 8) {
+                        ForEach(0..<5, id: \.self) { i in
+                            Capsule().fill(Color(red: 0.5, green: 0.44, blue: 0.36).opacity(0.5))
+                                .frame(width: [52.0, 44, 56, 38, 48][i], height: 2)
+                        }
+                    }
+                    .offset(x: 6)
+                }
+            // Pencil alongside
+            Capsule()
+                .fill(LinearGradient(colors: [Color(red: 0.9, green: 0.65, blue: 0.2),
+                                              Color(red: 0.8, green: 0.55, blue: 0.15)],
+                                     startPoint: .top, endPoint: .bottom))
+                .frame(width: 7, height: 84)
+                .overlay(alignment: .top) {
+                    DogEarTriangleDesk().fill(Color(red: 0.85, green: 0.75, blue: 0.6))
+                        .frame(width: 7, height: 10).offset(y: -9)
+                }
+                .offset(x: 56, y: 6)
+                .rotationEffect(.degrees(4))
+        }
+        .shadow(color: .black.opacity(0.3), radius: 4, y: 3)
+    }
+}
+
+private struct DogEarTriangleDesk: Shape {
+    func path(in rect: CGRect) -> Path {
+        var p = Path()
+        p.move(to: CGPoint(x: rect.midX, y: rect.minY))
+        p.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
+        p.addLine(to: CGPoint(x: rect.minX, y: rect.maxY))
+        p.closeSubpath()
+        return p
+    }
+}
+
+private struct PlantTopDown: View {
+    var body: some View {
+        ZStack {
+            ForEach(0..<7, id: \.self) { i in
+                Ellipse()
+                    .fill(Color(red: 0.22 + Double(i % 2) * 0.05, green: 0.36, blue: 0.20))
+                    .frame(width: 16, height: 38)
+                    .rotationEffect(.degrees(Double(i) * 51))
+            }
+            Circle()
+                .fill(Color(red: 0.55, green: 0.32, blue: 0.20))
+                .frame(width: 22, height: 22)
+        }
+        .shadow(color: .black.opacity(0.3), radius: 4, y: 3)
+    }
+}
+
+private struct LensTopDown: View {
+    let diameter: CGFloat
+    var body: some View {
+        ZStack {
+            Circle().fill(Color(white: 0.12)).frame(width: diameter, height: diameter)
+            Circle().strokeBorder(Color(white: 0.35), lineWidth: 3)
+                .frame(width: diameter * 0.82, height: diameter * 0.82)
+            Circle()
+                .fill(LinearGradient(colors: [Color(red: 0.25, green: 0.32, blue: 0.5),
+                                              Color(red: 0.1, green: 0.12, blue: 0.2)],
+                                     startPoint: .topLeading, endPoint: .bottomTrailing))
+                .frame(width: diameter * 0.5, height: diameter * 0.5)
+            Circle().fill(.white.opacity(0.35))
+                .frame(width: diameter * 0.12, height: diameter * 0.12)
+                .offset(x: -diameter * 0.08, y: -diameter * 0.1)
+        }
+        .shadow(color: .black.opacity(0.4), radius: 4, y: 3)
+    }
+}
+
+private struct CanisterTopDown: View {
+    let stock: FilmStock
+    var body: some View {
+        RoundedRectangle(cornerRadius: 8)
+            .fill(LinearGradient(colors: [Color(white: 0.35), Color(white: 0.78), Color(white: 0.3)],
+                                 startPoint: .leading, endPoint: .trailing))
+            .frame(width: 44, height: 62)
+            .overlay {
+                LinearGradient(colors: stock.swatch, startPoint: .top, endPoint: .bottom)
+                    .frame(width: 44, height: 24)
+                    .clipShape(RoundedRectangle(cornerRadius: 2))
+            }
+            .shadow(color: .black.opacity(0.4), radius: 3, y: 2)
+    }
+}
+
+/// The camera from above, back door swinging open on a bottom hinge.
+private struct CameraBackTopDown: View {
+    let stock: FilmStock
+    let doorOpen: Bool
+    let canisterIn: Bool
+    let threaded: Bool
+
+    var body: some View {
+        ZStack {
+            // Body shell
+            RoundedRectangle(cornerRadius: 14)
+                .fill(LinearGradient(colors: [Color(red: 0.16, green: 0.15, blue: 0.14),
+                                              Color(red: 0.10, green: 0.095, blue: 0.09)],
+                                     startPoint: .top, endPoint: .bottom))
+                .frame(width: 216, height: 128)
+            // Interior: chambers and gate
+            HStack(spacing: 14) {
+                ZStack {
+                    Circle().fill(Color(white: 0.06)).frame(width: 56, height: 56)
+                    if canisterIn {
+                        CanisterTopDown(stock: stock)
+                            .scaleEffect(0.8)
+                            .transition(.scale(scale: 1.3).combined(with: .opacity))
+                    }
+                }
+                RoundedRectangle(cornerRadius: 3)
+                    .fill(Color(white: 0.03))
+                    .frame(width: 58, height: 44)
+                    .overlay {
+                        if threaded {
+                            Rectangle()
+                                .fill(Color(red: 0.75, green: 0.42, blue: 0.16))
+                                .frame(height: 34)
+                                .transition(.move(edge: .leading))
+                        }
+                    }
+                    .clipped()
+                ZStack {
+                    Circle().fill(Color(white: 0.06)).frame(width: 50, height: 50)
+                    Circle().strokeBorder(Color(white: 0.3), lineWidth: 3)
+                        .frame(width: 26, height: 26)
+                    if threaded {
+                        Rectangle()
+                            .fill(Color(red: 0.75, green: 0.42, blue: 0.16))
+                            .frame(width: 10, height: 40)
+                            .transition(.opacity)
+                    }
+                }
+            }
+            .frame(width: 216, height: 128)
+
+            // The back door
+            RoundedRectangle(cornerRadius: 14)
+                .fill(LinearGradient(colors: [Color(red: 0.14, green: 0.13, blue: 0.12),
+                                              Color(red: 0.09, green: 0.085, blue: 0.08)],
+                                     startPoint: .top, endPoint: .bottom))
+                .overlay {
+                    Text("R E V E L A")
+                        .font(Theme.edge(10))
+                        .foregroundStyle(Color(white: 0.4))
+                }
+                .frame(width: 216, height: 128)
+                .rotation3DEffect(.degrees(doorOpen ? 130 : 0),
+                                  axis: (x: 1, y: 0, z: 0),
+                                  anchor: .bottom, perspective: 0.4)
+        }
+        .shadow(color: .black.opacity(0.45), radius: 8, y: 5)
+    }
+}
+
+// MARK: - The shelf floor
 // MARK: - The shelf floor
 
 private struct ShelfFloor: View {
     @EnvironmentObject private var store: RollStore
     let onNavigateDown: () -> Void
     @State private var openRoll: Roll?
-    @State private var zoomPhoto: MagnetSelection?
     @State private var slots: [ShelfSlot] = []
     @State private var floorIndex = 0
     @ObservedObject private var household = PetHousehold.shared
@@ -1258,20 +1612,22 @@ private struct ShelfFloor: View {
                             page: page,
                             growth: min(10, developedRolls),
                             onOpenRoll: { open($0) },
-                            onZoomPhoto: { zoomPhoto = $0 }
+                            onZoomPhoto: { PickupRouter.shared.selection = $0 }
                         )
                         .tag(idx)
                     }
                 }
                 .tabViewStyle(.page(indexDisplayMode: .never))
                 .frame(maxHeight: .infinity)
-
-                if shelfRolls.isEmpty {
-                    Text("Nothing of yours up here yet.\nFinish a roll and it lands on the shelf.")
-                        .multilineTextAlignment(.center)
-                        .font(Theme.edge(13))
-                        .foregroundStyle(Theme.silver)
-                        .padding(.bottom, 6)
+                .overlay {
+                    if shelfRolls.isEmpty {
+                        Text("Nothing of yours up here yet.\nFinish a roll and it lands on the shelf.")
+                            .multilineTextAlignment(.center)
+                            .font(Theme.edge(13))
+                            .foregroundStyle(Theme.silver)
+                            .offset(y: -30)
+                            .allowsHitTesting(false)
+                    }
                 }
 
                 FloorHint(label: "SWIPE DOWN · THE FRIDGE", up: false, action: onNavigateDown)
@@ -1282,9 +1638,6 @@ private struct ShelfFloor: View {
         .onChange(of: shelfRolls.count) { _, _ in dealSlots() }
         .fullScreenCover(item: $openRoll) { roll in
             PhotoStackView(roll: roll)
-        }
-        .fullScreenCover(item: $zoomPhoto) { selection in
-            SinglePrintView(roll: selection.roll, frame: selection.frame)
         }
     }
 
@@ -1362,9 +1715,14 @@ private struct ShelfFloorPage: View {
         ZStack {
             VStack(spacing: 0) {
                 ForEach(Array(stride(from: 0, to: page.count, by: 3)), id: \.self) { row in
-                    HStack(alignment: .bottom, spacing: 18) {
+                    HStack(alignment: .bottom, spacing: 8) {
                         ForEach(page[row..<min(row + 3, page.count)]) { slot in
                             slotView(slot)
+                                .frame(maxWidth: .infinity)
+                        }
+                        // Keep partial rows on the same grid
+                        ForEach(0..<(3 - min(3, page.count - row)), id: \.self) { _ in
+                            Color.clear.frame(maxWidth: .infinity, maxHeight: 1)
                         }
                     }
                     .frame(maxWidth: .infinity)
@@ -1387,8 +1745,9 @@ private struct ShelfFloorPage: View {
                 .allowsHitTesting(false)
             }
 
-            // This floor's resident(s)
+            // This floor's resident(s), kept clear of the captions below
             floorPets
+                .padding(.bottom, 64)
         }
     }
 

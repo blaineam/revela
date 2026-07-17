@@ -1,6 +1,25 @@
 # Changelog
 
 ## 0.3.0 — unreleased · "the lived-in pass"
+- Universal app: iPad joins (full-screen, all orientations on iPad; iPhone
+  stays a portrait camera body); scene elements scale to the space.
+- The load ritual is a desk: viewed top-down on warm wood with your laptop,
+  a cup of coffee (sometimes tea), notebook and pencil, a plant, and camera
+  lenses scattered around — while the box opens, the foil tears, the
+  canister drops into the open camera back, the leader threads, and the
+  door clicks shut. Half the speed, twice the legibility, adapts to
+  portrait and landscape.
+- Picking up a print is now literal: the room blurs softly and the bordered
+  print zooms into your hand; tap it to lean in, tap the room to set it
+  back down. (No more sliding sheet.)
+- The fridge room filled in: a July-current wall calendar, a second framed
+  print of yours, up to four photo magnets, and the eternal "develop the
+  roll!" note pinned to the door.
+- Shelf floors: items sit on an even grid (no more center-hugging), the
+  resident pets stay clear of the floor captions, and the radio remembers
+  whether you left it on.
+- The dog's sitting pose rebuilt like the cat's: haunches, planted front
+  legs, floor-sweeping tail, head firmly attached.
 - Depth & scale pass 2: the fridge is a cabinet (lit top face, shaded side),
   photo boxes are boxes (lid top + side faces), pets are half again bigger,
   knick-knacks and framed photos scaled up to match the room.
