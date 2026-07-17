@@ -14,6 +14,14 @@ enum ScreenshotStage {
         UserDefaults.standard.bool(forKey: "RVDemo")
     }
 
+    /// The bundled demo prints (already public on the app's site — no PII),
+    /// cycled so boxes and slides show variety instead of one dark frame.
+    static var demoPrints: [Data] {
+        (0..<6).compactMap {
+            UIImage(named: "DemoPrint\($0)")?.jpegData(compressionQuality: 0.9)
+        }
+    }
+
     /// Build the demo shelf: a box of prints, an arrived envelope, a roll
     /// still at the lab — all developed from the bundled demo frame.
     static func seed(into store: RollStore) {
@@ -21,15 +29,22 @@ enum ScreenshotStage {
         UserDefaults.standard.set(true, forKey: "labUnlockedOnce")
         RadioState.shared.isOn = false
 
-        // The camera scene wants a loaded roll; every scene wants the shelf.
-        if route == "camera", !store.rolls.contains(where: { $0.status == .loaded }) {
-            store.adopt(makeRoll("drugstore400", frames: 7, status: .loaded,
-                                 opened: true, received: nil))
+        // The camera scene wants a loaded roll; every OTHER scene must not
+        // have one, or the root view puts the finder over the whole app.
+        if route == "camera" {
+            if !store.rolls.contains(where: { $0.status == .loaded }) {
+                store.adopt(makeRoll("drugstore400", frames: 7, status: .loaded,
+                                     opened: true, received: nil))
+            }
+        } else {
+            for roll in store.rolls where roll.status == .loaded {
+                store.deleteRoll(rollID: roll.id, alsoLibrary: false)
+            }
         }
 
+        let prints = demoPrints
         guard !store.rolls.contains(where: { $0.stockID == "sungold200" }),
-              let demo = UIImage(named: "FinderDemo")?
-                  .jpegData(compressionQuality: 0.9) else { return }
+              !prints.isEmpty else { return }
 
         let box = makeRoll("sungold200", frames: 6, status: .developed,
                            opened: true,
@@ -42,12 +57,12 @@ enum ScreenshotStage {
                                opened: false, received: nil)
 
         for roll in [box, envelope] {
-            for frame in roll.frames {
+            for (i, frame) in roll.frames.enumerated() {
                 let url = store.developedURL(roll, frame: frame)
                 try? FileManager.default.createDirectory(
                     at: url.deletingLastPathComponent(),
                     withIntermediateDirectories: true)
-                try? demo.write(to: url)
+                try? prints[i % prints.count].write(to: url)
             }
         }
         store.adopt(waiting)

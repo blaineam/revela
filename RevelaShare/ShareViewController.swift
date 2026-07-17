@@ -95,6 +95,7 @@ final class ShareViewController: UIViewController {
     private func finish(count: Int, hadImages: Bool) {
         if count > 0 {
             label.text = "\(count == 1 ? "One negative" : "\(count) negatives") dropped at the darkroom.\n\nRevela develops them the moment\nyou open it."
+            openHostApp()
         } else if hadImages {
             label.text = "Couldn't carry those in —\ntry sharing them again."
         } else {
@@ -102,6 +103,35 @@ final class ShareViewController: UIViewController {
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.8) { [weak self] in
             self?.extensionContext?.completeRequest(returningItems: nil)
+        }
+    }
+
+    /// Best effort to walk the user straight into the darkroom. Share
+    /// extensions have no sanctioned way to launch their app — try the
+    /// context first (some hosts honor it), then the responder-chain door.
+    /// If neither works, the card already told them the negatives are safe.
+    private func openHostApp() {
+        guard let url = URL(string: "revela://lab") else { return }
+        if let context = extensionContext {
+            context.open(url) { [weak self] opened in
+                if !opened {
+                    DispatchQueue.main.async { self?.responderChainOpen(url) }
+                }
+            }
+        } else {
+            responderChainOpen(url)
+        }
+    }
+
+    private func responderChainOpen(_ url: URL) {
+        let selector = NSSelectorFromString("openURL:")
+        var responder: UIResponder? = self
+        while let current = responder {
+            if current.responds(to: selector) {
+                current.perform(selector, with: url)
+                return
+            }
+            responder = current.next
         }
     }
 

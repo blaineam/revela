@@ -429,17 +429,24 @@ def make_book_open():
 
 
 def make_foil_tear():
-    """Foil giving way: a crisp crinkle ripping left to right."""
-    dur = 0.5
+    """Foil giving way: a snap to start, then a rip that jerks across in
+    three pulls, crackle densening the whole way."""
+    dur = 0.7
     n = int(SR * dur)
-    base = bandpass(noise(dur), 1800, 7500)
+    base = bandpass(noise(dur), 1500, 8500)
     out = []
     for i in range(n):
         p = i / n
         # crackle: dense micro-bursts that intensify through the tear
-        crackle = 1.0 if (i * 7919) % 97 < (20 + 50 * p) else 0.25
-        env = math.sin(math.pi * min(1, p * 1.15)) ** 0.8
-        out.append(base[i] * crackle * env)
+        crackle = 1.0 if (i * 7919) % 97 < (24 + 60 * p) else 0.2
+        # three distinct pulls — nobody tears foil in one smooth draw
+        jerk = 1.0 + 0.9 * math.exp(-((p % 0.34) / 0.05) ** 2)
+        env = math.sin(math.pi * min(1, p * 1.1)) ** 0.7
+        out.append(base[i] * crackle * jerk * env)
+    # the initial snap of the notch giving way
+    snap = bandpass(noise(0.03), 2500, 9000)
+    for i, v in enumerate(snap):
+        out[i] += v * (1 - i / len(snap)) * 1.6
     return out
 
 

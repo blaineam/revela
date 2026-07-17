@@ -1831,8 +1831,10 @@ private struct LoadRitualView: View {
 
     private func run() {
         SoundEngine.shared.play(.boxOpen)
-        after(1.1) { phase = .foil; SoundEngine.shared.play(.foilTear) }
-        after(2.4) { phase = .canister }
+        // The rip belongs to the moment the halves actually part (.canister),
+        // not to the packet sliding out — where it drowned in the box sound.
+        after(1.1) { phase = .foil; SoundEngine.shared.play(.rustle, volume: 0.6) }
+        after(2.4) { phase = .canister; SoundEngine.shared.play(.foilTear) }
         after(3.4) { phase = .doorOpen; SoundEngine.shared.play(.windTick, volume: 0.8) }
         after(4.1) { phase = .dropIn; Haptics.advance() }
         after(4.8) { phase = .thread; SoundEngine.shared.play(.windThrow, volume: 0.7) }
@@ -2974,6 +2976,8 @@ private struct WallBand {
         size.height - 156 - fridgeHeight
     }
     func y(_ frac: CGFloat, _ drop: CGFloat) -> CGFloat {
-        max(size.height * frac, fridgeTop - drop)
+        // 164 keeps every knick-knack below the SWIPE UP · THE SHELF hint,
+        // whose capsule bottoms out around 150 with the deepest safe area.
+        max(size.height * frac, fridgeTop - drop, 164)
     }
 }

@@ -178,6 +178,24 @@ final class RollStore: ObservableObject {
                 await store.develop(roll)
             }
         }
+
+        // Crash repair: a roll can be marked developed while a movie frame's
+        // latent still exists — that develop died mid-write (jetsam) and the
+        // skip-if-exists check then blessed the torso. Send it back through.
+        for roll in rolls where roll.status == .developed && !developingRollIDs.contains(roll.id) {
+            let broken = roll.frames.filter {
+                $0.isVideo && fm.fileExists(atPath: latentURL(roll, frame: $0).path)
+            }
+            guard !broken.isEmpty else { continue }
+            for frame in broken {
+                try? fm.removeItem(at: developedURL(roll, frame: frame))
+            }
+            developingRollIDs.insert(roll.id)
+            let store = self
+            Task.detached(priority: .userInitiated) {
+                await store.develop(roll)
+            }
+        }
     }
 
     private func develop(_ roll: Roll) async {
@@ -189,7 +207,17 @@ final class RollStore: ObservableObject {
             developProgress[roll.id] = Double(done) / Double(total)
             let latent = latentURL(roll, frame: frame)
             let out = developedURL(roll, frame: frame)
-            if fm.fileExists(atPath: out.path) { developedCount += 1; continue }
+            if fm.fileExists(atPath: out.path) {
+                // A latent that still exists means this develop never
+                // finished — success removes it — so whatever sits at the
+                // output path is a torso from a crashed run. Redo it.
+                if fm.fileExists(atPath: latent.path) {
+                    try? fm.removeItem(at: out)
+                } else {
+                    developedCount += 1
+                    continue
+                }
+            }
 
             if frame.isVideo {
                 let json = PhotoArchive.identityJSON(roll: roll, frame: frame)
@@ -230,8 +258,10 @@ final class RollStore: ObservableObject {
 
         // Deliver everything to the one Revela album, and remember each
         // asset's identity so deletion can reach the library later.
-        let stillFrames = roll.frames.filter { !$0.isVideo }
-        let movieFrames = roll.frames.filter { $0.isVideo }
+        // Only frames not yet in the library — a repair re-develop must not
+        // deliver the whole roll to the album a second time.
+        let stillFrames = roll.frames.filter { !$0.isVideo && $0.assetID == nil }
+        let movieFrames = roll.frames.filter { $0.isVideo && $0.assetID == nil }
         let stills = stillFrames.map { frameURL(roll, index: $0.index) }
             .filter { fm.fileExists(atPath: $0.path) }
         let movies = movieFrames.map { videoURL(roll, index: $0.index) }

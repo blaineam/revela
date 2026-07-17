@@ -1,6 +1,25 @@
 # Changelog
 
 ## 1.0.0 — unreleased · "the lab pass"
+- Long movie reels no longer crash the app: reels record at 1080p instead
+  of the photo preset's near-photo-resolution video, every developed frame
+  releases its buffers with its iteration, and the developer writes to a
+  sidecar it only moves into place on success — a crash mid-develop can
+  never bless a half-written movie as "done" (the blank-card bug). Rolls
+  already stuck with a blank movie card repair themselves on next launch.
+- The share sheet actually carries photos in now (providers refuse to LOAD
+  the abstract image type they conform to — we ask for their concrete type,
+  with a raw-bytes fallback), and after a successful drop it does its best
+  to walk you straight into the darkroom (revela://lab).
+- Wall knick-knacks keep below the SWIPE UP hint on every screen shape.
+- Pet shadows are pinned to the feet inside the figure's own scale — small
+  breeds no longer levitate over a shadow parked at the wrapper floor.
+- The foil rip plays when the halves actually part (it used to fire while
+  the packet slid out, buried under the box sound) — and it's a real rip
+  now: a snap, then three distinct pulls.
+- App Store screenshot rig: deterministic, PII-free scenes driven by launch
+  routes, bright bundled demo prints, permissions pre-granted, pristine
+  container per run.
 - Mailing off happens on the desk now, like loading: the roll rewinds (the
   crank runs exactly as long as your frame count deserves, rate-matched),
   the camera back opens, the canister comes OUT, crosses the desk and

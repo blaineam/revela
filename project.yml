@@ -103,6 +103,12 @@ targets:
             UIWindowSceneSessionRoleExternalDisplay:
               - UISceneConfigurationName: Projection
                 UISceneDelegateClassName: Revela.ExternalSceneDelegate
+        # revela://lab — the share extension knocks on this door so the app
+        # opens straight into the darkroom with the shared negatives.
+        CFBundleURLTypes:
+          - CFBundleURLName: com.blaineam.revela
+            CFBundleURLSchemes:
+              - revela
         LSSupportsOpeningDocumentsInPlace: false
         CFBundleDocumentTypes:
           - CFBundleTypeName: Image

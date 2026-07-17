@@ -48,6 +48,8 @@ for entry in "${DEVICES[@]}"; do
     cap_clean_statusbar "$UDID"
 
     echo "  Building…"
+    # Pristine container each run — stale demo rolls would sidestep seeding.
+    xcrun simctl uninstall "$UDID" "$BUNDLE_ID" > /dev/null 2>&1 || true
     cap_build_install "$UDID" "$PROJECT" "$SCHEME" "$BUNDLE_ID" \
         "$PROJECT_ROOT/.build-screenshots-$OUTPUT_KEY"
 
@@ -57,6 +59,11 @@ for entry in "${DEVICES[@]}"; do
 
     # Deterministic, PII-free demo content (bundled art only).
     seed_bool RVDemo true
+
+    # Pre-grant permissions so no system dialog photobombs a scene.
+    for svc in camera microphone photos; do
+        xcrun simctl privacy "$UDID" grant "$svc" "$BUNDLE_ID" || true
+    done
 
     # 1. The studio — the mint fridge, the neon, the room
     launch "studio";   shot "01-studio"

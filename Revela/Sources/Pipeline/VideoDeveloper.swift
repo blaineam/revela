@@ -31,7 +31,13 @@ enum VideoDeveloper {
         let transform = try await videoTrack.load(.preferredTransform)
         let frameRate = try await videoTrack.load(.nominalFrameRate)
 
+        // Develop into a sidecar and move into place only on success: a
+        // crash mid-write must never leave an unfinalized torso at the
+        // output path, where it would read as "already developed."
+        let staging = output.deletingLastPathComponent()
+            .appendingPathComponent(".developing-" + output.lastPathComponent)
         try? FileManager.default.removeItem(at: output)
+        try? FileManager.default.removeItem(at: staging)
 
         let reader = try AVAssetReader(asset: asset)
         let videoOut = AVAssetReaderTrackOutput(track: videoTrack, outputSettings: [
@@ -53,7 +59,7 @@ enum VideoDeveloper {
             audioOut = out
         }
 
-        let writer = try AVAssetWriter(outputURL: output, fileType: .mov)
+        let writer = try AVAssetWriter(outputURL: staging, fileType: .mov)
         let videoIn = AVAssetWriterInput(mediaType: .video, outputSettings: [
             AVVideoCodecKey: AVVideoCodecType.hevc,
             AVVideoWidthKey: naturalSize.width,
@@ -114,25 +120,34 @@ enum VideoDeveloper {
                 let videoOut = videoOutBox.value
                 let adaptor = adaptorBox.value
                 while videoIn.isReadyForMoreMediaData {
-                    guard let sample = videoOut.copyNextSampleBuffer() else {
-                        videoIn.markAsFinished()
+                    // Each frame's CI graph and buffers must die with the
+                    // iteration — 700+ frames of accumulated autoreleased
+                    // pixel data is a jetsam, not a develop.
+                    let finished = autoreleasepool { () -> Bool in
+                        guard let sample = videoOut.copyNextSampleBuffer() else {
+                            videoIn.markAsFinished()
+                            return true
+                        }
+                        guard let pixels = CMSampleBufferGetImageBuffer(sample) else { return false }
+                        let pts = CMSampleBufferGetPresentationTimeStamp(sample)
+
+                        var image = CIImage(cvPixelBuffer: pixels)
+                        // Grain must dance: jitter the noise field every frame.
+                        let jitter = CGPoint(x: .random(in: 0...2048), y: .random(in: 0...2048))
+                        image = FilmRenderer.shared.apply(stock: stock, to: image, grainOffset: jitter)
+
+                        guard let pool = adaptor.pixelBufferPool else { return false }
+                        var outBuffer: CVPixelBuffer?
+                        CVPixelBufferPoolCreatePixelBuffer(nil, pool, &outBuffer)
+                        guard let outBuffer else { return false }
+                        context.render(image, to: outBuffer)
+                        adaptor.append(outBuffer, withPresentationTime: pts)
+                        return false
+                    }
+                    if finished {
                         group.leave()
                         return
                     }
-                    guard let pixels = CMSampleBufferGetImageBuffer(sample) else { continue }
-                    let pts = CMSampleBufferGetPresentationTimeStamp(sample)
-
-                    var image = CIImage(cvPixelBuffer: pixels)
-                    // Grain must dance: jitter the noise field every frame.
-                    let jitter = CGPoint(x: .random(in: 0...2048), y: .random(in: 0...2048))
-                    image = FilmRenderer.shared.apply(stock: stock, to: image, grainOffset: jitter)
-
-                    guard let pool = adaptor.pixelBufferPool else { continue }
-                    var outBuffer: CVPixelBuffer?
-                    CVPixelBufferPoolCreatePixelBuffer(nil, pool, &outBuffer)
-                    guard let outBuffer else { continue }
-                    context.render(image, to: outBuffer)
-                    adaptor.append(outBuffer, withPresentationTime: pts)
                 }
             }
 
@@ -145,13 +160,19 @@ enum VideoDeveloper {
                     let audioIn = audioInBox.value
                     let audioOut = audioOutBox.value
                     while audioIn.isReadyForMoreMediaData {
-                        guard let sample = audioOut.copyNextSampleBuffer() else {
-                            audioIn.markAsFinished()
+                        let finished = autoreleasepool { () -> Bool in
+                            guard let sample = audioOut.copyNextSampleBuffer() else {
+                                audioIn.markAsFinished()
+                                return true
+                            }
+                            vinylBox.value.process(sample)
+                            audioIn.append(sample)
+                            return false
+                        }
+                        if finished {
                             group.leave()
                             return
                         }
-                        vinylBox.value.process(sample)
-                        audioIn.append(sample)
                     }
                 }
             }
@@ -161,13 +182,20 @@ enum VideoDeveloper {
                 let writer = writerBox.value
                 if reader.status == .failed {
                     writer.cancelWriting()
+                    try? FileManager.default.removeItem(at: staging)
                     cont.resume(throwing: reader.error ?? DevelopError.failed)
                     return
                 }
                 writer.finishWriting {
                     if writerBox.value.status == .completed {
-                        cont.resume()
+                        do {
+                            try FileManager.default.moveItem(at: staging, to: output)
+                            cont.resume()
+                        } catch {
+                            cont.resume(throwing: error)
+                        }
                     } else {
+                        try? FileManager.default.removeItem(at: staging)
                         cont.resume(throwing: writerBox.value.error ?? DevelopError.failed)
                     }
                 }

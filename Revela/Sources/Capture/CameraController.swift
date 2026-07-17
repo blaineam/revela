@@ -138,6 +138,17 @@ final class CameraController: NSObject, ObservableObject {
         sessionQueue.async { [self] in
             guard !movieOutput.isRecording else { return }
 
+            // Movies record at 1080p. Under the photo preset the movie
+            // output writes near-photo-resolution video, and a 30 s reel of
+            // those frames is a guaranteed jetsam in the develop bath —
+            // grain, halation, and bloom hide the difference anyway.
+            if session.sessionPreset != .hd1920x1080,
+               session.canSetSessionPreset(.hd1920x1080) {
+                session.beginConfiguration()
+                session.sessionPreset = .hd1920x1080
+                session.commitConfiguration()
+            }
+
             if withAudio, !hasAudioInput,
                let mic = AVCaptureDevice.default(for: .audio),
                let input = try? AVCaptureDeviceInput(device: mic) {
@@ -199,6 +210,11 @@ final class CameraController: NSObject, ObservableObject {
 
     private func restoreFrameRate() {
         sessionQueue.async { [self] in
+            if session.sessionPreset != .photo, session.canSetSessionPreset(.photo) {
+                session.beginConfiguration()
+                session.sessionPreset = .photo
+                session.commitConfiguration()
+            }
             guard let device, (try? device.lockForConfiguration()) != nil else { return }
             device.activeVideoMinFrameDuration = .invalid
             device.activeVideoMaxFrameDuration = .invalid

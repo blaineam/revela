@@ -92,8 +92,9 @@ struct ContentView: View {
             ScreenshotStage.seed(into: store)
             switch ScreenshotStage.route {
             case "lab":
-                if let demo = UIImage(named: "FinderDemo")?.jpegData(compressionQuality: 0.9) {
-                    LabRouter.shared.handedIn = [demo]
+                let prints = ScreenshotStage.demoPrints
+                if !prints.isEmpty {
+                    LabRouter.shared.handedIn = Array(prints.prefix(3))
                     LabRouter.shared.isOpen = true
                 }
             case "envelope":
@@ -124,6 +125,13 @@ struct ContentView: View {
                 envelopeDemo = demo
             }
             #endif
+        }
+        .onOpenURL { url in
+            // The share extension knocks (revela://lab): straight to the
+            // darkroom with whatever it just dropped in the night slot.
+            if url.scheme == "revela" {
+                LabRouter.shared.drainSharedInbox()
+            }
         }
     }
 }

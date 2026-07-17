@@ -117,14 +117,17 @@ extension View {
     /// `depth` is the maximum drift in points; nearer things drift more.
     func parallax(_ depth: CGFloat) -> some View { modifier(Parallax(depth: depth)) }
 
-    /// A soft pool of shadow that plants an object on its surface.
-    func contactShadow(width: CGFloat, opacity: Double = 0.45) -> some View {
+    /// A soft pool of shadow that plants an object on its surface. `raise`
+    /// lifts the pool up to the object's actual contact line when its feet
+    /// don't reach the bottom of its layout box.
+    func contactShadow(width: CGFloat, opacity: Double = 0.45,
+                       raise: CGFloat = 0) -> some View {
         background(alignment: .bottom) {
             Ellipse()
                 .fill(.black.opacity(opacity))
                 .frame(width: width, height: width * 0.16)
                 .blur(radius: 5)
-                .offset(y: width * 0.05)
+                .offset(y: width * 0.05 - raise)
         }
     }
 }
@@ -906,10 +909,10 @@ private struct CatFigure: View {
                 }
             }
             .frame(width: 80, height: 58)
+            .contactShadow(width: 46, opacity: 0.38, raise: 8)
             .scaleEffect(1.42)
             .frame(width: 114, height: 82)
         }
-        .contactShadow(width: 66, opacity: 0.38)
     }
 
     @ViewBuilder
@@ -1107,10 +1110,13 @@ private struct DogFigure: View {
                 }
             }
             .frame(width: 90, height: 64)
+            // Shadow lives INSIDE the scaled space, pinned to the foot line
+            // (paws bottom out ~11 pt above the layout box) — outside it,
+            // small breeds hover over a shadow parked at the wrapper floor.
+            .contactShadow(width: 56, opacity: 0.4, raise: 9)
             .scaleEffect(1.55 * spec.bodyScale)
             .frame(width: 140, height: 100)
         }
-        .contactShadow(width: 88 * spec.bodyScale, opacity: 0.4)
     }
 
     @ViewBuilder
