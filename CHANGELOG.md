@@ -1,6 +1,12 @@
 # Changelog
 
 ## 0.3.0 — unreleased · "the lived-in pass"
+- Decor progression: a fresh studio starts with just a plant and the radio.
+  The dog moves in after the first developed roll, knick-knack variety
+  expands roll by roll (mug → books & jar → rust mug & framed photos), the
+  cat at three. The radio is always present in the first rows of the shelf
+  — tap to toggle the music — and its spot drifts one slot per five
+  developed photos, never far, never hidden.
 - The wall clock keeps the user's actual local time; tapping it winds the
   hands a full (correctly geared, 12:1) lap with escapement clatter before
   they settle back on the real time.

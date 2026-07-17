@@ -264,9 +264,11 @@ private struct FridgeFloor: View {
                 .padding(.bottom, 40)
             }
 
-            // The house dog, out in front of everything
-            RoamingDog(doorAngle: doorAngle)
-                .parallax(15)
+            // The house dog moves in after your first developed roll
+            if growthStage >= 1 {
+                RoamingDog(doorAngle: doorAngle)
+                    .parallax(15)
+            }
         }
         .fullScreenCover(item: $zoomWall) { selection in
             SinglePrintView(roll: selection.roll, frame: selection.frame)
@@ -1150,9 +1152,10 @@ private struct ShelfFloor: View {
         case .roll(let roll):
             ShelfItemView(roll: roll)
                 .onTapGesture { open(roll) }
+        case .radio:
+            RadioKnickknack()
         case .decor(let kind, _):
             switch kind {
-            case .radio: RadioKnickknack()
             case .mugBlue: MugKnickknack()
             case .mugRust: MugKnickknack(tint: Color(red: 0.62, green: 0.42, blue: 0.34))
             case .jar: CookieJarKnickknack()
@@ -1165,38 +1168,50 @@ private struct ShelfFloor: View {
         }
     }
 
-    /// Sprinkle knick-knacks into the grid between rolls — dealt from a
-    /// shuffled deck so nothing repeats until the whole deck has been seen.
+    /// Sprinkle knick-knacks into the grid between rolls. The variety grows
+    /// with use, dealt from a shuffled no-repeat deck — and the radio is
+    /// ALWAYS on the shelf, near the top, its exact spot nudged along only
+    /// as photos accumulate so it wanders without ever hiding.
     private func dealSlots() {
-        var deck = DecorKind.allCases.shuffled()
-        var photoPool = store.fridgeWorthyFrames.shuffled()
+        // What the studio has collected so far
+        var allowed: [DecorKind] = []
+        if growthStage >= 1 { allowed.append(.mugBlue) }
+        if growthStage >= 2 { allowed += [.books, .jar] }
+        if growthStage >= 3 { allowed.append(.mugRust) }
+
+        var deck = allowed.shuffled()
+        var photoPool = growthStage >= 3 ? store.fridgeWorthyFrames.shuffled() : []
         var decorID = 0
         var result: [ShelfSlot] = []
 
-        func nextDecor() -> ShelfSlot {
+        func nextDecor() -> ShelfSlot? {
             decorID += 1
-            // A framed photo of theirs joins the rotation when possible.
             if !photoPool.isEmpty, Int.random(in: 0..<4) == 0 {
                 let pick = photoPool.removeFirst()
                 return .framed(pick.roll, pick.frame, decorID)
             }
-            if deck.isEmpty { deck = DecorKind.allCases.shuffled() }
+            guard !allowed.isEmpty else { return nil }
+            if deck.isEmpty { deck = allowed.shuffled() }
             return .decor(deck.removeFirst(), decorID)
         }
 
-        if shelfRolls.isEmpty {
-            result = [nextDecor(), nextDecor(), nextDecor()]
-        } else {
-            for roll in shelfRolls {
-                if Int.random(in: 0..<3) == 0 {
-                    result.append(nextDecor())
-                }
-                result.append(.roll(roll))
+        for roll in shelfRolls {
+            if Int.random(in: 0..<3) == 0, let decor = nextDecor() {
+                result.append(decor)
             }
-            if result.count == shelfRolls.count {
-                result.insert(nextDecor(), at: Int.random(in: 0...result.count))
-            }
+            result.append(.roll(roll))
         }
+        if !shelfRolls.isEmpty, result.count == shelfRolls.count, let decor = nextDecor() {
+            result.insert(decor, at: Int.random(in: 0...result.count))
+        }
+
+        // The radio: guaranteed, in the first two rows, drifting one slot
+        // every five developed photos.
+        let developedFrames = store.rolls.filter { $0.status == .developed }
+            .reduce(0) { $0 + $1.frames.count }
+        let radioSpot = [0, 2, 4][(developedFrames / 5) % 3]
+        result.insert(.radio, at: min(radioSpot, result.count))
+
         slots = result
     }
 
@@ -1252,19 +1267,21 @@ private struct HangingPlant: View {
 }
 
 private enum DecorKind: CaseIterable {
-    case radio, mugBlue, mugRust, jar, books
+    case mugBlue, mugRust, jar, books
 }
 
 private enum ShelfSlot: Identifiable {
     case roll(Roll)
     case decor(DecorKind, Int)
     case framed(Roll, Frame, Int)
+    case radio
 
     var id: String {
         switch self {
         case .roll(let roll): return "roll-\(roll.id)"
         case .decor(let kind, let n): return "decor-\(kind)-\(n)"
         case .framed(_, let frame, let n): return "framed-\(frame.id)-\(n)"
+        case .radio: return "radio"
         }
     }
 }
