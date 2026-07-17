@@ -9,6 +9,15 @@ struct KitchenView: View {
 
     enum Floor { case fridge, shelf }
     @State private var floor: Floor = .fridge
+
+    private var initialFloor: Floor {
+        #if DEBUG
+        if let route = ScreenshotStage.route, route == "shelf" || route == "stack" {
+            return .shelf
+        }
+        #endif
+        return .fridge
+    }
     @State private var dragOffset: CGFloat = 0
 
     var body: some View {
@@ -48,6 +57,7 @@ struct KitchenView: View {
         }
         .background(Theme.darkroom)
         .ignoresSafeArea()
+        .onAppear { floor = initialFloor }
         .overlay(alignment: .topLeading) {
             // Film's loaded — the camera is one tap away.
             if store.currentRoll != nil {
@@ -468,7 +478,8 @@ private struct FridgeFloor: View {
             if ProcessInfo.processInfo.arguments.contains("-showCalendar") {
                 showCalendar = true
             }
-            if ProcessInfo.processInfo.arguments.contains("-openFridge") {
+            if ProcessInfo.processInfo.arguments.contains("-openFridge")
+                || ScreenshotStage.route == "fridge" {
                 doorAngle = -104
             }
             #endif
@@ -2168,6 +2179,15 @@ private struct ShelfFloor: View {
     var body: some View {
         ZStack {
             Theme.darkroom.ignoresSafeArea()
+                .onAppear {
+                    #if DEBUG
+                    if ScreenshotStage.route == "stack", openRoll == nil {
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+                            openRoll = ScreenshotStage.demoBox(in: store)
+                        }
+                    }
+                    #endif
+                }
 
             // Paging slides the WHOLE corridor bay — wall, floor, lights,
             // title and all — so each swipe walks you down the hall.

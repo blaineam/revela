@@ -41,37 +41,66 @@ final class ShareViewController: UIViewController {
 
     private func ingest() {
         guard let items = extensionContext?.inputItems as? [NSExtensionItem] else {
-            finish(count: 0); return
+            finish(count: 0, hadImages: false); return
         }
         let providers = items.flatMap { $0.attachments ?? [] }
             .filter { $0.hasItemConformingToTypeIdentifier(UTType.image.identifier) }
-        guard !providers.isEmpty,
-              let inbox = Self.inboxURL() else { finish(count: 0); return }
+        guard !providers.isEmpty else { finish(count: 0, hadImages: false); return }
+        guard let inbox = Self.inboxURL() else {
+            label.text = "The darkroom slot is jammed —\nreinstall Revela and try again."
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) { [weak self] in
+                self?.extensionContext?.completeRequest(returningItems: nil)
+            }
+            return
+        }
 
         let group = DispatchGroup()
-        var saved = 0
+        let counter = SavedCounter()
         for provider in providers {
             group.enter()
-            provider.loadFileRepresentation(forTypeIdentifier: UTType.image.identifier) { url, _ in
-                defer { group.leave() }
-                guard let url else { return }
-                let dest = inbox.appendingPathComponent(
-                    UUID().uuidString + "." + (url.pathExtension.isEmpty ? "jpg" : url.pathExtension))
-                if (try? FileManager.default.copyItem(at: url, to: dest)) != nil {
-                    saved += 1
+            // The abstract "public.image" often fails to LOAD even when the
+            // provider conforms to it — load the provider's own concrete
+            // image type instead, with a data-representation fallback.
+            let typeID = provider.registeredTypeIdentifiers.first {
+                UTType($0)?.conforms(to: .image) == true
+            } ?? UTType.image.identifier
+
+            provider.loadFileRepresentation(forTypeIdentifier: typeID) { url, _ in
+                if let url {
+                    let ext = url.pathExtension.isEmpty ? "jpg" : url.pathExtension
+                    let dest = inbox.appendingPathComponent(UUID().uuidString + "." + ext)
+                    if (try? FileManager.default.copyItem(at: url, to: dest)) != nil {
+                        counter.increment()
+                        group.leave()
+                        return
+                    }
+                }
+                // Fallback: raw bytes
+                provider.loadDataRepresentation(forTypeIdentifier: typeID) { data, _ in
+                    defer { group.leave() }
+                    guard let data else { return }
+                    let ext = UTType(typeID)?.preferredFilenameExtension ?? "jpg"
+                    let dest = inbox.appendingPathComponent(UUID().uuidString + "." + ext)
+                    if (try? data.write(to: dest)) != nil {
+                        counter.increment()
+                    }
                 }
             }
         }
         group.notify(queue: .main) { [weak self] in
-            self?.finish(count: saved)
+            self?.finish(count: counter.value, hadImages: true)
         }
     }
 
-    private func finish(count: Int) {
-        label.text = count > 0
-            ? "\(count == 1 ? "One negative" : "\(count) negatives") at the darkroom.\nOpen Revela to develop."
-            : "Nothing Revela can develop here."
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) { [weak self] in
+    private func finish(count: Int, hadImages: Bool) {
+        if count > 0 {
+            label.text = "\(count == 1 ? "One negative" : "\(count) negatives") dropped at the darkroom.\n\nRevela develops them the moment\nyou open it."
+        } else if hadImages {
+            label.text = "Couldn't carry those in —\ntry sharing them again."
+        } else {
+            label.text = "Nothing Revela can develop here."
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.8) { [weak self] in
             self?.extensionContext?.completeRequest(returningItems: nil)
         }
     }
@@ -83,4 +112,13 @@ final class ShareViewController: UIViewController {
         try? FileManager.default.createDirectory(at: inbox, withIntermediateDirectories: true)
         return inbox
     }
+}
+
+
+/// Thread-safe tally for the concurrent provider loads.
+private final class SavedCounter: @unchecked Sendable {
+    private let lock = NSLock()
+    private var count = 0
+    var value: Int { lock.lock(); defer { lock.unlock() }; return count }
+    func increment() { lock.lock(); count += 1; lock.unlock() }
 }

@@ -1,0 +1,83 @@
+#!/usr/bin/env bash
+#
+# Captures App Store-ready PNGs of Revela from the iPhone 17 Pro Max and
+# iPad Pro 13" simulators. Demo state is seeded via launch defaults (all
+# bundled art — no user data, no PII); -RVRoute drives each scene, and the
+# simulator's finder stub stands in for the camera.
+#
+# Boilerplate lives in ../_shared/screenshots/capture-lib.sh; this script
+# only declares devices and scenes. Framing + ASC upload happen in the
+# shared update-screenshots.sh pipeline.
+#
+# Usage: ./Tools/capture_screenshots.sh
+
+set -euo pipefail
+
+PROJECT_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$PROJECT_ROOT"
+
+# shellcheck disable=SC1091
+source "$PROJECT_ROOT/../_shared/screenshots/capture-lib.sh"
+
+BUNDLE_ID="com.blaineam.revela"
+SCHEME="Revela"
+PROJECT="Revela.xcodeproj"
+ROUTE_FLAG="RVRoute"
+
+DEVICES=(
+    "iPhone 17 Pro Max:iphone-6.9"
+    "iPad Pro 13-inch (M5):ipad-13"
+)
+
+OUT_DIR="$PROJECT_ROOT/screenshots"
+
+echo "==> Generating Xcode project"
+xcodegen generate > /dev/null
+
+for entry in "${DEVICES[@]}"; do
+    DEVICE_NAME="${entry%%:*}"
+    OUTPUT_KEY="${entry##*:}"
+    DEVICE_OUT="$OUT_DIR/$OUTPUT_KEY"
+    rm -rf "$DEVICE_OUT"
+
+    echo ""
+    echo "==> $DEVICE_NAME"
+    UDID="$(cap_resolve_udid "$DEVICE_NAME")"
+    echo "  UDID: $UDID"
+    cap_boot "$UDID"
+    cap_clean_statusbar "$UDID"
+
+    echo "  Building…"
+    cap_build_install "$UDID" "$PROJECT" "$SCHEME" "$BUNDLE_ID" \
+        "$PROJECT_ROOT/.build-screenshots-$OUTPUT_KEY"
+
+    seed_bool() { cap_seed_bool "$UDID" "$BUNDLE_ID" "$1" "$2"; }
+    launch()    { cap_launch    "$UDID" "$BUNDLE_ID" "$1" "$ROUTE_FLAG"; }
+    shot()      { sleep 2.2; cap_screenshot "$UDID" "$DEVICE_OUT/$1.png"; }
+
+    # Deterministic, PII-free demo content (bundled art only).
+    seed_bool RVDemo true
+
+    # 1. The studio — the mint fridge, the neon, the room
+    launch "studio";   shot "01-studio"
+    # 2. The fridge open — twelve stocks on the shelves
+    launch "fridge";   shot "02-fridge"
+    # 3. Behind the finder — the camera body (sim finder stub)
+    launch "camera";   shot "03-camera"
+    # 4. The shelf — boxes, envelope, hourglass down the corridor
+    launch "shelf";    shot "04-shelf"
+    # 5. Reveal day — the envelope, addressed to you
+    launch "envelope"; shot "05-envelope"
+    # 6. The prints — flick through a developed box
+    launch "stack";    shot "06-stack"
+    # 7. The Lab — the earned darkroom, a negative on the bench
+    launch "lab";      shot "07-lab"
+    # 8. Projector night — the home theater
+    launch "theater";  shot "08-theater"
+
+    cap_teardown "$UDID" "$BUNDLE_ID"
+done
+
+echo ""
+echo "==> Done. Raw screenshots in: $OUT_DIR"
+ls -la "$OUT_DIR"/*/* 2>/dev/null || true

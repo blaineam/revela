@@ -9,6 +9,7 @@ struct ContentView: View {
     @State private var showPetShowcase = false
     @State private var showPropShowcase = false
     @State private var showProjectionDemo = false
+    @State private var theaterRoll: Roll?
     @State private var envelopeDemo: Roll?
 
     var body: some View {
@@ -43,6 +44,10 @@ struct ContentView: View {
         }
         .fullScreenCover(isPresented: $showProjectionDemo) {
             ProjectorScreenView()
+        }
+        .fullScreenCover(item: $theaterRoll) { roll in
+            ProjectorView(roll: roll)
+                .environmentObject(store)
         }
         .fullScreenCover(item: $envelopeDemo) { roll in
             EnvelopeRevealView(roll: roll, onOpened: {})
@@ -82,6 +87,23 @@ struct ContentView: View {
                 ProjectionState.shared.show(image: UIImage(named: "FinderDemo"),
                                             player: nil, caption: "")
                 showProjectionDemo = true
+            }
+            // The screenshot pipeline's scenes
+            ScreenshotStage.seed(into: store)
+            switch ScreenshotStage.route {
+            case "lab":
+                if let demo = UIImage(named: "FinderDemo")?.jpegData(compressionQuality: 0.9) {
+                    LabRouter.shared.handedIn = [demo]
+                    LabRouter.shared.isOpen = true
+                }
+            case "envelope":
+                envelopeDemo = ScreenshotStage.demoEnvelope(in: store)
+            case "theater":
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+                    theaterRoll = ScreenshotStage.demoBox(in: store)
+                }
+            default:
+                break
             }
             if ProcessInfo.processInfo.arguments.contains("-showDropOff") {
                 var demo = Roll.new(stock: FilmStock.catalog[4], capacity: 24,
