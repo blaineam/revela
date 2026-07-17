@@ -452,6 +452,37 @@ def make_foil_tear():
     return out
 
 
+def make_slosh():
+    """Developer swirling in the tray: low water-noise undulating through
+    two gentle glugs."""
+    dur = 0.55
+    n = int(SR * dur)
+    base = bandpass(noise(dur), 180, 950)
+    out = []
+    for i in range(n):
+        p = i / n
+        # the swirl: two slow amplitude waves chasing each other
+        swirl = 0.55 + 0.45 * math.sin(2 * math.pi * (p * 2.2 + 0.2))
+        glug = 1.0 + 0.8 * math.exp(-((p - 0.32) / 0.05) ** 2) \
+                   + 0.6 * math.exp(-((p - 0.68) / 0.06) ** 2)
+        env = math.sin(math.pi * min(1, p * 1.08)) ** 0.9
+        out.append(base[i] * swirl * glug * env)
+    return out
+
+
+def make_wind_soft():
+    """The faintest breath of air through the darkroom — barely there."""
+    dur = 1.3
+    n = int(SR * dur)
+    base = bandpass(noise(dur), 260, 900)
+    out = []
+    for i in range(n):
+        p = i / n
+        swell = math.sin(math.pi * p) ** 1.6 * (0.7 + 0.3 * math.sin(2 * math.pi * p * 1.7))
+        out.append(base[i] * swell)
+    return out
+
+
 def make_clock_tick():
     """Tick, tock."""
     s = silence(0.5)
@@ -577,6 +608,8 @@ def main():
     write_wav(f"{out}/book_open.wav", make_book_open(), peak=0.4)
     write_wav(f"{out}/foil_tear.wav", make_foil_tear(), peak=0.35)
     write_wav(f"{out}/clock_tick.wav", make_clock_tick(), peak=0.32)
+    write_wav(f"{out}/slosh.wav", make_slosh(), peak=0.34)
+    write_wav(f"{out}/wind_soft.wav", make_wind_soft(), peak=0.12)
     write_wav(f"{out}/rustle.wav", make_rustle(), peak=0.17)
     write_wav(f"{out}/dog_pant.wav", make_dog_pant(), peak=0.34)
     write_wav(f"{out}/dog_jingle.wav", make_dog_jingle(), peak=0.3)

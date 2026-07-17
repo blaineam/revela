@@ -9,6 +9,7 @@ struct ManualView: View {
     @ObservedObject private var household = PetHousehold.shared
     @ObservedObject private var radio = RadioState.shared
     @State private var saveToPhotos = PhotoArchive.saveToPhotosEnabled
+    @State private var autoReload = RollStore.autoReloadEnabled
     @State private var restoring = false
     @State private var restoreStatus = ""
 
@@ -34,7 +35,22 @@ struct ManualView: View {
                 .overlay(Rectangle().frame(height: 2).foregroundStyle(ink), alignment: .bottom)
 
                 section("1 · LOADING") {
-                    Text("Keep film refrigerated. Load with clean hands. An honest roll cannot be unloaded — that is not a defect.")
+                    VStack(alignment: .leading, spacing: 14) {
+                        Text("Keep film refrigerated. Load with clean hands. An honest roll cannot be unloaded — that is not a defect.")
+
+                        Toggle(isOn: $autoReload) {
+                            Text("Reload my usual roll on launch")
+                                .font(Theme.display(14))
+                        }
+                        .tint(Theme.stopBath)
+                        .onChange(of: autoReload) { _, on in
+                            RollStore.autoReloadEnabled = on
+                            if on { store.autoReloadIfWanted() }
+                        }
+                        Text("Opens straight to the finder with a fresh roll of whatever you loaded last. Until the first exposure, picking a different box from the fridge swaps the roll — after that, it's film.")
+                            .font(.system(size: 12))
+                            .foregroundStyle(ink.opacity(0.65))
+                    }
                 }
 
                 section("2 · THE ARCHIVE") {

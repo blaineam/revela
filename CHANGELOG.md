@@ -1,6 +1,25 @@
 # Changelog
 
-## 1.0.0 — unreleased · "the lab pass"
+## 1.0.1 — unreleased · "the studio breathes"
+- The Lab fades up from darkness like eyes adjusting through a door —
+  no more sheet-of-paper slide up from the bottom (entering AND leaving).
+- Fridge magnets, the note, and the polaroid live in one persistent layer
+  now: a fast door-slam spills them and they ARC to the floor with a bounce,
+  then FLY home when it's clear — real animated motion, never a teleport,
+  and they never flicker or reload their image mid-flight.
+- The hourglass sand pools above the waist and takes the glass's own bulb
+  shape (it used to be a floating column that broke the illusion).
+- The right-hand studio plant sits clear of the fridge (clipping the screen
+  edge is fine — plants live at the edges of rooms).
+- The Lab answers your hands: tap the safelight to clink and flicker it,
+  the chemical bottles rattle in place, hanging prints pendulum from their
+  clothespins with the faintest breath of wind, and agitating the developer
+  now sloshes like liquid instead of rustling like paper.
+- New "Reload my usual roll on launch" in the owner's manual: open straight
+  to the finder with a fresh roll of your last-used stock and settings. Until
+  the first exposure you can still swap to any other box; after that it's film.
+
+## 1.0.0 — submitted · "the lab pass"
 - The foil tear is satisfying now — a soft notch-pop and a rounded,
   paper-crinkle rip in three gentle pulls, no hissy top end.
 - The in-app projection screen stays hung through the whole show, exactly

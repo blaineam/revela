@@ -84,16 +84,63 @@ final class RollStore: ObservableObject {
 
     // MARK: - The ritual
 
-    /// Load a fresh roll into the camera. One roll at a time — always.
+    /// Load a fresh roll into the camera. One roll at a time — always —
+    /// but an UNSHOT roll may be swapped straight back into the fridge.
     func loadRoll(stock: FilmStock, capacity: Int, honest: Bool,
                   audioMode: AudioMode = .silent, service: LabService,
                   reelSeconds: Double? = nil) {
-        guard currentRoll == nil else { return }
+        if let existing = currentRoll {
+            guard existing.frames.isEmpty else { return }
+            try? fm.removeItem(at: rollDir(existing.id))
+            rolls.removeAll { $0.id == existing.id }
+        }
         let roll = Roll.new(stock: stock, capacity: capacity, honest: honest,
                             audioMode: audioMode, service: service,
                             reelSeconds: reelSeconds)
         try? fm.createDirectory(at: rollDir(roll.id), withIntermediateDirectories: true)
         update(roll)
+        rememberLoadSettings(stockID: stock.id, capacity: capacity, honest: honest,
+                             audioMode: audioMode, service: service,
+                             reelSeconds: reelSeconds)
+    }
+
+    // MARK: - Auto-reload (the un-nostalgic express lane)
+
+    /// The last load, remembered so tomorrow's roll can load itself.
+    private func rememberLoadSettings(stockID: String, capacity: Int, honest: Bool,
+                                      audioMode: AudioMode, service: LabService,
+                                      reelSeconds: Double?) {
+        let d = UserDefaults.standard
+        d.set(stockID, forKey: "lastLoad.stockID")
+        d.set(capacity, forKey: "lastLoad.capacity")
+        d.set(honest, forKey: "lastLoad.honest")
+        d.set(audioMode.rawValue, forKey: "lastLoad.audio")
+        d.set(service.rawValue, forKey: "lastLoad.service")
+        if let reelSeconds { d.set(reelSeconds, forKey: "lastLoad.reel") }
+        else { d.removeObject(forKey: "lastLoad.reel") }
+    }
+
+    static var autoReloadEnabled: Bool {
+        get { UserDefaults.standard.bool(forKey: "autoReloadEnabled") }
+        set { UserDefaults.standard.set(newValue, forKey: "autoReloadEnabled") }
+    }
+
+    /// With auto-reload on, launching with an empty camera quietly loads a
+    /// fresh roll of whatever was loaded last — straight to the finder, no
+    /// ritual. The roll swaps freely until the first exposure.
+    func autoReloadIfWanted() {
+        guard Self.autoReloadEnabled, currentRoll == nil else { return }
+        let d = UserDefaults.standard
+        guard let stockID = d.string(forKey: "lastLoad.stockID"),
+              let stock = FilmStock.catalog.first(where: { $0.id == stockID }),
+              let audio = AudioMode(rawValue: d.string(forKey: "lastLoad.audio") ?? ""),
+              let service = LabService(rawValue: d.string(forKey: "lastLoad.service") ?? "")
+        else { return }
+        let capacity = max(1, d.integer(forKey: "lastLoad.capacity"))
+        let reel = d.object(forKey: "lastLoad.reel") as? Double
+        loadRoll(stock: stock, capacity: capacity,
+                 honest: d.bool(forKey: "lastLoad.honest"),
+                 audioMode: audio, service: service, reelSeconds: reel)
     }
 
     /// Store a capture on the current roll. Returns the updated roll, or nil

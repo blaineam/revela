@@ -71,6 +71,9 @@ struct ContentView: View {
             // Anything the share extension dropped off overnight comes in
             // with us (scenePhase onChange misses the LAUNCH transition).
             LabRouter.shared.drainSharedInbox()
+            // The express lane: yesterday's stock, loaded before you sit
+            // down — for the mornings nostalgia can wait.
+            store.autoReloadIfWanted()
             // Resize freely on iPad — any aspect ratio above a sane floor.
             for scene in UIApplication.shared.connectedScenes {
                 (scene as? UIWindowScene)?.sizeRestrictions?.minimumSize =
@@ -95,7 +98,7 @@ struct ContentView: View {
                 let prints = ScreenshotStage.demoPrints
                 if !prints.isEmpty {
                     LabRouter.shared.handedIn = Array(prints.prefix(3))
-                    LabRouter.shared.isOpen = true
+                    LabRouter.shared.open()
                 }
             case "envelope":
                 envelopeDemo = ScreenshotStage.demoEnvelope(in: store)

@@ -9,12 +9,27 @@ final class LabRouter: ObservableObject {
     @Published var handedIn: [Data] = []
     private init() {}
 
+    /// You stepped through a DOOR — the room fades up from darkness like
+    /// eyes adjusting, it doesn't slide in like a sheet of paper. The
+    /// system modal animation is suppressed; LabView fades itself in.
+    func open() {
+        var t = Transaction()
+        t.disablesAnimations = true
+        withTransaction(t) { isOpen = true }
+    }
+
+    func close() {
+        var t = Transaction()
+        t.disablesAnimations = true
+        withTransaction(t) { isOpen = false }
+    }
+
     func receive(url: URL) {
         let needsAccess = url.startAccessingSecurityScopedResource()
         defer { if needsAccess { url.stopAccessingSecurityScopedResource() } }
         guard let data = try? Data(contentsOf: url) else { return }
         handedIn.append(data)
-        isOpen = true
+        open()
     }
 
     /// Collect anything the share extension left in the App Group inbox —
@@ -36,7 +51,7 @@ final class LabRouter: ObservableObject {
             }
             try? FileManager.default.removeItem(at: file)
         }
-        if found { isOpen = true }
+        if found { open() }
     }
 }
 
@@ -61,6 +76,7 @@ struct LabView: View {
     @State private var agitation: Double = 0
     @State private var lastAngle: Double?
     @State private var scanIndex = 0
+    @State private var eyesAdjusted = false
     @State private var scanSweep = false
 
     private var revealProgress: Double {
@@ -89,10 +105,10 @@ struct LabView: View {
                 // Chemistry shelf on the wall
                 VStack(spacing: 0) {
                     HStack(alignment: .bottom, spacing: 22) {
-                        ChemBottleJug()
-                        ChemBottleTall(label: "DEVELOPER")
-                        ChemBottleTall(label: "FIXER")
-                        ChemBottleJar()
+                        ChemBottleJug().rattlesWhenTapped()
+                        ChemBottleTall(label: "DEVELOPER").rattlesWhenTapped()
+                        ChemBottleTall(label: "FIXER").rattlesWhenTapped()
+                        ChemBottleJar().rattlesWhenTapped()
                     }
                     Rectangle()
                         .fill(LinearGradient(colors: [Color(red: 0.34, green: 0.16, blue: 0.13),
@@ -122,9 +138,13 @@ struct LabView: View {
                 }
             }
         }
+        .opacity(eyesAdjusted ? 1 : 0)
+        .background(Color.black.ignoresSafeArea())
         .statusBarHidden()
         .preferredColorScheme(.dark)
         .onAppear {
+            // Through the door, into darkness — then eyes adjust.
+            withAnimation(.easeInOut(duration: 0.5)) { eyesAdjusted = true }
             if !router.handedIn.isEmpty {
                 negatives = router.handedIn
                 router.handedIn = []
@@ -146,10 +166,18 @@ struct LabView: View {
 
     // MARK: Bands
 
+    /// Fade to black, THEN slip out — the door never slides.
+    private func leaveLab() {
+        withAnimation(.easeOut(duration: 0.28)) { eyesAdjusted = false }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+            LabRouter.shared.close()
+        }
+    }
+
     private var header: some View {
         HStack {
             Button {
-                dismiss()
+                leaveLab()
             } label: {
                 Image(systemName: "chevron.left")
                     .font(.system(size: 16, weight: .semibold))
@@ -206,7 +234,7 @@ struct LabView: View {
                     .font(Theme.edge(13))
                     .foregroundStyle(Color(red: 0.85, green: 0.6, blue: 0.52))
                 Button {
-                    dismiss()
+                    leaveLab()
                 } label: {
                     Text("Back to the studio")
                         .font(Theme.display(15))
@@ -350,6 +378,7 @@ struct LabView: View {
                                control: CGPoint(x: size.width / 2, y: size.height * 0.305))
             }
             .stroke(Color(white: 0.32), lineWidth: 1.6)
+            .allowsHitTesting(false)   // the wire itself is scenery…
 
             let count = max(1, min(negatives.count, 6))
             ForEach(0..<count, id: \.self) { i in
@@ -361,7 +390,7 @@ struct LabView: View {
                               y: size.height * 0.28 + sin(t * .pi) * size.height * 0.024 + 44)
             }
         }
-        .allowsHitTesting(false)
+        // …but the prints answer to a nudge.
     }
 
     // MARK: Flow
@@ -416,7 +445,8 @@ struct LabView: View {
                     let before = revealProgress
                     agitation = min(1.0, agitation + delta / 46)
                     if Int(before * 20) != Int(revealProgress * 20) {
-                        SoundEngine.shared.play(.rustle, volume: 0.28)
+                        // Liquid, not paper: the tray answers with a slosh.
+                        SoundEngine.shared.play(.slosh, volume: 0.6)
                         Haptics.detent()
                     }
                 }
@@ -471,7 +501,32 @@ struct LabView: View {
 // MARK: - Darkroom furniture
 
 /// The safelight fixture: a cone shade with the red bulb under it.
+/// Glass on a shelf answers when you knock: a rattle-in-place wobble.
+private struct RattleOnTap: ViewModifier {
+    @State private var rattling = false
+
+    func body(content: Content) -> some View {
+        content
+            .rotationEffect(.degrees(rattling ? 3 : 0), anchor: .bottom)
+            .contentShape(Rectangle())
+            .onTapGesture {
+                SoundEngine.shared.play(.jarRattle, volume: 0.7)
+                Haptics.soft()
+                withAnimation(.spring(duration: 0.5, bounce: 0.7)) { rattling = true }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) {
+                    withAnimation(.spring(duration: 0.6, bounce: 0.65)) { rattling = false }
+                }
+            }
+    }
+}
+
+private extension View {
+    func rattlesWhenTapped() -> some View { modifier(RattleOnTap()) }
+}
+
 private struct SafelightLamp: View {
+    @State private var flickering = false
+
     var body: some View {
         VStack(spacing: -2) {
             Rectangle().fill(Color(white: 0.2)).frame(width: 2, height: 22)
@@ -486,6 +541,19 @@ private struct SafelightLamp: View {
                 .frame(width: 26, height: 12)
                 .blur(radius: 3)
                 .shadow(color: Color(red: 1, green: 0.2, blue: 0.1), radius: 12)
+                .opacity(flickering ? 0.35 : 1)
+        }
+        .contentShape(Rectangle())
+        .onTapGesture {
+            // Tapping a glass bulb clinks it, and old filaments complain.
+            SoundEngine.shared.play(.clink, volume: 0.55)
+            Haptics.soft()
+            withAnimation(.easeOut(duration: 0.08)) { flickering = true }
+            for (delay, on) in [(0.09, false), (0.16, true), (0.24, false)] {
+                DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+                    withAnimation(.easeOut(duration: 0.07)) { flickering = on }
+                }
+            }
         }
     }
 }
@@ -698,6 +766,7 @@ private struct LabEnvelope: View {
 private struct HangingPrint: View {
     let image: UIImage?
     let revealed: Bool
+    @State private var swayAngle: Double = 0
 
     var body: some View {
         VStack(spacing: -2) {
@@ -724,7 +793,18 @@ private struct HangingPrint: View {
             .padding(3)
             .background(Color(red: 0.85, green: 0.83, blue: 0.79))
         }
-        .rotationEffect(.degrees(1.5))
+        .rotationEffect(.degrees(1.5 + swayAngle), anchor: .top)
         .shadow(color: .black.opacity(0.5), radius: 3, y: 2)
+        .contentShape(Rectangle())
+        .onTapGesture {
+            // A nudged print pendulums from its clothespin, and the air
+            // barely stirs.
+            SoundEngine.shared.play(.windSoft, volume: 0.8)
+            Haptics.soft()
+            withAnimation(.spring(duration: 1.5, bounce: 0.72)) { swayAngle = 9 }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) {
+                withAnimation(.spring(duration: 1.8, bounce: 0.68)) { swayAngle = 0 }
+            }
+        }
     }
 }

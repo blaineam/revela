@@ -21,6 +21,7 @@ final class SoundEngine {
         case bookOpen = "book_open"
         case foilTear = "foil_tear"
         case gears, catMeow = "cat_meow"
+        case slosh, windSoft = "wind_soft"
     }
 
     private var pools: [Sound: [AVAudioPlayer]] = [:]
