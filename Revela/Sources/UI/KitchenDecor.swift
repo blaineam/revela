@@ -450,11 +450,13 @@ struct RoamingDog: View {
         GeometryReader { geo in
             DogFigure(breed: breed, walking: walking, sitting: sitting)
                 .scaleEffect(x: facingRight ? 1 : -1)
+                // Hit area is shaped on the figure BEFORE .position — after
+                // it, the positioned wrapper spans the whole floor and the
+                // dog inhales every tap in the room.
+                .contentShape(Rectangle().inset(by: 6))
+                .onTapGesture { pet(width: geo.size.width) }
                 .offset(y: hop ? -14 : 0)
                 .position(x: x, y: geo.size.height - 58)
-                // Hit area hugs the dog so he never shields the fridge door.
-                .contentShape(Rectangle().inset(by: 10))
-                .onTapGesture { pet(width: geo.size.width) }
                 .task { await roam(width: geo.size.width) }
                 .onChange(of: doorAngle) { _, angle in
                     fleeIfNeeded(angle: angle, width: geo.size.width)
@@ -627,10 +629,10 @@ struct RoamingCat: View {
         GeometryReader { geo in
             CatFigure(coat: coat, walking: walking, sitting: sitting)
                 .scaleEffect(x: facingRight ? 1 : -1)
+                .contentShape(Rectangle().inset(by: 6))
+                .onTapGesture { pet() }
                 .offset(y: hop ? -10 : 0)
                 .position(x: x, y: geo.size.height - 56)
-                .contentShape(Rectangle().inset(by: 10))
-                .onTapGesture { pet() }
                 .task { await roam(width: geo.size.width) }
         }
         .allowsHitTesting(true)
@@ -727,12 +729,16 @@ private struct CatFigure: View {
 
             ZStack {
                 // The tail: long, expressive, always moving a little —
-                // rooted at the rump
+                // rooted through a rump joint so it never floats
                 Capsule()
                     .fill(furDark)
                     .frame(width: 4.5, height: 26)
                     .rotationEffect(.degrees(-34 + tailSway), anchor: .bottom)
-                    .offset(x: -18, y: -15 + bob + (sitting ? -4 : 0))
+                    .offset(x: -15, y: -11 + bob + (sitting ? -5 : 0))
+                Circle()
+                    .fill(furDark)
+                    .frame(width: 8, height: 8)
+                    .offset(x: -16, y: 0 + bob + (sitting ? -6 : 0))
 
                 if !sitting {
                     legPair(swing: -legSwing, xOffset: -14)
@@ -786,6 +792,16 @@ private struct CatFigure: View {
                         .frame(width: 3.4, height: 2.6)
                         .rotationEffect(.degrees(180))
                         .offset(x: 4.5, y: 2)
+                    // Collar with a little bell
+                    Capsule()
+                        .fill(Theme.stopBath)
+                        .frame(width: 11, height: 3.6)
+                        .rotationEffect(.degrees(-24))
+                        .offset(x: -6, y: 8)
+                    Circle()
+                        .fill(Color(red: 0.95, green: 0.8, blue: 0.4))
+                        .frame(width: 3.6, height: 3.6)
+                        .offset(x: -8, y: 11.5)
                 }
                 .offset(x: 22, y: -16 + bob * 0.7 + (sitting ? -8 : 0))
             }
