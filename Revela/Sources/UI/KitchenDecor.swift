@@ -437,6 +437,7 @@ struct FramedMiniPrint: View {
 /// when the fridge opens.
 struct RoamingDog: View {
     let doorAngle: Double
+    var breed: DogBreed = .golden
 
     @State private var x: CGFloat = 90
     @State private var facingRight = true
@@ -447,7 +448,7 @@ struct RoamingDog: View {
 
     var body: some View {
         GeometryReader { geo in
-            DogFigure(walking: walking, sitting: sitting)
+            DogFigure(breed: breed, walking: walking, sitting: sitting)
                 .scaleEffect(x: facingRight ? 1 : -1)
                 .offset(y: hop ? -14 : 0)
                 .position(x: x, y: geo.size.height - 58)
@@ -525,9 +526,89 @@ struct RoamingDog: View {
     }
 }
 
+
+// MARK: - The pet household
+
+enum DogBreed: String, CaseIterable, Codable, Identifiable {
+    case golden, aussie, german, pug, dalmatian
+    var id: String { rawValue }
+    var displayName: String {
+        switch self {
+        case .golden: return "Golden Retriever"
+        case .aussie: return "Australian Shepherd"
+        case .german: return "German Shepherd"
+        case .pug: return "Pug"
+        case .dalmatian: return "Dalmatian"
+        }
+    }
+}
+
+enum CatCoat: String, CaseIterable, Codable, Identifiable {
+    case gray, orange, black, siamese, calico
+    var id: String { rawValue }
+    var displayName: String {
+        switch self {
+        case .gray: return "Gray Tabby"
+        case .orange: return "Orange Tabby"
+        case .black: return "Black Cat"
+        case .siamese: return "Siamese"
+        case .calico: return "Calico"
+        }
+    }
+}
+
+/// Who lives here. Adoptions are forever — new arrivals join the family,
+/// nobody ever leaves. One pet is "about" at a time, re-picked per visit,
+/// so the pack takes turns in the room.
+@MainActor
+final class PetHousehold: ObservableObject {
+    static let shared = PetHousehold()
+
+    @Published var dogsEnabled: Bool {
+        didSet { UserDefaults.standard.set(dogsEnabled, forKey: "pets.dogsEnabled") }
+    }
+    @Published var catsEnabled: Bool {
+        didSet { UserDefaults.standard.set(catsEnabled, forKey: "pets.catsEnabled") }
+    }
+    @Published private(set) var ownedDogs: [DogBreed]
+    @Published private(set) var ownedCats: [CatCoat]
+
+    private init() {
+        let d = UserDefaults.standard
+        dogsEnabled = d.object(forKey: "pets.dogsEnabled") as? Bool ?? true
+        catsEnabled = d.object(forKey: "pets.catsEnabled") as? Bool ?? true
+        ownedDogs = (d.stringArray(forKey: "pets.ownedDogs") ?? []).compactMap(DogBreed.init)
+        ownedCats = (d.stringArray(forKey: "pets.ownedCats") ?? []).compactMap(CatCoat.init)
+    }
+
+    /// First dog after the first developed roll, first cat after the third;
+    /// a new (random, unowned) family member every three rolls after that.
+    func syncWithProgress(developedRolls: Int) {
+        let targetDogs = developedRolls >= 1
+            ? min(DogBreed.allCases.count, 1 + (developedRolls - 1) / 3) : 0
+        while ownedDogs.count < targetDogs,
+              let newcomer = DogBreed.allCases.filter({ !ownedDogs.contains($0) }).randomElement() {
+            ownedDogs.append(newcomer)
+        }
+        let targetCats = developedRolls >= 3
+            ? min(CatCoat.allCases.count, 1 + (developedRolls - 3) / 3) : 0
+        while ownedCats.count < targetCats,
+              let newcomer = CatCoat.allCases.filter({ !ownedCats.contains($0) }).randomElement() {
+            ownedCats.append(newcomer)
+        }
+        let d = UserDefaults.standard
+        d.set(ownedDogs.map(\.rawValue), forKey: "pets.ownedDogs")
+        d.set(ownedCats.map(\.rawValue), forKey: "pets.ownedCats")
+    }
+
+    func pickDog() -> DogBreed? { dogsEnabled ? ownedDogs.randomElement() : nil }
+    func pickCat() -> CatCoat? { catsEnabled ? ownedCats.randomElement() : nil }
+}
+
 /// The studio cat: unlocked once you've developed a few rolls. Lives on the
 /// shelf floor, because of course she does. Sits more than she walks.
 struct RoamingCat: View {
+    var coat: CatCoat = .gray
     @State private var x: CGFloat = 260
     @State private var facingRight = false
     @State private var walking = false
@@ -536,7 +617,7 @@ struct RoamingCat: View {
 
     var body: some View {
         GeometryReader { geo in
-            CatFigure(walking: walking, sitting: sitting)
+            CatFigure(coat: coat, walking: walking, sitting: sitting)
                 .scaleEffect(x: facingRight ? 1 : -1)
                 .offset(y: hop ? -10 : 0)
                 .position(x: x, y: geo.size.height - 56)
@@ -581,12 +662,53 @@ struct RoamingCat: View {
     }
 }
 
+private struct CoatSpec {
+    let fur: Color
+    let furDark: Color
+    let eye: Color
+    let mask: Bool       // siamese points
+    let stripes: Bool    // tabby
+    let patches: Bool    // calico
+
+    static func of(_ coat: CatCoat) -> CoatSpec {
+        switch coat {
+        case .gray:
+            return CoatSpec(fur: Color(red: 0.45, green: 0.42, blue: 0.44),
+                            furDark: Color(red: 0.32, green: 0.30, blue: 0.33),
+                            eye: Color(red: 0.55, green: 0.75, blue: 0.4),
+                            mask: false, stripes: true, patches: false)
+        case .orange:
+            return CoatSpec(fur: Color(red: 0.82, green: 0.52, blue: 0.24),
+                            furDark: Color(red: 0.64, green: 0.38, blue: 0.16),
+                            eye: Color(red: 0.75, green: 0.65, blue: 0.3),
+                            mask: false, stripes: true, patches: false)
+        case .black:
+            return CoatSpec(fur: Color(red: 0.16, green: 0.15, blue: 0.17),
+                            furDark: Color(red: 0.08, green: 0.08, blue: 0.10),
+                            eye: Color(red: 0.85, green: 0.75, blue: 0.3),
+                            mask: false, stripes: false, patches: false)
+        case .siamese:
+            return CoatSpec(fur: Color(red: 0.88, green: 0.83, blue: 0.72),
+                            furDark: Color(red: 0.38, green: 0.30, blue: 0.26),
+                            eye: Color(red: 0.45, green: 0.65, blue: 0.85),
+                            mask: true, stripes: false, patches: false)
+        case .calico:
+            return CoatSpec(fur: Color(red: 0.92, green: 0.90, blue: 0.86),
+                            furDark: Color(red: 0.72, green: 0.68, blue: 0.64),
+                            eye: Color(red: 0.55, green: 0.75, blue: 0.4),
+                            mask: false, stripes: false, patches: true)
+        }
+    }
+}
+
 private struct CatFigure: View {
+    let coat: CatCoat
     let walking: Bool
     let sitting: Bool
 
-    private let fur = Color(red: 0.45, green: 0.42, blue: 0.44)
-    private let furDark = Color(red: 0.32, green: 0.30, blue: 0.33)
+    private var spec: CoatSpec { .of(coat) }
+    private var fur: Color { spec.fur }
+    private var furDark: Color { spec.furDark }
 
     var body: some View {
         TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: !walking && !sitting)) { timeline in
@@ -611,6 +733,23 @@ private struct CatFigure: View {
                     .fill(LinearGradient(colors: [fur, furDark],
                                          startPoint: .top, endPoint: .bottom))
                     .frame(width: 44, height: 20)
+                    .overlay {
+                        if spec.stripes {
+                            ForEach(0..<3, id: \.self) { i in
+                                Capsule().fill(furDark.opacity(0.8))
+                                    .frame(width: 3, height: 13)
+                                    .rotationEffect(.degrees(8))
+                                    .offset(x: CGFloat(i) * 9 - 10, y: -2)
+                            }
+                        }
+                        if spec.patches {
+                            Ellipse().fill(Color(red: 0.80, green: 0.48, blue: 0.20).opacity(0.9))
+                                .frame(width: 13, height: 10).offset(x: 8, y: -4)
+                            Ellipse().fill(Color(red: 0.15, green: 0.14, blue: 0.16).opacity(0.85))
+                                .frame(width: 11, height: 9).offset(x: -8, y: 4)
+                        }
+                    }
+                    .clipShape(Capsule())
                     .rotationEffect(.degrees(sitting ? -26 : 0), anchor: .bottomTrailing)
                     .offset(y: (sitting ? -5 : 0) + bob)
                 legPair(swing: legSwing, xOffset: 12)
@@ -623,10 +762,15 @@ private struct CatFigure: View {
                         .rotationEffect(.degrees(14))
                         .offset(x: 4, y: -11)
                     Circle().fill(fur).frame(width: 19, height: 19)
+                    if spec.mask {
+                        Ellipse().fill(furDark.opacity(0.85))
+                            .frame(width: 12, height: 9)
+                            .offset(x: 5, y: 1)
+                    }
                     // Eyes
-                    Circle().fill(Color(red: 0.55, green: 0.75, blue: 0.4))
+                    Circle().fill(spec.eye)
                         .frame(width: 3, height: 3).offset(x: 2, y: -2)
-                    Circle().fill(Color(red: 0.55, green: 0.75, blue: 0.4))
+                    Circle().fill(spec.eye)
                         .frame(width: 3, height: 3).offset(x: 7, y: -2)
                     // Nose
                     Triangle().fill(Color(red: 0.85, green: 0.6, blue: 0.6))
@@ -663,13 +807,64 @@ private struct Triangle: Shape {
     }
 }
 
-/// The dog himself: a scruffy terrier-ish fellow built from capsules.
+/// Every breed shares a skeleton; fur, ears, tails, and markings differ.
+private struct BreedSpec {
+    let fur: Color
+    let furDark: Color
+    let snout: Color
+    let pointyEars: Bool
+    let curlTail: Bool
+    let featheredTail: Bool
+    let bodyScale: CGFloat
+    let spots: Bool      // dalmatian
+    let saddle: Bool     // german shepherd
+    let mask: Bool       // pug
+    let merle: Bool      // aussie patches
+
+    static func of(_ breed: DogBreed) -> BreedSpec {
+        switch breed {
+        case .golden:
+            return BreedSpec(fur: Color(red: 0.85, green: 0.68, blue: 0.38),
+                             furDark: Color(red: 0.70, green: 0.52, blue: 0.26),
+                             snout: Color(red: 0.90, green: 0.76, blue: 0.50),
+                             pointyEars: false, curlTail: false, featheredTail: true,
+                             bodyScale: 1.05, spots: false, saddle: false, mask: false, merle: false)
+        case .aussie:
+            return BreedSpec(fur: Color(red: 0.58, green: 0.55, blue: 0.56),
+                             furDark: Color(red: 0.38, green: 0.34, blue: 0.36),
+                             snout: Color(red: 0.82, green: 0.74, blue: 0.64),
+                             pointyEars: true, curlTail: false, featheredTail: false,
+                             bodyScale: 1.0, spots: false, saddle: false, mask: false, merle: true)
+        case .german:
+            return BreedSpec(fur: Color(red: 0.72, green: 0.54, blue: 0.30),
+                             furDark: Color(red: 0.28, green: 0.24, blue: 0.20),
+                             snout: Color(red: 0.24, green: 0.20, blue: 0.17),
+                             pointyEars: true, curlTail: false, featheredTail: false,
+                             bodyScale: 1.08, spots: false, saddle: true, mask: false, merle: false)
+        case .pug:
+            return BreedSpec(fur: Color(red: 0.82, green: 0.71, blue: 0.54),
+                             furDark: Color(red: 0.66, green: 0.55, blue: 0.40),
+                             snout: Color(red: 0.25, green: 0.21, blue: 0.19),
+                             pointyEars: false, curlTail: true, featheredTail: false,
+                             bodyScale: 0.82, spots: false, saddle: false, mask: true, merle: false)
+        case .dalmatian:
+            return BreedSpec(fur: Color(red: 0.93, green: 0.92, blue: 0.90),
+                             furDark: Color(red: 0.78, green: 0.77, blue: 0.75),
+                             snout: Color(red: 0.88, green: 0.86, blue: 0.84),
+                             pointyEars: false, curlTail: false, featheredTail: false,
+                             bodyScale: 1.0, spots: true, saddle: false, mask: false, merle: false)
+        }
+    }
+}
+
 private struct DogFigure: View {
+    let breed: DogBreed
     let walking: Bool
     let sitting: Bool
 
-    private let fur = Color(red: 0.72, green: 0.55, blue: 0.36)
-    private let furDark = Color(red: 0.55, green: 0.40, blue: 0.26)
+    private var spec: BreedSpec { .of(breed) }
+    private var fur: Color { spec.fur }
+    private var furDark: Color { spec.furDark }
 
     var body: some View {
         TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: !walking)) { timeline in
@@ -680,11 +875,20 @@ private struct DogFigure: View {
 
             ZStack {
                 // Tail — always at least a little happy
-                Capsule()
-                    .fill(furDark)
-                    .frame(width: 5, height: 20)
-                    .rotationEffect(.degrees(-38 + wag), anchor: .bottom)
-                    .offset(x: -30, y: -20 + bob)
+                if spec.curlTail {
+                    Circle()
+                        .trim(from: 0.05, to: 0.72)
+                        .stroke(furDark, style: StrokeStyle(lineWidth: 5, lineCap: .round))
+                        .frame(width: 14, height: 14)
+                        .rotationEffect(.degrees(wag * 0.4))
+                        .offset(x: -26, y: -24 + bob)
+                } else {
+                    Capsule()
+                        .fill(furDark)
+                        .frame(width: spec.featheredTail ? 7 : 5, height: spec.featheredTail ? 24 : 20)
+                        .rotationEffect(.degrees(-38 + wag), anchor: .bottom)
+                        .offset(x: -30, y: -20 + bob)
+                }
 
                 // Back legs
                 legPair(swing: -legSwing, xOffset: -18, hidden: sitting)
@@ -693,6 +897,33 @@ private struct DogFigure: View {
                     .fill(LinearGradient(colors: [fur, furDark],
                                          startPoint: .top, endPoint: .bottom))
                     .frame(width: 52, height: 26)
+                    .overlay {
+                        if spec.spots {
+                            ForEach(0..<5, id: \.self) { i in
+                                Circle()
+                                    .fill(.black.opacity(0.8))
+                                    .frame(width: [5.0, 4, 6, 4, 5][i],
+                                           height: [5.0, 4, 6, 4, 5][i])
+                                    .offset(x: [-14.0, -2, 8, 16, -8][i],
+                                            y: [-4.0, 5, -6, 3, 6][i])
+                            }
+                        }
+                        if spec.saddle {
+                            Ellipse()
+                                .fill(furDark.opacity(0.9))
+                                .frame(width: 34, height: 16)
+                                .offset(x: -6, y: -5)
+                        }
+                        if spec.merle {
+                            Ellipse().fill(Color(red: 0.72, green: 0.48, blue: 0.30).opacity(0.7))
+                                .frame(width: 13, height: 9).offset(x: 12, y: 4)
+                            Ellipse().fill(.white.opacity(0.5))
+                                .frame(width: 10, height: 7).offset(x: -12, y: -5)
+                            Ellipse().fill(Color(red: 0.72, green: 0.48, blue: 0.30).opacity(0.6))
+                                .frame(width: 8, height: 6).offset(x: -2, y: 6)
+                        }
+                    }
+                    .clipShape(Capsule())
                     .rotationEffect(.degrees(sitting ? -18 : 0), anchor: .bottomTrailing)
                     .offset(y: (sitting ? -4 : 0) + bob)
                 // Front legs
@@ -700,25 +931,34 @@ private struct DogFigure: View {
 
                 // Head
                 Group {
+                    if spec.pointyEars {
+                        DogEarTriangle().fill(furDark).frame(width: 9, height: 11)
+                            .offset(x: -6, y: -14)
+                        DogEarTriangle().fill(furDark).frame(width: 9, height: 11)
+                            .rotationEffect(.degrees(12))
+                            .offset(x: 3, y: -15)
+                    }
                     Circle()
                         .fill(fur)
                         .frame(width: 24, height: 24)
                     // Snout
                     Capsule()
-                        .fill(Color(red: 0.80, green: 0.66, blue: 0.48))
-                        .frame(width: 13, height: 9)
-                        .offset(x: 10, y: 3)
+                        .fill(spec.mask ? spec.snout : spec.snout)
+                        .frame(width: spec.mask ? 10 : 13, height: spec.mask ? 10 : 9)
+                        .offset(x: spec.mask ? 8 : 10, y: 3)
                     Circle().fill(.black).frame(width: 3.4, height: 3.4)
-                        .offset(x: 16, y: 2)
+                        .offset(x: spec.mask ? 13 : 16, y: 2)
                     // Eye
                     Circle().fill(.black).frame(width: 2.6, height: 2.6)
                         .offset(x: 4, y: -3)
-                    // Floppy ear
-                    Capsule()
-                        .fill(furDark)
-                        .frame(width: 9, height: 15)
-                        .rotationEffect(.degrees(24), anchor: .top)
-                        .offset(x: -4, y: -8)
+                    if !spec.pointyEars {
+                        // Floppy ear
+                        Capsule()
+                            .fill(furDark)
+                            .frame(width: 9, height: spec.bodyScale < 0.9 ? 11 : 15)
+                            .rotationEffect(.degrees(24), anchor: .top)
+                            .offset(x: -4, y: -8)
+                    }
                 }
                 .offset(x: 26, y: -18 + bob * 0.7 + (sitting ? -6 : 0))
 
@@ -734,8 +974,9 @@ private struct DogFigure: View {
                     .offset(x: 17, y: -4 + (sitting ? -4 : 0))
             }
             .frame(width: 90, height: 64)
+            .scaleEffect(spec.bodyScale)
         }
-        .contactShadow(width: 56, opacity: 0.4)
+        .contactShadow(width: 56 * spec.bodyScale, opacity: 0.4)
     }
 
     @ViewBuilder
@@ -751,5 +992,17 @@ private struct DogFigure: View {
             Capsule().fill(furDark).frame(width: 8, height: 14)
                 .offset(x: xOffset, y: 14)
         }
+    }
+}
+
+
+private struct DogEarTriangle: Shape {
+    func path(in rect: CGRect) -> Path {
+        var p = Path()
+        p.move(to: CGPoint(x: rect.midX, y: rect.minY))
+        p.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
+        p.addLine(to: CGPoint(x: rect.minX, y: rect.maxY))
+        p.closeSubpath()
+        return p
     }
 }

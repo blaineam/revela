@@ -1,6 +1,16 @@
 # Changelog
 
 ## 0.3.0 — unreleased · "the lived-in pass"
+- The pet household: dogs come in five breeds (golden retriever, australian
+  shepherd, german shepherd, pug, dalmatian) and cats in five coats (gray
+  tabby, orange tabby, black, siamese, calico). Your first companion is
+  randomized; a new family member is adopted every three developed rolls.
+  Nobody ever leaves — the pack takes turns being "about," re-picked each
+  visit, so a new arrival reads as a welcome, never a replacement.
+- The owner's manual: long-press the REVELA badge on the fridge door. Care
+  instructions, the household register, and quiet toggles to keep dogs or
+  cats out of the studio if you'd rather work alone. Settings, disguised
+  as literature.
 - Decor progression: a fresh studio starts with just a plant and the radio.
   The dog moves in after the first developed roll, knick-knack variety
   expands roll by roll (mug → books & jar → rust mug & framed photos), the

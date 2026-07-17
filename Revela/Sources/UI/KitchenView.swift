@@ -204,9 +204,17 @@ private struct FridgeFloor: View {
     @State private var wallPhoto: (roll: Roll, frame: Frame)?
     @State private var zoomWall: MagnetSelection?
 
+    @ObservedObject private var household = PetHousehold.shared
+    @State private var activeDog: DogBreed?
+    @State private var showManual = false
+
+    private var developedRolls: Int {
+        store.rolls.filter { $0.status == .developed }.count
+    }
+
     /// The studio grows with every roll you develop, up to a point.
     private var growthStage: Int {
-        min(4, store.rolls.filter { $0.status == .developed }.count)
+        min(4, developedRolls)
     }
 
     private var doorOpen: Bool { doorAngle < -90 }
@@ -248,7 +256,8 @@ private struct FridgeFloor: View {
                         .frame(width: 54)
                         .padding(.bottom, 4)
                         .parallax(13)
-                    FridgeBody(doorAngle: $doorAngle, selected: $selected, magnets: magnets)
+                    FridgeBody(doorAngle: $doorAngle, selected: $selected,
+                               magnets: magnets, onManual: { showManual = true })
                         .padding(.horizontal, 8)
                         .parallax(9)
                     if growthStage >= 3 {
@@ -264,16 +273,24 @@ private struct FridgeFloor: View {
                 .padding(.bottom, 40)
             }
 
-            // The house dog moves in after your first developed roll
-            if growthStage >= 1 {
-                RoamingDog(doorAngle: doorAngle)
+            // Whoever's turn it is to be underfoot today
+            if let activeDog {
+                RoamingDog(doorAngle: doorAngle, breed: activeDog)
                     .parallax(15)
             }
         }
         .fullScreenCover(item: $zoomWall) { selection in
             SinglePrintView(roll: selection.roll, frame: selection.frame)
         }
-        .onAppear { dealMagnets() }
+        .onAppear {
+            household.syncWithProgress(developedRolls: developedRolls)
+            activeDog = household.pickDog()
+            dealMagnets()
+        }
+        .onChange(of: household.dogsEnabled) { _, _ in
+            activeDog = household.pickDog()
+        }
+        .sheet(isPresented: $showManual) { ManualView() }
         .sheet(item: $selected) { stock in
             StockDetailView(stock: stock)
                 .presentationDetents([.large])
@@ -338,6 +355,7 @@ private struct FridgeBody: View {
     @Binding var doorAngle: Double
     @Binding var selected: FilmStock?
     let magnets: [(roll: Roll, frame: Frame)]
+    var onManual: () -> Void = {}
 
     @State private var dragging = false
     @State private var sealPopped = false
@@ -511,7 +529,8 @@ private struct FridgeBody: View {
                 .offset(y: -size.height * 0.285)
                 .shadow(color: .black.opacity(0.25), radius: 1, y: 1)
 
-            // Stamped enamel badge: dark lettering, light catching the lower edge
+            // Stamped enamel badge: dark lettering, light catching the lower
+            // edge. Hold it down and the owner's manual falls out.
             Text("REVELA")
                 .font(Theme.display(size.width * 0.085))
                 .foregroundStyle(
@@ -520,6 +539,11 @@ private struct FridgeBody: View {
                 )
                 .shadow(color: .white.opacity(0.5), radius: 0.5, y: 1)
                 .offset(y: -size.height * 0.37)
+                .onLongPressGesture(minimumDuration: 0.6) {
+                    Haptics.shutter()
+                    SoundEngine.shared.play(.envelope, volume: 0.6)
+                    onManual()
+                }
 
             // The user's own prints, pinned with magnets
             if magnets.isEmpty {
@@ -1068,6 +1092,8 @@ private struct ShelfFloor: View {
     @State private var openRoll: Roll?
     @State private var zoomPhoto: MagnetSelection?
     @State private var slots: [ShelfSlot] = []
+    @ObservedObject private var household = PetHousehold.shared
+    @State private var activeCat: CatCoat?
 
     private var growthStage: Int {
         min(4, store.rolls.filter { $0.status == .developed }.count)
@@ -1130,14 +1156,20 @@ private struct ShelfFloor: View {
                 .allowsHitTesting(false)
             }
 
-            // The studio cat, once she's decided you're serious about film.
-            if growthStage >= 3 {
-                RoamingCat()
+            // Whichever cat has claimed the shelves today
+            if let activeCat {
+                RoamingCat(coat: activeCat)
                     .parallax(15)
             }
         }
-        .onAppear { dealSlots() }
+        .onAppear {
+            dealSlots()
+            activeCat = household.pickCat()
+        }
         .onChange(of: shelfRolls.count) { _, _ in dealSlots() }
+        .onChange(of: household.catsEnabled) { _, _ in
+            activeCat = household.pickCat()
+        }
         .fullScreenCover(item: $openRoll) { roll in
             PhotoStackView(roll: roll)
         }
