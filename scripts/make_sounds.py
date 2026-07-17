@@ -428,29 +428,37 @@ def make_rustle():
     return out
 
 
-def make_dog_yip():
-    """A happy little yip: quick pitch-up bark with a breathy edge."""
-    s = silence(0.30)
-    n = int(SR * 0.13)
-    yip = []
+def _bark(f0, dur, strength):
+    """One bark: a buzzy glottal source with falling pitch, shaped through
+    two throat formants, roughened with ~95 Hz amplitude modulation, with a
+    breathy noise onset. This is what separates a dog from a laser."""
+    n = int(SR * dur)
+    raw = []
+    phase = 0.0
     for i in range(n):
         p2 = i / n
-        f = 420 + 480 * p2                      # pitch sweeps up
-        env = math.sin(math.pi * min(1, p2 * 1.3)) ** 1.5
-        v = math.sin(2 * math.pi * f * i / SR)
-        v += 0.5 * math.sin(2 * math.pi * f * 2.1 * i / SR)
-        yip.append(v * env)
-    mix(s, gain(yip, 0.8), 0.0)
-    mix(s, gain(burst(0.09, 600, 2600, 0.03), 0.35), 0.0)   # breath
-    # A tiny second yip, quieter
-    n2 = int(SR * 0.09)
-    yip2 = []
-    for i in range(n2):
-        p2 = i / n2
-        f = 500 + 380 * p2
-        env = math.sin(math.pi * min(1, p2 * 1.3)) ** 1.5
-        yip2.append(math.sin(2 * math.pi * f * i / SR) * env)
-    mix(s, gain(yip2, 0.4), 0.17)
+        f = f0 * (1.0 - 0.34 * p2)              # pitch FALLS through the bark
+        phase += f / SR
+        saw = 2.0 * (phase % 1.0) - 1.0         # harmonically rich source
+        raw.append(saw + random.uniform(-1, 1) * 0.55)
+    # Two formants, like an open "ruh"
+    f1 = bandpass(raw, 550, 1300)
+    f2 = bandpass(raw, 1500, 2500)
+    out = []
+    for i in range(n):
+        p2 = i / n
+        env = min(1.0, i / (SR * 0.004)) * math.exp(-p2 * 5.2)   # snap on, fall fast
+        rough = 0.72 + 0.28 * math.sin(2 * math.pi * 95 * i / SR)
+        out.append((f1[i] + 0.5 * f2[i]) * env * rough * strength)
+    return out
+
+
+def make_dog_yip():
+    """A happy double yip from a small dog."""
+    s = silence(0.42)
+    mix(s, gain(burst(0.03, 900, 3000, 0.008), 0.4), 0.0)     # intake of breath
+    mix(s, _bark(430, 0.16, 1.0), 0.015)
+    mix(s, _bark(485, 0.13, 0.6), 0.21)                        # second, brighter
     return s
 
 
