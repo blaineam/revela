@@ -74,7 +74,14 @@ targets:
         CFBundleDisplayName: Revela
         UILaunchScreen:
           UIColorName: LaunchBackground
+        # iPad multitasking demands all four in the base key (ITMS-90474);
+        # the iPhone-specific override keeps the phone portrait-only.
         UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UISupportedInterfaceOrientations~iphone:
           - UIInterfaceOrientationPortrait
         UISupportedInterfaceOrientations~ipad:
           - UIInterfaceOrientationPortrait
