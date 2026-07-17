@@ -58,7 +58,7 @@ struct ContentView: View {
             #if DEBUG
             if ProcessInfo.processInfo.arguments.contains("-probeGroup") {
                 Text(FileManager.default.containerURL(
-                    forSecurityApplicationGroupIdentifier: "group.blainemiller.revela")?.path ?? "GROUP NIL")
+                    forSecurityApplicationGroupIdentifier: "group.com.blaineam.revela")?.path ?? "GROUP NIL")
                     .font(.system(size: 10)).foregroundStyle(.red)
                     .background(.white).padding(.top, 60)
             }

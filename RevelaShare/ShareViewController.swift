@@ -4,7 +4,7 @@ import UniformTypeIdentifiers
 /// The darkroom's night slot: media shared from any app is dropped into
 /// the App Group inbox; the main app collects it into the Lab on next open.
 final class ShareViewController: UIViewController {
-    private static let groupID = "group.blainemiller.revela"
+    private static let groupID = "group.com.blaineam.revela"
 
     private let card = UIView()
     private let label = UILabel()

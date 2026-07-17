@@ -21,7 +21,7 @@ final class LabRouter: ObservableObject {
     /// negatives dropped at the darkroom's night slot.
     func drainSharedInbox() {
         guard let container = FileManager.default.containerURL(
-            forSecurityApplicationGroupIdentifier: "group.blainemiller.revela") else { return }
+            forSecurityApplicationGroupIdentifier: "group.com.blaineam.revela") else { return }
         let inbox = container.appendingPathComponent("DarkroomInbox", isDirectory: true)
         // Ensure the slot exists — this also materializes the group
         // container the very first time, so the extension always has a home.
