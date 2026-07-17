@@ -1,6 +1,9 @@
 # Changelog
 
 ## 0.2.1 — unreleased
+- Fix film boxes not tappable: the door's tap target sat outside the 3D
+  rotation, so an invisible full-size door still covered the open fridge.
+  The hit area now swings with the door.
 - Fix every frame developing 90° clockwise: CIRAWFilter already applies EXIF
   orientation for ProRAW, so the manual orientation pass double-rotated.
   Orientation is now applied only when the decoded extent proves the decoder

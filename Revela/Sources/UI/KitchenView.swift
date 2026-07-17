@@ -154,18 +154,17 @@ private struct FridgeBody: View {
         DoorFlip(
             angle: doorOpen ? -104 : 0,
             front: ZStack { doorShell(size: size); doorFront(size: size) },
-            back: doorBack(size: size)
+            back: doorBack(size: size),
+            onTap: {
+                doorOpen.toggle()
+                SoundEngine.shared.play(doorOpen ? .fridgeOpen : .fridgeClose)
+                Haptics.advance()
+            }
         )
         .animation(.spring(duration: 0.7, bounce: 0.24), value: doorOpen)
         .compositingGroup()
         .shadow(color: .black.opacity(doorOpen ? 0.55 : 0.3),
                 radius: doorOpen ? 18 : 6, x: doorOpen ? 26 : 3, y: 6)
-        .contentShape(RoundedRectangle(cornerRadius: 22))
-        .onTapGesture {
-            doorOpen.toggle()
-            SoundEngine.shared.play(doorOpen ? .fridgeOpen : .fridgeClose)
-            Haptics.advance()
-        }
     }
 
     private func doorShell(size: CGSize) -> some View {
@@ -283,6 +282,7 @@ private struct DoorFlip<Front: View, Back: View>: View, Animatable {
     var angle: Double        // 0 = closed … -104 = open
     let front: Front
     let back: Back
+    let onTap: () -> Void
 
     var animatableData: Double {
         get { angle }
@@ -294,6 +294,10 @@ private struct DoorFlip<Front: View, Back: View>: View, Animatable {
             front.opacity(angle > -90 ? 1 : 0)
             back.opacity(angle <= -90 ? 1 : 0)
         }
+        // Hit area and tap live INSIDE the rotation, so when the door swings
+        // open its tap target swings away too — leaving the shelves tappable.
+        .contentShape(RoundedRectangle(cornerRadius: 22))
+        .onTapGesture(perform: onTap)
         .rotation3DEffect(
             .degrees(angle),
             axis: (x: 0, y: 1, z: 0),
