@@ -452,8 +452,9 @@ struct RoamingDog: View {
                 .scaleEffect(x: facingRight ? 1 : -1)
                 .offset(y: hop ? -14 : 0)
                 .position(x: x, y: geo.size.height - 58)
-                .contentShape(Rectangle().inset(by: -12))
-                .onTapGesture { pet() }
+                // Hit area hugs the dog so he never shields the fridge door.
+                .contentShape(Rectangle().inset(by: 10))
+                .onTapGesture { pet(width: geo.size.width) }
                 .task { await roam(width: geo.size.width) }
                 .onChange(of: doorAngle) { _, angle in
                     fleeIfNeeded(angle: angle, width: geo.size.width)
@@ -462,12 +463,19 @@ struct RoamingDog: View {
         .allowsHitTesting(true)
     }
 
-    private func pet() {
+    private func pet(width: CGFloat) {
         SoundEngine.shared.play(.dogYip)
         Haptics.advance()
         withAnimation(.spring(duration: 0.22, bounce: 0.6)) { hop = true }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.22) {
             withAnimation(.spring(duration: 0.3, bounce: 0.4)) { hop = false }
+        }
+        // A pet is also a polite "excuse me" — he trots a few steps on.
+        guard !fleeing else { return }
+        Task {
+            try? await Task.sleep(for: .seconds(0.35))
+            let step: CGFloat = 130 * (x > width / 2 ? -1 : 1)
+            await walk(to: min(width - 60, max(60, x + step)), speed: 90)
         }
     }
 
@@ -492,8 +500,8 @@ struct RoamingDog: View {
             }
 
             var target = CGFloat.random(in: 60...(width - 60))
-            if doorAngle < -30 {
-                // Door's open — stay out of its swing.
+            if doorAngle < -12 {
+                // Door's moving — stay out of its swing.
                 target = max(target, width * 0.62)
             }
             await walk(to: target, speed: 42)
@@ -513,7 +521,7 @@ struct RoamingDog: View {
     }
 
     private func fleeIfNeeded(angle: Double, width: CGFloat) {
-        guard angle < -30, x < width * 0.58, !fleeing else { return }
+        guard angle < -12, x < width * 0.58, !fleeing else { return }
         fleeing = true
         SoundEngine.shared.play(.dogJingle, volume: 0.5)
         Task {
@@ -621,7 +629,7 @@ struct RoamingCat: View {
                 .scaleEffect(x: facingRight ? 1 : -1)
                 .offset(y: hop ? -10 : 0)
                 .position(x: x, y: geo.size.height - 56)
-                .contentShape(Rectangle().inset(by: -12))
+                .contentShape(Rectangle().inset(by: 10))
                 .onTapGesture { pet() }
                 .task { await roam(width: geo.size.width) }
         }
@@ -718,12 +726,13 @@ private struct CatFigure: View {
             let tailSway = sin(t * (walking ? 5 : 1.6)) * (sitting ? 24 : 14)
 
             ZStack {
-                // The tail: long, expressive, always moving a little
+                // The tail: long, expressive, always moving a little —
+                // rooted at the rump
                 Capsule()
                     .fill(furDark)
                     .frame(width: 4.5, height: 26)
-                    .rotationEffect(.degrees(-30 + tailSway), anchor: .bottom)
-                    .offset(x: -26, y: -22 + bob)
+                    .rotationEffect(.degrees(-34 + tailSway), anchor: .bottom)
+                    .offset(x: -18, y: -15 + bob + (sitting ? -4 : 0))
 
                 if !sitting {
                     legPair(swing: -legSwing, xOffset: -14)
@@ -879,15 +888,16 @@ private struct DogFigure: View {
                     Circle()
                         .trim(from: 0.05, to: 0.72)
                         .stroke(furDark, style: StrokeStyle(lineWidth: 5, lineCap: .round))
-                        .frame(width: 14, height: 14)
+                        .frame(width: 13, height: 13)
                         .rotationEffect(.degrees(wag * 0.4))
-                        .offset(x: -26, y: -24 + bob)
+                        .offset(x: -21, y: -16 + bob)
                 } else {
+                    // Rooted just inside the rump so it reads as attached
                     Capsule()
                         .fill(furDark)
                         .frame(width: spec.featheredTail ? 7 : 5, height: spec.featheredTail ? 24 : 20)
-                        .rotationEffect(.degrees(-38 + wag), anchor: .bottom)
-                        .offset(x: -30, y: -20 + bob)
+                        .rotationEffect(.degrees(-42 + wag), anchor: .bottom)
+                        .offset(x: -22, y: -14 + bob + (sitting ? -3 : 0))
                 }
 
                 // Back legs
@@ -959,19 +969,18 @@ private struct DogFigure: View {
                             .rotationEffect(.degrees(24), anchor: .top)
                             .offset(x: -4, y: -8)
                     }
+                    // Collar with tag, hugging the neck
+                    Capsule()
+                        .fill(Theme.stopBath)
+                        .frame(width: 13, height: 4.4)
+                        .rotationEffect(.degrees(-26))
+                        .offset(x: -7, y: 9)
+                    Circle()
+                        .fill(Color(red: 0.95, green: 0.8, blue: 0.4))
+                        .frame(width: 4, height: 4)
+                        .offset(x: -9, y: 13)
                 }
                 .offset(x: 26, y: -18 + bob * 0.7 + (sitting ? -6 : 0))
-
-                // Collar with tag
-                Capsule()
-                    .fill(Theme.stopBath)
-                    .frame(width: 12, height: 4)
-                    .rotationEffect(.degrees(-18))
-                    .offset(x: 19, y: -8 + (sitting ? -4 : 0))
-                Circle()
-                    .fill(Color(red: 0.95, green: 0.8, blue: 0.4))
-                    .frame(width: 4, height: 4)
-                    .offset(x: 17, y: -4 + (sitting ? -4 : 0))
             }
             .frame(width: 90, height: 64)
             .scaleEffect(spec.bodyScale)
