@@ -429,24 +429,26 @@ def make_book_open():
 
 
 def make_foil_tear():
-    """Foil giving way: a snap to start, then a rip that jerks across in
-    three pulls, crackle densening the whole way."""
-    dur = 0.7
+    """Foil giving way, the SATISFYING kind: a soft notch-pop, then a
+    rounded crinkle that swells across three gentle pulls. Mid-band and
+    smooth — no hissy top end, no startle."""
+    dur = 0.65
     n = int(SR * dur)
-    base = bandpass(noise(dur), 1500, 8500)
+    base = bandpass(noise(dur), 900, 4200)
     out = []
     for i in range(n):
         p = i / n
-        # crackle: dense micro-bursts that intensify through the tear
-        crackle = 1.0 if (i * 7919) % 97 < (24 + 60 * p) else 0.2
-        # three distinct pulls — nobody tears foil in one smooth draw
-        jerk = 1.0 + 0.9 * math.exp(-((p % 0.34) / 0.05) ** 2)
-        env = math.sin(math.pi * min(1, p * 1.1)) ** 0.7
-        out.append(base[i] * crackle * jerk * env)
-    # the initial snap of the notch giving way
-    snap = bandpass(noise(0.03), 2500, 9000)
+        # crinkle: micro-bursts, but the "off" floor is high enough that
+        # the texture reads as paper-soft rather than static
+        crinkle = 1.0 if (i * 7919) % 97 < (30 + 40 * p) else 0.45
+        # three pulls, wide and gentle — a swell, not a jerk
+        pull = 1.0 + 0.35 * math.exp(-((p % 0.34 - 0.1) / 0.11) ** 2)
+        env = math.sin(math.pi * min(1, p * 1.05)) ** 1.2
+        out.append(base[i] * crinkle * pull * env)
+    # the notch giving way: a soft, rounded pop
+    snap = bandpass(noise(0.025), 1200, 3800)
     for i, v in enumerate(snap):
-        out[i] += v * (1 - i / len(snap)) * 1.6
+        out[i] += v * (1 - i / len(snap)) * 0.55
     return out
 
 

@@ -1,6 +1,11 @@
 # Changelog
 
 ## 1.0.0 — unreleased · "the lab pass"
+- The foil tear is satisfying now — a soft notch-pop and a rounded,
+  paper-crinkle rip in three gentle pulls, no hissy top end.
+- The in-app projection screen stays hung through the whole show, exactly
+  like the mirrored screen: dusk-gray fabric before the lamp lights, and
+  only the picture blinks between slides — the sheet never goes black.
 - Long movie reels no longer crash the app: reels record at 1080p instead
   of the photo preset's near-photo-resolution video, every developed frame
   releases its buffers with its iteration, and the developer writes to a

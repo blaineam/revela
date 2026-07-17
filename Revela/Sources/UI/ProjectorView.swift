@@ -73,10 +73,10 @@ struct ProjectorView: View {
                 // furniture — the couch is scenery, never a control cover.
                 VStack(spacing: 0) {
                     Spacer(minLength: geo.size.height * 0.05)
+                    // The sheet hangs there whether the lamp is lit or not —
+                    // only the PICTURE blinks during a slide change (same
+                    // physics as the external screen).
                     slide
-                        .opacity(lampDip ? 0 : 1)
-                        .opacity(projectorOn ? 1 : 0)
-                        .scaleEffect(projectorOn ? 1 : 0.97)
                         .animation(.easeOut(duration: 0.5), value: projectorOn)
                     Spacer()
                     if projection.externalConnected {
@@ -179,11 +179,19 @@ struct ProjectorView: View {
     }
 
     private var slide: some View {
-        // The pull-down screen; the image lives strictly INSIDE its window
-        // (portrait frames letterbox, like real mounted slides).
+        // The pull-down screen: ALWAYS hanging there, dimmer before the
+        // lamp lights; the image lives strictly INSIDE its window
+        // (portrait frames letterbox, like real mounted slides) and is the
+        // only thing that blinks during a slide change.
         RoundedRectangle(cornerRadius: 8)
             .fill(Color(red: 0.93, green: 0.91, blue: 0.86))
             .aspectRatio(1.35, contentMode: .fit)
+            .overlay {
+                // Unlit sheet reads as dusk-gray fabric, not glowing paper.
+                RoundedRectangle(cornerRadius: 8)
+                    .fill(.black.opacity(projectorOn ? 0 : 0.45))
+                    .animation(.easeOut(duration: 0.5), value: projectorOn)
+            }
             .overlay {
                 GeometryReader { win in
                     Group {
@@ -203,15 +211,19 @@ struct ProjectorView: View {
                 }
                 .clipShape(RoundedRectangle(cornerRadius: 2))
                 .padding(26)
+                .opacity(projectorOn && !lampDip ? 1 : 0)
+                .animation(.linear(duration: 0.12), value: lampDip)
             }
             .overlay(alignment: .bottomTrailing) {
                 Text("\(roll.stock.name) · \(index + 1)")
                     .font(Theme.edge(9))
                     .foregroundStyle(Color(white: 0.45))
                     .padding(8)
+                    .opacity(projectorOn ? 1 : 0)
             }
             .padding(.horizontal, 14)
-            .shadow(color: Color(red: 1, green: 0.9, blue: 0.7).opacity(0.25), radius: 40)
+            .shadow(color: Color(red: 1, green: 0.9, blue: 0.7)
+                .opacity(projectorOn ? 0.25 : 0), radius: 40)
     }
 
     private var controls: some View {
