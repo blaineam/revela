@@ -50,14 +50,21 @@ https://wemiller.com/
 https://wemiller.com/privacy/
 
 ## review_notes
-Revela is a film-camera experience. Quick tour for review:
+Revela is a skeuomorphic film-camera experience: users load virtual film rolls, shoot without previews (optionally), wait real develop times, and open their photographs like mail. Everything is on-device: no accounts, no sign-in, no server components, no ads, no purchases beyond the paid download, no analytics or tracking of any kind.
 
-1. The app opens in a studio room with a mint fridge. Tap the fridge door to open it, tap any film box, then LOAD IT — a loading animation plays and you land behind the viewfinder.
-2. Shoot a few frames with the shutter button (in Honest Mode you must pull the wind lever between shots — that's the point). For the fastest path, load a roll in Casual mode with a small capacity (12) and Rush service (1 hour).
-3. When the roll is done (or via early rewind), it's mailed to the "lab." Rush develops in 1 hour; the roll then appears as an envelope on the shelf floor (swipe up from the fridge room). Opening the envelope reveals the developed photographs, which are also saved to the Photos library.
-4. Camera, microphone (for movie reels), and Photos permissions are all exercised in that flow.
+FASTEST REVIEW PATH (about 3 minutes plus a 1-hour develop wait, or none — see step 4):
+1. THE STUDIO: the app opens in a room with a mint refrigerator. Tap the fridge — the door swings open showing film boxes. Tap any box.
+2. LOADING: on the box's back, switch "Honest roll" OFF (casual mode gives a live preview and no ritual friction), choose 12 exposures and "Rush · 1 hour," then tap "Tear the foil · load the camera." A loading animation plays and you land behind the viewfinder. Camera permission is requested here.
+3. SHOOTING: the shutter button takes stills (an iris closes over the finder). The bolt icon cycles flash off/auto/on. HOLDING the shutter records a motion scene — microphone permission is requested only if the roll was loaded with "Mic · vinyl" sound. In Honest Mode a wind lever must be pulled between shots and there is NO preview — that friction is the product's core concept, not a defect.
+4. DEVELOP + REVEAL: tap STUDIO, then the fridge-room's rewind path (or shoot all 12). A desk animation mails the roll to the "lab." A Rush roll is ready after a real 1-hour wait (a local notification fires). NOTE FOR REVIEW: waits are real by design; to see the reveal without waiting, background and reopen the app after the ready time, or review the already-developed content flow below.
+5. THE SHELF: swipe up from the fridge room. Waiting rolls show as an hourglass or desk calendar; arrived rolls are envelopes — tap, flip, pull the seal, and the prints slide out. Prints are also saved to a "Revela" album in the Photos library (this delivery is optional; toggle in the owner's manual, the booklet on top of the fridge). Photos add/readWrite permission is requested at delivery.
+6. PROJECTOR: from an open box of prints, the TV icon opens a home-theater scene; AirPlay works via Screen Mirroring (the app provides an external-display scene) and the in-app route button carries reel audio.
+7. THE LAB (progression feature): after three rolls have been developed, a darkroom appears at the end of the fridge hall where users can develop photos from their own library into any film stock. This is deliberately locked at first launch — it is earned through use.
+8. PHOTOS-AS-ARCHIVE: every delivered print embeds its roll/frame identity in its own EXIF metadata; "Restore boxes from Photos" in the owner's manual rebuilds the shelf from the Revela album (e.g., on a new device).
 
-There are no accounts, no server components, and no purchases beyond the paid download. All processing is on-device.
+PERMISSIONS SUMMARY: Camera (shooting), Microphone (only for reels with sound enabled), Photos add+readWrite (optional print delivery, album management, deletion sync, and restore). Notifications (optional, reveal-day alert).
+
+The film stocks are original creations ("Chrome 25," "Sungold 200," etc.) — no third-party trademarks. All sounds are procedurally synthesized originals. Sample photography in screenshots is the developer's own.
 
 ## review_first_name
 Blaine

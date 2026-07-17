@@ -144,6 +144,14 @@ struct CameraView: View {
 
     private var finderSection: some View {
         ZStack {
+            #if targetEnvironment(simulator)
+            // The simulator has no sensor: stand in a believable scene so
+            // screenshot renders (Monkr) show a working finder.
+            Image("FinderDemo")
+                .resizable()
+                .scaledToFill()
+                .allowsHitTesting(false)
+            #else
             if camera.isAuthorized {
                 ViewfinderView(controller: camera)
             } else {
@@ -155,6 +163,7 @@ struct CameraView: View {
                         .foregroundStyle(Theme.silver)
                 }
             }
+            #endif
 
             // The shutter closes over the FINDER, like a shutter would —
             // an iris of blades, not a blackout.
