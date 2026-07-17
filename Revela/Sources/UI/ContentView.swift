@@ -43,10 +43,23 @@ struct ContentView: View {
             EnvelopeRevealView(roll: roll, onOpened: {})
         }
         #endif
+        .overlay(alignment: .top) {
+            #if DEBUG
+            if ProcessInfo.processInfo.arguments.contains("-probeGroup") {
+                Text(FileManager.default.containerURL(
+                    forSecurityApplicationGroupIdentifier: "group.blainemiller.revela")?.path ?? "GROUP NIL")
+                    .font(.system(size: 10)).foregroundStyle(.red)
+                    .background(.white).padding(.top, 60)
+            }
+            #endif
+        }
         .onAppear {
             // The camera session waits for the camera screen — no early
             // permission prompt, no hot sensor in the kitchen.
             SoundEngine.shared.prepare()
+            // Anything the share extension dropped off overnight comes in
+            // with us (scenePhase onChange misses the LAUNCH transition).
+            LabRouter.shared.drainSharedInbox()
             // Resize freely on iPad — any aspect ratio above a sane floor.
             for scene in UIApplication.shared.connectedScenes {
                 (scene as? UIWindowScene)?.sizeRestrictions?.minimumSize =

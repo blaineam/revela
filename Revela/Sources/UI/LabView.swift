@@ -16,6 +16,28 @@ final class LabRouter: ObservableObject {
         handedIn.append(data)
         isOpen = true
     }
+
+    /// Collect anything the share extension left in the App Group inbox —
+    /// negatives dropped at the darkroom's night slot.
+    func drainSharedInbox() {
+        guard let container = FileManager.default.containerURL(
+            forSecurityApplicationGroupIdentifier: "group.blainemiller.revela") else { return }
+        let inbox = container.appendingPathComponent("DarkroomInbox", isDirectory: true)
+        // Ensure the slot exists — this also materializes the group
+        // container the very first time, so the extension always has a home.
+        try? FileManager.default.createDirectory(at: inbox, withIntermediateDirectories: true)
+        guard let files = try? FileManager.default.contentsOfDirectory(
+            at: inbox, includingPropertiesForKeys: nil), !files.isEmpty else { return }
+        var found = false
+        for file in files.sorted(by: { $0.lastPathComponent < $1.lastPathComponent }) {
+            if let data = try? Data(contentsOf: file) {
+                handedIn.append(data)
+                found = true
+            }
+            try? FileManager.default.removeItem(at: file)
+        }
+        if found { isOpen = true }
+    }
 }
 
 /// The Lab: a real darkroom with a real bench. Safelight overhead, chemistry

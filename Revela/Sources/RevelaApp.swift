@@ -17,6 +17,7 @@ struct RevelaApp: App {
                         store.developIfReady()
                         ParallaxMotion.shared.resume()
                         SoundEngine.shared.resumeAllLoops()
+                        LabRouter.shared.drainSharedInbox()
                     default:
                         ParallaxMotion.shared.pause()
                         SoundEngine.shared.pauseAllLoops()
