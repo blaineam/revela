@@ -12,8 +12,14 @@ struct RevelaApp: App {
                 .environmentObject(store)
                 .preferredColorScheme(.dark)
                 .onChange(of: scenePhase) { _, phase in
-                    if phase == .active {
+                    switch phase {
+                    case .active:
                         store.developIfReady()
+                        ParallaxMotion.shared.resume()
+                        SoundEngine.shared.resumeAllLoops()
+                    default:
+                        ParallaxMotion.shared.pause()
+                        SoundEngine.shared.pauseAllLoops()
                     }
                 }
                 .onOpenURL { url in

@@ -89,6 +89,15 @@ final class SoundEngine {
         }
     }
 
+    /// Background = quiet: no ambient radio or fan burning the session.
+    func pauseAllLoops() {
+        for player in loopers.values { player.pause() }
+    }
+
+    func resumeAllLoops() {
+        for player in loopers.values { player.play() }
+    }
+
     func stopLoop(_ sound: Sound) {
         queue.async { [self] in
             loopers[sound]?.stop()

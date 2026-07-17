@@ -1,6 +1,32 @@
 # Changelog
 
 ## 0.4.0 — unreleased · "the lab pass"
+- Believable depth, for real this time: a proper cabinet-projection
+  extrusion (bright top plane, darker side plane, hard corner edges) under
+  the fridge, the film boxes, and the print shoeboxes — no more shell smears.
+- Film boxes are PORTRAIT now, proportioned like a real 35mm box: brand
+  band, big ISO, film-type line, "135 · 36 EXP" footer. The same box (not a
+  stand-in) appears at desk scale in the loading ritual.
+- The canister is a canister: crimped lips top and bottom, spool stem,
+  wrapped label with cylinder shading — sized honestly against the camera
+  back, and the fridge-door racks hold real mini canisters.
+- Shelf items finally SIT ON the shelves: rows render over the plank's top
+  surface and captions paint onto the shelf edge like little labels.
+- Pets: far-side legs and ears are present and opaque (shadow-toned, never
+  translucent), sitting tails lie on the ground (the dog's sweeps out
+  behind, the cat's wraps around the front paws), the collar tag hangs
+  snug off the LOW end of the band, and far ears tuck behind the crown.
+- The lab is earned: the darkroom end of the hall (door, neon script, red
+  glow) appears only after three rolls have come home — and stays.
+- The lab door stands on the floor line instead of floating mid-wall.
+- Wall clock, calendar, and framed prints moved up the wall, clear of the
+  fridge; the owner's manual is now a stapled booklet lying on top of the
+  fridge (tap it) — the long-press badge still works.
+- Battery: device-motion parallax stops whenever the room isn't on screen
+  (camera up or app backgrounded) and ambient loops pause in the
+  background, so an afternoon in the studio doesn't cost an afternoon of
+  battery.
+- Prep for release: bundle ID registered, App Store metadata drafted.
 - The hall got longer: the lab now lives at its own end of the room —
   swipe toward the red glow on the left (or tap the neon script above the
   fridge) and the page carries you there; tap the door and it zooms in

@@ -7,6 +7,7 @@ struct ContentView: View {
     @StateObject private var camera = CameraController()
     @ObservedObject private var lab = LabRouter.shared
     @State private var showPetShowcase = false
+    @State private var showPropShowcase = false
     @State private var envelopeDemo: Roll?
 
     var body: some View {
@@ -20,6 +21,11 @@ struct ContentView: View {
             }
         }
         .animation(.easeInOut(duration: 0.35), value: store.currentRoll?.id)
+        .onChange(of: store.currentRoll?.id) { _, rollID in
+            // Behind the finder the room is gone — stop paying for its motion.
+            if rollID == nil { ParallaxMotion.shared.resume() }
+            else { ParallaxMotion.shared.pause() }
+        }
         .fullScreenCover(item: $store.mailOffRoll) { roll in
             DropOffView(roll: roll)
         }
@@ -29,6 +35,9 @@ struct ContentView: View {
         #if DEBUG
         .fullScreenCover(isPresented: $showPetShowcase) {
             PetShowcaseView()
+        }
+        .fullScreenCover(isPresented: $showPropShowcase) {
+            PropShowcaseView()
         }
         .fullScreenCover(item: $envelopeDemo) { roll in
             EnvelopeRevealView(roll: roll, onOpened: {})
@@ -41,6 +50,9 @@ struct ContentView: View {
             #if DEBUG
             if ProcessInfo.processInfo.arguments.contains("-showPets") {
                 showPetShowcase = true
+            }
+            if ProcessInfo.processInfo.arguments.contains("-showProps") {
+                showPropShowcase = true
             }
             if ProcessInfo.processInfo.arguments.contains("-showDropOff") {
                 var demo = Roll.new(stock: FilmStock.catalog[4], capacity: 24,

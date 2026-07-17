@@ -28,22 +28,10 @@ struct EnvelopeRevealView: View {
             VStack(spacing: 26) {
                 Spacer()
 
-                ZStack {
-                    envelope
-                        .rotation3DEffect(.degrees(flipDegrees), axis: (x: 0, y: 1, z: 0),
-                                          perspective: 0.3)
-
-                    // The prints emerge FROM the V opening, in front of the
-                    // opened flap — like pulling them from a real envelope.
-                    if stage == .open {
-                        printsPeek
-                            .offset(y: printsOut ? -h * 0.9 : -6)
-                            .opacity(printsOut ? 1 : 0)
-                            .zIndex(3)
-                            .onTapGesture { takeThem() }
-                    }
-                }
-                .frame(width: w, height: h + 130)
+                envelope
+                    .rotation3DEffect(.degrees(flipDegrees), axis: (x: 0, y: 1, z: 0),
+                                      perspective: 0.3)
+                    .frame(width: w, height: h + 130)
 
                 Text(caption)
                     .font(Theme.edge(13))
@@ -136,25 +124,37 @@ struct EnvelopeRevealView: View {
                 .fill(Color(red: 0.62, green: 0.55, blue: 0.44))
                 .frame(width: w, height: h)
 
+            // The opened top flap hangs above; prints ride OVER it…
+            flap
+
+            // …because they come up out of the pocket: below the V they're
+            // hidden behind the folded flaps, above it they're in the light.
+            if stage == .open {
+                printsPeek
+                    // The whole back face is mirrored; un-mirror the prints
+                    .scaleEffect(x: -1)
+                    .offset(y: printsOut ? -h * 0.62 : h * 0.24)
+                    .onTapGesture { takeThem() }
+            }
+
             // The three folded flaps of a real envelope back:
             // left, right, then bottom over them.
             SideFlap(leading: true)
                 .fill(paper)
                 .overlay(SideFlap(leading: true).stroke(.black.opacity(0.14), lineWidth: 1))
                 .frame(width: w, height: h)
+                .allowsHitTesting(false)
             SideFlap(leading: false)
                 .fill(paper)
                 .overlay(SideFlap(leading: false).stroke(.black.opacity(0.14), lineWidth: 1))
                 .frame(width: w, height: h)
+                .allowsHitTesting(false)
             BottomFlap()
                 .fill(paper)
                 .overlay(BottomFlap().stroke(.black.opacity(0.14), lineWidth: 1))
                 .frame(width: w, height: h)
-
-            // The top flap, swinging on its fold
-            flap
+                .allowsHitTesting(false)
         }
-        .clipShape(RoundedRectangle(cornerRadius: 6))
         .shadow(color: .black.opacity(0.5), radius: 14, y: 8)
     }
 

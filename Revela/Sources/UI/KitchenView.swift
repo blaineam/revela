@@ -271,15 +271,26 @@ private struct FridgeFloor: View {
 
     private var doorOpen: Bool { doorAngle < -90 }
 
+    /// The darkroom is EARNED: it appears down the hall only once a few
+    /// rolls have come home.
+    private var labUnlocked: Bool {
+        developedRolls >= 3 || UserDefaults.standard.bool(forKey: "labUnlockedOnce")
+    }
+
     @State private var hallIndex = 1   // 0 = the lab end, 1 = the fridge
 
     var body: some View {
         TabView(selection: $hallIndex) {
-            labEnd.tag(0)
+            if labUnlocked {
+                labEnd.tag(0)
+            }
             fridgeEnd.tag(1)
         }
         .tabViewStyle(.page(indexDisplayMode: .never))
         .ignoresSafeArea()
+        .onChange(of: labUnlocked) { _, unlocked in
+            if unlocked { UserDefaults.standard.set(true, forKey: "labUnlockedOnce") }
+        }
         #if DEBUG
         .onAppear {
             if ProcessInfo.processInfo.arguments.contains("-showLabHall") {
@@ -291,20 +302,23 @@ private struct FridgeFloor: View {
 
     /// The end of the hall with the darkroom door — nothing else near it.
     private var labEnd: some View {
-        ZStack {
-            RoomBackground(lampGlow: false)
-            RadialGradient(colors: [Color(red: 0.8, green: 0.12, blue: 0.08).opacity(0.22), .clear],
-                           center: .init(x: 0.5, y: 0.5), startRadius: 30, endRadius: 420)
-                .ignoresSafeArea()
-            VStack(spacing: 26) {
-                Spacer()
+        GeometryReader { geo in
+            let floorTop = geo.size.height * 0.82
+            let doorHeight = 170.0 * 2.1
+            ZStack {
+                RoomBackground(lampGlow: false)
+                RadialGradient(colors: [Color(red: 0.8, green: 0.12, blue: 0.08).opacity(0.22), .clear],
+                               center: .init(x: 0.5, y: 0.42), startRadius: 30, endRadius: 420)
+                    .ignoresSafeArea()
+                // The door stands ON the floor line, like a door does.
                 LabDoor()
-                    .scaleEffect(1.9)
-                Spacer()
+                    .scaleEffect(2.1)
+                    .position(x: geo.size.width / 2,
+                              y: floorTop - doorHeight / 2 + 6)
                 Text("swipe back for the fridge  ▸")
                     .font(Theme.edge(10))
                     .foregroundStyle(Theme.silver.opacity(0.6))
-                    .padding(.bottom, 90)
+                    .position(x: geo.size.width / 2, y: floorTop + (geo.size.height - floorTop) * 0.55)
             }
         }
     }
@@ -316,14 +330,14 @@ private struct FridgeFloor: View {
             // Wall furniture, drifting a touch slower than the fridge
             GeometryReader { geo in
                 WallClock()
-                    .position(x: geo.size.width * 0.82, y: geo.size.height * 0.20)
+                    .position(x: geo.size.width * 0.84, y: geo.size.height * 0.145)
                 CalendarPad()
                     .onTapGesture {
                         Haptics.detent()
                         SoundEngine.shared.play(.photoFlip, volume: 0.4)
                         showCalendar = true
                     }
-                    .position(x: geo.size.width * 0.46, y: geo.size.height * 0.215)
+                    .position(x: geo.size.width * 0.46, y: geo.size.height * 0.15)
                 Group {
                     if let wall = wallPhoto {
                         FramedUserPhoto(roll: wall.roll, frame: wall.frame, maxSide: 66) {
@@ -334,14 +348,14 @@ private struct FridgeFloor: View {
                         FramedMiniPrint()
                     }
                 }
-                .position(x: geo.size.width * 0.14, y: geo.size.height * 0.22)
+                .position(x: geo.size.width * 0.13, y: geo.size.height * 0.155)
                 if let second = wallPhoto2 {
                     FramedUserPhoto(roll: second.roll, frame: second.frame, maxSide: 52) {
                         PickupRouter.shared.selection = MagnetSelection(
                             roll: second.roll, frame: second.frame, framed: true)
                     }
                     .rotationEffect(.degrees(-2))
-                    .position(x: geo.size.width * 0.31, y: geo.size.height * 0.145)
+                    .position(x: geo.size.width * 0.29, y: geo.size.height * 0.085)
                 }
             }
             .parallax(4)
@@ -373,21 +387,23 @@ private struct FridgeFloor: View {
             }
 
             // The red glow bleeding in from the lab end of the hall
-            HStack {
-                LinearGradient(colors: [Color(red: 0.85, green: 0.15, blue: 0.10).opacity(0.5), .clear],
-                               startPoint: .leading, endPoint: .trailing)
-                    .frame(width: 26)
-                    .ignoresSafeArea()
-                Spacer()
-            }
-            .allowsHitTesting(false)
-
-            // The neon sign on the wall above the fridge points the way
-            GeometryReader { geo in
-                NeonLabSign {
-                    withAnimation(.spring(duration: 0.6)) { hallIndex = 0 }
+            if labUnlocked {
+                HStack {
+                    LinearGradient(colors: [Color(red: 0.85, green: 0.15, blue: 0.10).opacity(0.5), .clear],
+                                   startPoint: .leading, endPoint: .trailing)
+                        .frame(width: 26)
+                        .ignoresSafeArea()
+                    Spacer()
                 }
-                .position(x: geo.size.width * 0.5, y: geo.size.height * 0.055)
+                .allowsHitTesting(false)
+
+                // The neon sign on the wall above the fridge points the way
+                GeometryReader { geo in
+                    NeonLabSign {
+                        withAnimation(.spring(duration: 0.6)) { hallIndex = 0 }
+                    }
+                    .position(x: geo.size.width * 0.5, y: geo.size.height * 0.055)
+                }
             }
 
             // Whoever's turn it is to be underfoot today
@@ -490,7 +506,7 @@ private struct NeonLabSign: View {
 
 /// The darkroom door itself: tap it and you walk through — the doorway
 /// swells, the light dies, and the lab receives you.
-private struct LabDoor: View {
+struct LabDoor: View {
     @State private var flicker = false
     @State private var entering = false
 
@@ -715,6 +731,15 @@ private struct FridgeBody: View {
                 interior(size: geo.size)
                 door(size: geo.size)
             }
+            // The owner's manual lives on top of the fridge, like manuals do.
+            .overlay(alignment: .topLeading) {
+                ManualBooklet {
+                    Haptics.detent()
+                    SoundEngine.shared.play(.envelope, volume: 0.6)
+                    onManual()
+                }
+                .offset(x: geo.size.width * 0.16, y: -21)
+            }
         }
         .aspectRatio(0.62, contentMode: .fit)
         .frame(maxWidth: 316)
@@ -724,24 +749,24 @@ private struct FridgeBody: View {
     /// interpolated shells between front and back, so the extrusion hugs
     /// the rounded corners with no crevice gaps (the Tilebreak trick).
     private func cabinetDepth(size: CGSize) -> some View {
-        ZStack {
-            ForEach(1...10, id: \.self) { layer in
-                let t = CGFloat(layer) / 10
-                RoundedRectangle(cornerRadius: 22)
-                    .fill(Color(red: 0.44, green: 0.55, blue: 0.48))
-                    .offset(x: 13 * t, y: -11 * t)
-            }
-            // Light catching the whole top edge of the extrusion
-            RoundedRectangle(cornerRadius: 22)
-                .stroke(Color(red: 0.88, green: 0.95, blue: 0.90).opacity(0.85),
-                        lineWidth: 2)
-                .offset(x: 13, y: -11)
-                .mask {
-                    Rectangle().frame(height: 60)
-                        .frame(maxHeight: .infinity, alignment: .top)
-                        .offset(y: -22)
-                }
+        // A real cabinet: a bright top plane, a darker right side plane,
+        // and hard corner edges — not a smear of shells.
+        let depth = CGSize(width: 13, height: -11)
+        return ZStack(alignment: .bottomLeading) {
+            ExtrusionBand(radius: 22, depth: depth, fromAngle: 230, toAngle: 322)
+                .fill(LinearGradient(colors: [Color(red: 0.84, green: 0.92, blue: 0.87),
+                                              Color(red: 0.74, green: 0.84, blue: 0.78)],
+                                     startPoint: .top, endPoint: .bottom))
+            ExtrusionBand(radius: 22, depth: depth, fromAngle: 322, toAngle: 410)
+                .fill(LinearGradient(colors: [Color(red: 0.47, green: 0.58, blue: 0.51),
+                                              Color(red: 0.38, green: 0.48, blue: 0.42)],
+                                     startPoint: .top, endPoint: .bottom))
+            ExtrusionEdges(radius: 22, depth: depth, angles: [230, 322, 410])
+                .stroke(.black.opacity(0.16), lineWidth: 0.8)
         }
+        .frame(width: size.width + depth.width,
+               height: size.height + depth.height.magnitude)
+        .offset(x: depth.width / 2, y: depth.height / 2)
     }
 
     private func interior(size: CGSize) -> some View {
@@ -1018,12 +1043,11 @@ private struct FridgeBody: View {
     private func doorRack(size: CGSize) -> some View {
         VStack(spacing: -7) {
             HStack(spacing: 12) {
-                ForEach(0..<3, id: \.self) { _ in
+                ForEach(0..<3, id: \.self) { i in
                     // Spare 35mm canisters riding in the door
-                    RoundedRectangle(cornerRadius: 4)
-                        .fill(LinearGradient(colors: [Color(white: 0.35), Color(white: 0.75), Color(white: 0.3)],
-                                             startPoint: .leading, endPoint: .trailing))
-                        .frame(width: 20, height: 30)
+                    CanisterTopDown(stock: FilmStock.catalog[(i * 5) % FilmStock.catalog.count])
+                        .scaleEffect(0.42)
+                        .frame(width: 22, height: 36)
                 }
             }
             RoundedRectangle(cornerRadius: 3)
@@ -1235,65 +1259,69 @@ private struct PolaroidMagnet: View {
 /// offset up-right, so the extrusion follows the corners without gaps.
 struct FilmBoxView: View {
     let stock: FilmStock
-    private let d: CGFloat = 6
 
     var body: some View {
-        ZStack(alignment: .bottomLeading) {
-            // Solid side walls — one tone reads as one object
-            ForEach(1...6, id: \.self) { layer in
-                let t = CGFloat(layer) / 6
-                RoundedRectangle(cornerRadius: 3)
-                    .fill(Color(red: 0.62, green: 0.56, blue: 0.45))
-                    .frame(width: 70, height: 62)
-                    .offset(x: d * t, y: -d * t)
-            }
-            // Corner connectors, corner to corner (the Tilebreak lines)
-            Path { p in
-                p.move(to: CGPoint(x: 2, y: d + 2))          // front top-left
-                p.addLine(to: CGPoint(x: 2 + d, y: 2))       // back top-left
-                p.move(to: CGPoint(x: 68, y: d + 60))        // front bottom-right
-                p.addLine(to: CGPoint(x: 68 + d, y: 60))     // back bottom-right
-            }
-            .stroke(.black.opacity(0.3), lineWidth: 1)
+        // A 35mm box is PORTRAIT — a hair over half as wide as it is tall,
+        // just big enough to swallow the canister.
+        ExtrudedBox(size: CGSize(width: 54, height: 84), radius: 2.5,
+                    depth: CGSize(width: 7, height: -6),
+                    top: Color(red: 0.96, green: 0.93, blue: 0.85),
+                    side: Color(red: 0.52, green: 0.47, blue: 0.38)) {
             frontFace
         }
-        .frame(width: 70 + d, height: 62 + d)
         .shadow(color: .black.opacity(0.5), radius: 3, x: 2, y: 3)
     }
 
     private var frontFace: some View {
         VStack(spacing: 0) {
+            // Brand band
             LinearGradient(colors: stock.swatch,
                            startPoint: .topLeading, endPoint: .bottomTrailing)
-                .frame(height: 26)
-                .overlay(alignment: .bottomTrailing) {
-                    Text(String(stock.iso))
-                        .font(Theme.display(13))
+                .frame(height: 17)
+                .overlay {
+                    Text("REVELA")
+                        .font(.system(size: 7, weight: .heavy))
+                        .kerning(1.2)
                         .foregroundStyle(.white)
-                        .shadow(color: .black.opacity(0.7), radius: 1, y: 1)
-                        .padding(3)
+                        .shadow(color: .black.opacity(0.5), radius: 0.5, y: 0.5)
                 }
-                .overlay(alignment: .top) {
-                    Rectangle().fill(.black.opacity(0.25)).frame(height: 1.5)
-                }
+            // Paper face: name, the big ISO, the film type
             VStack(spacing: 1) {
                 Text(stock.name)
-                    .font(Theme.display(9.5))
-                    .minimumScaleFactor(0.6)
+                    .font(Theme.display(9))
+                    .minimumScaleFactor(0.55)
                     .lineLimit(1)
+                    .padding(.top, 4)
+                Text(String(stock.iso))
+                    .font(Theme.display(21))
+                    .foregroundStyle(
+                        LinearGradient(colors: stock.swatch,
+                                       startPoint: .top, endPoint: .bottom))
+                    .shadow(color: .black.opacity(0.15), radius: 0.5, y: 0.5)
                 Text(kindLine)
-                    .font(.system(size: 5.5, weight: .semibold))
-                    .kerning(0.4)
-                    .foregroundStyle(Theme.ink.opacity(0.65))
+                    .font(.system(size: 4.6, weight: .semibold))
+                    .kerning(0.3)
+                    .multilineTextAlignment(.center)
+                    .foregroundStyle(Theme.ink.opacity(0.6))
+                    .padding(.horizontal, 2)
+                Spacer(minLength: 0)
             }
-            .padding(.vertical, 5)
-            .padding(.horizontal, 3)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Color(red: 0.93, green: 0.89, blue: 0.8))
             .foregroundStyle(Theme.ink)
+            // Footer strip
+            LinearGradient(colors: stock.swatch,
+                           startPoint: .leading, endPoint: .trailing)
+                .frame(height: 11)
+                .overlay {
+                    Text("135 · 36 EXP")
+                        .font(.system(size: 5.5, weight: .bold))
+                        .kerning(0.5)
+                        .foregroundStyle(.white.opacity(0.92))
+                }
         }
-        .frame(width: 70, height: 62)
-        .clipShape(RoundedRectangle(cornerRadius: 3))
+        .frame(width: 54, height: 84)
+        .clipShape(RoundedRectangle(cornerRadius: 2.5))
     }
 
     private var kindLine: String {
@@ -1579,20 +1607,13 @@ private struct LoadRitualView: View {
         VStack(spacing: 26) {
             // The box and its foil
             ZStack {
-                // Box
-                RoundedRectangle(cornerRadius: 8)
-                    .fill(LinearGradient(colors: stock.swatch,
-                                         startPoint: .topLeading, endPoint: .bottomTrailing))
-                    .frame(width: 128, height: 78)
-                    .overlay {
-                        Text(stock.name)
-                            .font(Theme.display(15))
-                            .foregroundStyle(.white)
-                            .shadow(color: .black.opacity(0.6), radius: 2)
-                    }
+                // The box itself — the same box that lives in the fridge,
+                // at desk scale next to the camera.
+                FilmBoxView(stock: stock)
+                    .scaleEffect(1.35)
                     .rotationEffect(.degrees(-4))
-                    .offset(x: phase == .boxIn ? 0 : -110,
-                            y: phase == .boxIn ? 0 : -14)
+                    .offset(x: phase == .boxIn ? 0 : -118,
+                            y: phase == .boxIn ? 0 : -10)
                     .opacity(phase <= .canister ? 1 : 0.35)
 
                 // Foil packet, tearing in two
@@ -1608,11 +1629,11 @@ private struct LoadRitualView: View {
                 // The canister emerges…
                 if phase >= .canister, phase < .dropIn {
                     CanisterTopDown(stock: stock)
-                        .offset(y: phase == .canister ? 26 : 108)
+                        .offset(y: phase == .canister ? 30 : 118)
                         .transition(.opacity)
                 }
             }
-            .frame(height: 130)
+            .frame(height: 158)
 
             // The camera, back open
             CameraBackTopDown(stock: stock,
@@ -1629,7 +1650,7 @@ private struct LoadRitualView: View {
             bottomTrailingRadius: leading ? 3 : 8, topTrailingRadius: leading ? 1 : 8)
             .fill(LinearGradient(colors: [Color(white: 0.72), Color(white: 0.5), Color(white: 0.68)],
                                  startPoint: .topLeading, endPoint: .bottomTrailing))
-            .frame(width: 52, height: 96)
+            .frame(width: 40, height: 104)
     }
 
     // MARK: Direction — unhurried, legible
@@ -1811,19 +1832,72 @@ private struct LensTopDown: View {
     }
 }
 
-private struct CanisterTopDown: View {
+struct CanisterTopDown: View {
     let stock: FilmStock
+
+    private var metal: LinearGradient {
+        LinearGradient(colors: [Color(white: 0.30), Color(white: 0.82),
+                                Color(white: 0.55), Color(white: 0.26)],
+                       startPoint: .leading, endPoint: .trailing)
+    }
+
     var body: some View {
-        RoundedRectangle(cornerRadius: 8)
-            .fill(LinearGradient(colors: [Color(white: 0.35), Color(white: 0.78), Color(white: 0.3)],
-                                 startPoint: .leading, endPoint: .trailing))
-            .frame(width: 44, height: 62)
-            .overlay {
-                LinearGradient(colors: stock.swatch, startPoint: .top, endPoint: .bottom)
-                    .frame(width: 44, height: 24)
-                    .clipShape(RoundedRectangle(cornerRadius: 2))
+        VStack(spacing: -1) {
+            // Spool stem poking out the top
+            RoundedRectangle(cornerRadius: 1.5)
+                .fill(metal)
+                .frame(width: 13, height: 8)
+            // Crimped top lip, a touch wider than the body
+            Capsule().fill(metal)
+                .frame(width: 46, height: 6)
+                .zIndex(1)
+            // The cylinder body, wrapped in its label
+            ZStack {
+                Rectangle().fill(metal)
+                VStack(spacing: 0) {
+                    LinearGradient(colors: stock.swatch,
+                                   startPoint: .top, endPoint: .bottom)
+                        .frame(height: 15)
+                        .overlay {
+                            Text("REVELA")
+                                .font(.system(size: 5.5, weight: .heavy))
+                                .kerning(0.8)
+                                .foregroundStyle(.white)
+                        }
+                    VStack(spacing: 0) {
+                        Text(stock.name)
+                            .font(Theme.display(7))
+                            .minimumScaleFactor(0.5)
+                            .lineLimit(1)
+                        Text(String(stock.iso))
+                            .font(Theme.display(15))
+                        Text("135-36")
+                            .font(.system(size: 5, weight: .bold))
+                            .foregroundStyle(Theme.ink.opacity(0.6))
+                    }
+                    .foregroundStyle(Theme.ink)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(Color(red: 0.93, green: 0.90, blue: 0.82))
+                }
+                .padding(.vertical, 5)
+                // Cylinder shading rolls across label and metal alike
+                LinearGradient(stops: [
+                    .init(color: .black.opacity(0.35), location: 0),
+                    .init(color: .clear, location: 0.22),
+                    .init(color: .white.opacity(0.18), location: 0.38),
+                    .init(color: .clear, location: 0.62),
+                    .init(color: .black.opacity(0.40), location: 1),
+                ], startPoint: .leading, endPoint: .trailing)
+                    .allowsHitTesting(false)
             }
-            .shadow(color: .black.opacity(0.4), radius: 3, y: 2)
+            .frame(width: 42, height: 62)
+            .clipShape(RoundedRectangle(cornerRadius: 2))
+            // Crimped bottom lip
+            Capsule().fill(metal)
+                .frame(width: 46, height: 6)
+                .zIndex(1)
+        }
+        .shadow(color: .black.opacity(0.4), radius: 3, y: 2)
     }
 }
 
@@ -1848,7 +1922,7 @@ private struct CameraBackTopDown: View {
                     Circle().fill(Color(white: 0.06)).frame(width: 56, height: 56)
                     if canisterIn {
                         CanisterTopDown(stock: stock)
-                            .scaleEffect(0.8)
+                            .scaleEffect(0.66)
                             .transition(.scale(scale: 1.3).combined(with: .opacity))
                     }
                 }
@@ -2124,6 +2198,7 @@ private struct ShelfFloorPage: View {
                         }
                         .frame(maxWidth: .infinity)
                         .padding(.bottom, -14)
+                        .zIndex(1)
                         WoodPlank()
                     }
                     Spacer(minLength: 0)
@@ -2314,7 +2389,7 @@ struct HourglassTimer: View {
     @State private var wobble = false
 
     var body: some View {
-        VStack(spacing: 6) {
+        VStack(spacing: 0) {
             ZStack {
                 HourglassShape()
                     .stroke(Color(red: 0.72, green: 0.60, blue: 0.38), lineWidth: 3)
@@ -2347,10 +2422,13 @@ struct HourglassTimer: View {
             .rotationEffect(.degrees(wobble ? 2 : -2), anchor: .bottom)
             .animation(.easeInOut(duration: 1.4).repeatForever(autoreverses: true), value: wobble)
             .contactShadow(width: 40)
-
+        }
+        .overlay(alignment: .bottom) {
             Text("developing…")
                 .font(.custom("Noteworthy-Bold", size: 10))
                 .foregroundStyle(Theme.silver)
+                .fixedSize()
+                .offset(y: 16)
         }
         .onAppear { wobble = true }
     }
@@ -2377,7 +2455,7 @@ private struct HourglassShape: Shape {
     }
 }
 
-private struct WoodPlank: View {
+struct WoodPlank: View {
     var body: some View {
         VStack(spacing: 0) {
             // Top surface, catching the light — the plane things stand on
@@ -2402,7 +2480,7 @@ private struct WoodPlank: View {
 }
 
 /// One roll sitting on the shelf: a photo box, an envelope, or a bath tray.
-private struct ShelfItemView: View {
+struct ShelfItemView: View {
     @EnvironmentObject private var store: RollStore
     let roll: Roll
 
@@ -2441,127 +2519,157 @@ private struct ShelfItemView: View {
         .animation(.spring(duration: 0.5, bounce: 0.3), value: roll.opened)
     }
 
-    private var readyEnvelope: some View { readyEnvelopeBody(live) }
-    private func readyEnvelopeBody(_ roll: Roll) -> some View {
-        VStack(spacing: 5) {
-            ZStack {
+    private var readyEnvelope: some View {
+        ShelfEnvelopeView(roll: live, isReady: true)
+    }
+
+    private var photoBox: some View { PhotoBoxView(roll: live) }
+
+    private func envelope(ready: Date) -> some View {
+        ShelfEnvelopeView(roll: live, ready: ready,
+                          developing: store.developingRollIDs.contains(roll.id))
+    }
+}
+
+
+/// A print shoebox: a lid slab overhanging the box, both truly extruded.
+struct PhotoBoxView: View {
+    let roll: Roll
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: -1) {
+            ExtrudedBox(size: CGSize(width: 98, height: 17), radius: 3,
+                        depth: CGSize(width: 7, height: -6),
+                        top: Color(red: 0.91, green: 0.86, blue: 0.73),
+                        side: Color(red: 0.56, green: 0.50, blue: 0.40)) {
                 RoundedRectangle(cornerRadius: 3)
-                    .fill(Color(red: 0.87, green: 0.82, blue: 0.72))
-                    .frame(width: 96, height: 62)
-                Path { p in
-                    p.move(to: .init(x: 0, y: 0))
-                    p.addLine(to: .init(x: 48, y: 26))
-                    p.addLine(to: .init(x: 96, y: 0))
-                }
-                .stroke(Color.black.opacity(0.2), lineWidth: 1)
+                    .fill(LinearGradient(colors: [Color(red: 0.85, green: 0.79, blue: 0.66),
+                                                  Color(red: 0.72, green: 0.66, blue: 0.53)],
+                                         startPoint: .top, endPoint: .bottom))
+            }
+            .zIndex(1)
+            ExtrudedBox(size: CGSize(width: 90, height: 50), radius: 3,
+                        depth: CGSize(width: 7, height: -6),
+                        top: Color(red: 0.55, green: 0.49, blue: 0.39),   // shadowed under the lid
+                        side: Color(red: 0.58, green: 0.52, blue: 0.42)) {
+                RoundedRectangle(cornerRadius: 3)
+                    .fill(Color(red: 0.78, green: 0.72, blue: 0.59))
+                    .overlay {
+                        Text("\(roll.stock.name)\n\(roll.loadedAt.formatted(.dateTime.month(.abbreviated).day())) · \(roll.shotsUsed)")
+                            .font(.custom("Noteworthy-Bold", size: 11))
+                            .multilineTextAlignment(.center)
+                            .foregroundStyle(Color(red: 0.25, green: 0.18, blue: 0.12))
+                            .rotationEffect(.degrees(-2))
+                    }
+            }
+            .padding(.leading, 4)
+        }
+        .contactShadow(width: 96, opacity: 0.5)
+        .shadow(color: .black.opacity(0.35), radius: 3, y: 2)
+    }
+}
+
+/// A shelf envelope (waiting or ready), caption painted onto the shelf edge
+/// below it so the envelope itself sits ON the plank.
+struct ShelfEnvelopeView: View {
+    let roll: Roll
+    var ready: Date? = nil
+    var developing = false
+    var isReady = false
+
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 3)
+                .fill(Color(red: 0.87, green: 0.82, blue: 0.72))
                 .frame(width: 96, height: 62)
+            Path { p in
+                p.move(to: .init(x: 0, y: 0))
+                p.addLine(to: .init(x: 48, y: 26))
+                p.addLine(to: .init(x: 96, y: 0))
+            }
+            .stroke(Color.black.opacity(0.2), lineWidth: 1)
+            .frame(width: 96, height: 62)
+
+            if isReady {
                 Text("OPEN ME!")
                     .font(Theme.edge(10))
                     .foregroundStyle(Theme.stopBath)
                     .rotationEffect(.degrees(-8))
                     .offset(y: 12)
+            } else if developing {
+                Text("IN THE BATH…")
+                    .font(Theme.edge(9))
+                    .foregroundStyle(Theme.stopBath)
+                    .offset(y: 14)
+            } else if let ready, Date() >= ready {
+                Text("READY!")
+                    .font(Theme.edge(10))
+                    .foregroundStyle(Theme.stopBath)
+                    .rotationEffect(.degrees(-8))
+                    .offset(y: 12)
+            } else if let ready {
+                Text(ready.formatted(.dateTime.weekday(.abbreviated).hour().minute()))
+                    .font(Theme.edge(9))
+                    .foregroundStyle(Color(red: 0.4, green: 0.33, blue: 0.24))
+                    .offset(y: 14)
             }
+        }
+        .overlay(alignment: .bottom) {
             Text(roll.stock.name)
                 .font(.custom("Noteworthy-Bold", size: 11))
                 .foregroundStyle(Theme.silver)
-        }
-        .shadow(color: .black.opacity(0.45), radius: 4, y: 3)
-    }
-
-    private var photoBox: some View { photoBoxBody(live) }
-    private func photoBoxBody(_ roll: Roll) -> some View {
-        ZStack(alignment: .bottomLeading) {
-            // The whole lid+box silhouette (all eight corners) extruded as a
-            // stack of SOLID shells, plus corner connector lines.
-            ForEach(1...6, id: \.self) { layer in
-                let t = CGFloat(layer) / 6
-                boxSilhouette(fill: Color(red: 0.60, green: 0.55, blue: 0.44))
-                    .offset(x: 6 * t, y: -6 * t)
-            }
-            Path { p in
-                p.move(to: CGPoint(x: 3, y: 8))              // lid front top-left
-                p.addLine(to: CGPoint(x: 9, y: 2))
-                p.move(to: CGPoint(x: 93, y: 74))            // box front bottom-right
-                p.addLine(to: CGPoint(x: 99, y: 68))
-                p.move(to: CGPoint(x: 93, y: 8))             // lid front top-right
-                p.addLine(to: CGPoint(x: 99, y: 2))
-            }
-            .stroke(.black.opacity(0.28), lineWidth: 1)
-            boxFront
-        }
-        .frame(width: 102, height: 76)
-        .contactShadow(width: 96, opacity: 0.5)
-        .shadow(color: .black.opacity(0.35), radius: 3, y: 2)
-    }
-
-    /// The exact outline of lid + box, used for the extruded back.
-    private func boxSilhouette(fill: Color) -> some View {
-        VStack(spacing: 0) {
-            RoundedRectangle(cornerRadius: 3).fill(fill)
-                .frame(width: 96, height: 18)
-            RoundedRectangle(cornerRadius: 3).fill(fill)
-                .frame(width: 90, height: 52)
-        }
-    }
-
-    private var boxFront: some View {
-        VStack(spacing: 0) {
-            RoundedRectangle(cornerRadius: 3)
-                .fill(LinearGradient(colors: [Color(red: 0.85, green: 0.79, blue: 0.66),
-                                              Color(red: 0.72, green: 0.66, blue: 0.53)],
-                                     startPoint: .top, endPoint: .bottom))
-                .frame(width: 96, height: 18)
-                .shadow(color: .black.opacity(0.3), radius: 1, y: 1)
-            RoundedRectangle(cornerRadius: 3)
-                .fill(Color(red: 0.78, green: 0.72, blue: 0.59))
-                .frame(width: 90, height: 52)
-                .overlay {
-                    Text("\(roll.stock.name)\n\(roll.loadedAt.formatted(.dateTime.month(.abbreviated).day())) · \(roll.shotsUsed)")
-                        .font(.custom("Noteworthy-Bold", size: 11))
-                        .multilineTextAlignment(.center)
-                        .foregroundStyle(Color(red: 0.25, green: 0.18, blue: 0.12))
-                        .rotationEffect(.degrees(-2))
-                }
-        }
-    }
-
-    private func envelope(ready: Date) -> some View {
-        VStack(spacing: 5) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 3)
-                    .fill(Color(red: 0.87, green: 0.82, blue: 0.72))
-                    .frame(width: 96, height: 62)
-                Path { p in
-                    p.move(to: .init(x: 0, y: 0))
-                    p.addLine(to: .init(x: 48, y: 26))
-                    p.addLine(to: .init(x: 96, y: 0))
-                }
-                .stroke(Color.black.opacity(0.2), lineWidth: 1)
-                .frame(width: 96, height: 62)
-
-                if store.developingRollIDs.contains(roll.id) {
-                    Text("IN THE BATH…")
-                        .font(Theme.edge(9))
-                        .foregroundStyle(Theme.stopBath)
-                        .offset(y: 14)
-                } else if Date() >= ready {
-                    Text("READY!")
-                        .font(Theme.edge(10))
-                        .foregroundStyle(Theme.stopBath)
-                        .rotationEffect(.degrees(-8))
-                        .offset(y: 12)
-                } else {
-                    Text(ready.formatted(.dateTime.weekday(.abbreviated).hour().minute()))
-                        .font(Theme.edge(9))
-                        .foregroundStyle(Color(red: 0.4, green: 0.33, blue: 0.24))
-                        .offset(y: 14)
-                }
-            }
-            Text(roll.stock.name)
-                .font(.custom("Noteworthy-Bold", size: 11))
-                .foregroundStyle(Theme.silver)
+                .fixedSize()
+                .offset(y: 19)
         }
         .contactShadow(width: 90, opacity: 0.45)
         .shadow(color: .black.opacity(0.3), radius: 3, y: 2)
+    }
+}
+
+
+/// A little stapled instruction booklet, kept on top of the fridge.
+struct ManualBooklet: View {
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            ZStack {
+                // Pages peeking under the cover
+                RoundedRectangle(cornerRadius: 1.5)
+                    .fill(Color(red: 0.88, green: 0.85, blue: 0.76))
+                    .frame(width: 46, height: 27)
+                    .offset(x: 1.5, y: 1.5)
+                RoundedRectangle(cornerRadius: 1.5)
+                    .fill(LinearGradient(colors: [Color(red: 0.79, green: 0.63, blue: 0.36),
+                                                  Color(red: 0.65, green: 0.49, blue: 0.26)],
+                                         startPoint: .top, endPoint: .bottom))
+                    .frame(width: 46, height: 27)
+                    .overlay {
+                        VStack(spacing: 1) {
+                            Text("REVELA")
+                                .font(.system(size: 6.5, weight: .heavy))
+                                .kerning(0.8)
+                            Text("owner's manual")
+                                .font(.system(size: 4.6, weight: .semibold))
+                                .italic()
+                        }
+                        .foregroundStyle(Color(red: 0.28, green: 0.19, blue: 0.08))
+                        .padding(.leading, 5)
+                    }
+                    .overlay(alignment: .leading) {
+                        // Staples on the spine
+                        VStack(spacing: 5) {
+                            Rectangle().frame(width: 1, height: 4)
+                            Rectangle().frame(width: 1, height: 4)
+                        }
+                        .foregroundStyle(.black.opacity(0.4))
+                        .padding(.leading, 3)
+                    }
+            }
+            .rotationEffect(.degrees(-3))
+            .shadow(color: .black.opacity(0.35), radius: 2, y: 2)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Owner's manual")
     }
 }

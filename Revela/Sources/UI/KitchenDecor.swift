@@ -12,18 +12,23 @@ struct PetCollar: View {
     let tagSize: CGFloat
 
     var body: some View {
-        let bandAngle = neckAngle + 90
-        let rad = (bandAngle + 90) * .pi / 180
+        // Band axis is perpendicular to the neck; the tag hangs snug off
+        // whichever end of the band is LOWER on screen — gravity's end.
+        let phi = (neckAngle + 90) * .pi / 180
+        let ax = CGFloat(cos(phi)), ay = CGFloat(sin(phi))
+        let sign: CGFloat = ay >= 0 ? 1 : -1
+        let endX = mid.x + ax * sign * length / 2
+        let endY = mid.y + ay * sign * length / 2
         Capsule()
             .fill(Theme.stopBath)
             .frame(width: width, height: length)
-            .rotationEffect(.degrees(bandAngle + 90))
+            .rotationEffect(.degrees(neckAngle))
             .offset(x: mid.x, y: mid.y)
         Circle()
             .fill(Color(red: 0.95, green: 0.8, blue: 0.4))
             .frame(width: tagSize, height: tagSize)
-            .offset(x: mid.x + CGFloat(cos(rad)) * (length / 2 + 2),
-                    y: mid.y + CGFloat(sin(rad)) * (length / 2 + 2))
+            .offset(x: endX + ax * sign * (tagSize / 2 + 0.5),
+                    y: endY + ay * sign * (tagSize / 2 + 0.5))
     }
 }
 
@@ -69,9 +74,17 @@ final class ParallaxMotion: ObservableObject {
     @Published private(set) var y: CGFloat = 0
 
     private let manager = CMMotionManager()
+    private var running = false
 
     private init() {
-        guard manager.isDeviceMotionAvailable else { return }
+        resume()
+    }
+
+    /// The accelerometer only spins while a parallax room is on screen and
+    /// the app is frontmost — it's a real battery line-item otherwise.
+    func resume() {
+        guard manager.isDeviceMotionAvailable, !running else { return }
+        running = true
         manager.deviceMotionUpdateInterval = 1.0 / 30.0
         manager.startDeviceMotionUpdates(to: .main) { [weak self] motion, _ in
             guard let self, let motion else { return }
@@ -82,6 +95,12 @@ final class ParallaxMotion: ObservableObject {
             x = x * 0.88 + CGFloat(roll / 0.6) * 0.12
             y = y * 0.88 + CGFloat(pitch / 0.6) * 0.12
         }
+    }
+
+    func pause() {
+        guard running else { return }
+        running = false
+        manager.stopDeviceMotionUpdates()
     }
 }
 
@@ -775,6 +794,9 @@ private struct CoatSpec {
     let mask: Bool       // siamese points
     let stripes: Bool    // tabby
     let patches: Bool    // calico
+    var farFur: Color {
+        furDark.mix(with: .black, by: 0.22)
+    }
 
     static func of(_ coat: CatCoat) -> CoatSpec {
         switch coat {
@@ -826,9 +848,12 @@ private struct CatFigure: View {
             ZStack {
                 if sitting {
                     // Tail wrapped along the ground around the front
-                    TailArc(color: furDark, lineWidth: 4.4, diameter: 30,
-                            from: 0.34, to: 0.58, baseRotation: 22,
-                            swing: tailSway * 0.4, root: CGPoint(x: -7, y: 11))
+                    // Anchored at the visible tip, curling back under the
+                    // body — the classic wrapped-around-the-paws sit.
+                    TailArc(color: furDark, lineWidth: 4.2, diameter: 28,
+                            from: 0.14, to: 0.32, baseRotation: 0,
+                            swing: tailSway * 0.15, root: CGPoint(x: 13, y: 15))
+                    farLeg(swing: 0, x: 10, y: 11)
                     ZStack {
                         Ellipse()                       // haunch, modest
                             .frame(width: 22, height: 25)
@@ -839,10 +864,10 @@ private struct CatFigure: View {
                             .offset(x: 3, y: -9)
                     }
                     .foregroundStyle(fur)
-                    nearLeg(swing: 0, x: 2, y: 10)
+                    nearLeg(swing: 0, x: 3, y: 10)
                     nearLeg(swing: 0, x: 8, y: 10)
                     head(bob: 0, x: 7, y: -30)
-                    PetCollar(mid: CGPoint(x: 5, y: -21), neckAngle: -76,
+                    PetCollar(mid: CGPoint(x: 6, y: -22), neckAngle: -76,
                               length: 12, width: 3.8, tagSize: 3.8)
                 } else {
                     // The question-mark tail, rooted at the rump
@@ -893,11 +918,19 @@ private struct CatFigure: View {
     /// Head, ears, face as one unit.
     private func head(bob: Double, x: CGFloat, y: CGFloat) -> some View {
         Group {
-            Triangle().fill(furDark).frame(width: 8, height: 9)
-                .offset(x: -5, y: -11)
-            Triangle().fill(furDark).frame(width: 8, height: 9)
-                .rotationEffect(.degrees(14))
-                .offset(x: 4, y: -11)
+            // Far ear: opaque shadow tone, tucked behind the crown
+            Triangle().fill(spec.farFur).frame(width: 7.4, height: 8.4)
+                .rotationEffect(.degrees(-10))
+                .offset(x: -5.5, y: -10)
+            // Near ear: fur-colored with a pink inner
+            ZStack {
+                Triangle().fill(fur).frame(width: 8.4, height: 9.4)
+                Triangle().fill(Color(red: 0.85, green: 0.62, blue: 0.60))
+                    .frame(width: 4, height: 5)
+                    .offset(y: 1.6)
+            }
+            .rotationEffect(.degrees(14))
+            .offset(x: 4, y: -11)
             Circle().fill(fur).frame(width: 19, height: 19)
             if spec.mask {
                 Ellipse().fill(furDark.opacity(0.85))
@@ -917,8 +950,10 @@ private struct CatFigure: View {
     }
 
     private func farLeg(swing: Double, x: CGFloat, y: CGFloat) -> some View {
+        // The far side is in shadow but OPAQUE — translucency reads as
+        // missing legs against a dark room.
         Capsule()
-            .fill(furDark.opacity(0.75))
+            .fill(spec.farFur)
             .frame(width: 4.6, height: 13)
             .rotationEffect(.degrees(swing), anchor: .top)
             .offset(x: x, y: y)
@@ -949,6 +984,10 @@ private struct Triangle: Shape {
 private struct BreedSpec {
     let fur: Color
     let furDark: Color
+    /// The far side of the body: furDark pushed further into shadow, OPAQUE.
+    var farFur: Color {
+        furDark.mix(with: .black, by: 0.22)
+    }
     let snout: Color
     let pointyEars: Bool
     let curlTail: Bool
@@ -1018,6 +1057,7 @@ private struct DogFigure: View {
                     // Haunch low and modest, chest longer and upright,
                     // everything one solid color so it fuses.
                     tailView(wag: wag, grounded: true)
+                    farLeg(swing: 0, x: 14, y: 11)
                     ZStack {
                         Ellipse()                       // haunch
                             .frame(width: 27, height: 27)
@@ -1028,10 +1068,10 @@ private struct DogFigure: View {
                             .offset(x: 4, y: -11)
                     }
                     .foregroundStyle(fur)
-                    nearLeg(swing: 0, x: 5, y: 12)
-                    nearLeg(swing: 0, x: 13, y: 12)
+                    nearLeg(swing: 0, x: 6, y: 12)
+                    nearLeg(swing: 0, x: 12, y: 12)
                     head(x: 15, y: -36, bob: 0)
-                    PetCollar(mid: CGPoint(x: 10, y: -25), neckAngle: -66,
+                    PetCollar(mid: CGPoint(x: 11, y: -26), neckAngle: -66,
                               length: 15, width: 4.6, tagSize: 4.4)
                 } else {
                     tailView(wag: wag, grounded: false)
@@ -1067,9 +1107,11 @@ private struct DogFigure: View {
                     root: grounded ? CGPoint(x: -14, y: -6) : CGPoint(x: -22, y: -8))
         } else if grounded {
             // Resting on the floor beside the haunch, sweeping
+            // Start at the rump's ground line and sweep LEFT along the
+            // floor, curling gently up at the tip.
             TailArc(color: furDark, lineWidth: spec.featheredTail ? 6.5 : 5,
-                    diameter: 36, from: 0.36, to: 0.57, baseRotation: 24,
-                    swing: wag * 0.35, root: CGPoint(x: -12, y: 13))
+                    diameter: 34, from: 0.25, to: 0.40, baseRotation: 0,
+                    swing: wag * 0.3, root: CGPoint(x: -14, y: 14))
         } else {
             // Up and curving over the back
             TailArc(color: furDark, lineWidth: spec.featheredTail ? 6.5 : 5,
@@ -1110,11 +1152,20 @@ private struct DogFigure: View {
     private func head(x: CGFloat, y: CGFloat, bob: Double) -> some View {
         Group {
             if spec.pointyEars {
-                DogEarTriangle().fill(furDark).frame(width: 9, height: 11)
-                    .offset(x: -6, y: -14)
+                // Far ear darker and tucked back; near ear catches the light
+                DogEarTriangle().fill(spec.farFur).frame(width: 8.4, height: 10.4)
+                    .rotationEffect(.degrees(-8))
+                    .offset(x: -6, y: -13)
                 DogEarTriangle().fill(furDark).frame(width: 9, height: 11)
                     .rotationEffect(.degrees(12))
                     .offset(x: 3, y: -15)
+            } else {
+                // The far floppy ear peeks past the back of the head
+                Capsule()
+                    .fill(spec.farFur)
+                    .frame(width: 8, height: spec.bodyScale < 0.9 ? 10 : 14)
+                    .rotationEffect(.degrees(-30), anchor: .top)
+                    .offset(x: -9, y: -7)
             }
             Circle()
                 .fill(fur)
@@ -1140,7 +1191,7 @@ private struct DogFigure: View {
 
     private func farLeg(swing: Double, x: CGFloat, y: CGFloat) -> some View {
         Capsule()
-            .fill(furDark.opacity(0.75))
+            .fill(spec.farFur)
             .frame(width: 5.5, height: 16)
             .rotationEffect(.degrees(swing), anchor: .top)
             .offset(x: x, y: y)
