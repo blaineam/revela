@@ -1,6 +1,18 @@
 # Changelog
 
 ## 0.3.0 — unreleased · "the lived-in pass"
+- The kitchen is alive: a resident dog roams the floor — walks, sits, wags,
+  jingles his collar, yips when you pet him, and scoots clear of the fridge
+  door's swing when it opens.
+- Every knick-knack is a toy: the radio actually switches the kitchen music
+  (dial lamp shows state), mugs clink and jiggle, the cookie-jar lid hops
+  and rattles, books thump and lean, the clock spins a lap of ticks, framed
+  photos swing on their nail.
+- Framed photos (shelf and wall) hold the user's own developed shots,
+  hung in the photo's true orientation, and open the zoom viewer on tap.
+- Shelf decor now lives in the grid between rolls, dealt from a shuffled
+  no-repeat deck instead of forced row bookends. The rug under the fridge
+  is gone (what were we thinking).
 - Depth pass: gyro parallax across the whole kitchen (wall furniture, fridge,
   plant, shelf contents drift at different depths as you tilt the phone),
   perspective wood floor with converging seams, surface speckle on wall/

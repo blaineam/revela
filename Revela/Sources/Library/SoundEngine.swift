@@ -15,6 +15,9 @@ final class SoundEngine {
         case photoFlip = "photo_flip", envelope, boxOpen = "box_open"
         case fanHum = "fan_hum", kachunk, stamp, mailWhoosh = "mail_whoosh"
         case cineRun = "cine_run", kitchenRadio = "kitchen_radio"
+        case clink, jarRattle = "jar_rattle", bookThump = "book_thump"
+        case clockTick = "clock_tick", rustle
+        case dogYip = "dog_yip", dogJingle = "dog_jingle"
     }
 
     private var pools: [Sound: [AVAudioPlayer]] = [:]

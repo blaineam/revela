@@ -47,7 +47,9 @@ struct KitchenView: View {
         .background(Theme.darkroom)
         .ignoresSafeArea()
         .onAppear {
-            SoundEngine.shared.startLoop(.kitchenRadio, volume: 0.22)
+            if RadioState.shared.isOn {
+                SoundEngine.shared.startLoop(.kitchenRadio, volume: 0.22)
+            }
         }
         .onDisappear {
             SoundEngine.shared.stopLoop(.kitchenRadio)
@@ -199,6 +201,8 @@ private struct FridgeFloor: View {
     @State private var doorAngle: Double = 0        // 0 closed … -104 open
     @State private var selected: FilmStock?
     @State private var magnets: [(roll: Roll, frame: Frame)] = []
+    @State private var wallPhoto: (roll: Roll, frame: Frame)?
+    @State private var zoomWall: MagnetSelection?
 
     private var doorOpen: Bool { doorAngle < -90 }
 
@@ -210,8 +214,16 @@ private struct FridgeFloor: View {
             GeometryReader { geo in
                 WallClock()
                     .position(x: geo.size.width * 0.82, y: geo.size.height * 0.20)
-                FramedMiniPrint()
-                    .position(x: geo.size.width * 0.16, y: geo.size.height * 0.24)
+                Group {
+                    if let wall = wallPhoto {
+                        FramedUserPhoto(roll: wall.roll, frame: wall.frame, maxSide: 56) {
+                            zoomWall = MagnetSelection(roll: wall.roll, frame: wall.frame)
+                        }
+                    } else {
+                        FramedMiniPrint()
+                    }
+                }
+                .position(x: geo.size.width * 0.16, y: geo.size.height * 0.24)
             }
             .parallax(4)
 
@@ -221,31 +233,30 @@ private struct FridgeFloor: View {
 
                 Spacer(minLength: 8)
 
-                ZStack(alignment: .bottom) {
-                    // The rug the fridge stands on
-                    BraidedRug()
-                        .frame(width: 330, height: 100)
-                        .offset(y: 34)
-                        .parallax(7)
-
-                    HStack(alignment: .bottom, spacing: 0) {
-                        PottedPlant()
-                            .frame(width: 54)
-                            .padding(.bottom, 4)
-                            .parallax(13)
-                        FridgeBody(doorAngle: $doorAngle, selected: $selected, magnets: magnets)
-                            .padding(.horizontal, 8)
-                            .parallax(9)
-                        Color.clear.frame(width: 54)
-                    }
-                    .padding(.horizontal, 16)
+                HStack(alignment: .bottom, spacing: 0) {
+                    PottedPlant()
+                        .frame(width: 54)
+                        .padding(.bottom, 4)
+                        .parallax(13)
+                    FridgeBody(doorAngle: $doorAngle, selected: $selected, magnets: magnets)
+                        .padding(.horizontal, 8)
+                        .parallax(9)
+                    Color.clear.frame(width: 54)
                 }
+                .padding(.horizontal, 16)
 
                 Text(doorOpen ? "Pick a box." : "Film keeps best in the fridge.")
                     .font(Theme.edge(12))
                     .foregroundStyle(Theme.silver.opacity(0.7))
                     .padding(.bottom, 46)
             }
+
+            // The house dog, out in front of everything
+            RoamingDog(doorAngle: doorAngle)
+                .parallax(15)
+        }
+        .fullScreenCover(item: $zoomWall) { selection in
+            PhotoZoomView(roll: selection.roll, frame: selection.frame)
         }
         .onAppear { dealMagnets() }
         .sheet(item: $selected) { stock in
@@ -254,10 +265,12 @@ private struct FridgeFloor: View {
         }
     }
 
-    /// 1–3 of the user's own developed frames, re-dealt every visit.
+    /// 1–3 of the user's own developed frames, re-dealt every visit — plus
+    /// one for the frame on the wall.
     private func dealMagnets() {
-        let pool = store.fridgeWorthyFrames
-        magnets = Array(pool.shuffled().prefix(pool.count >= 3 ? 3 : min(pool.count, 2)))
+        let pool = store.fridgeWorthyFrames.shuffled()
+        magnets = Array(pool.prefix(pool.count >= 3 ? 3 : min(pool.count, 2)))
+        wallPhoto = pool.dropFirst(3).first ?? pool.last
     }
 }
 
@@ -1030,6 +1043,8 @@ private struct ShelfFloor: View {
     @EnvironmentObject private var store: RollStore
     let onNavigateDown: () -> Void
     @State private var openRoll: Roll?
+    @State private var zoomPhoto: MagnetSelection?
+    @State private var slots: [ShelfSlot] = []
 
     private var shelfRolls: [Roll] {
         store.rolls.filter { $0.status != .loaded }
@@ -1050,56 +1065,99 @@ private struct ShelfFloor: View {
                     .padding(.top, 2)
                     .padding(.bottom, 8)
 
-                if shelfRolls.isEmpty {
-                    Spacer()
-                    // Even an empty shelf is somebody's shelf.
+                ScrollView {
                     VStack(spacing: 0) {
-                        HStack(alignment: .bottom, spacing: 26) {
-                            RadioKnickknack()
-                            BookStackKnickknack()
-                            CookieJarKnickknack()
-                        }
-                        .padding(.bottom, 6)
-                        WoodPlank()
-                    }
-                    .padding(.horizontal, 34)
-                    .parallax(8)
-                    Text("Nothing of yours up here yet.\nFinish a roll and it lands on the shelf.")
-                        .multilineTextAlignment(.center)
-                        .font(Theme.edge(13))
-                        .foregroundStyle(Theme.silver)
-                        .padding(.top, 4)
-                    Spacer()
-                } else {
-                    ScrollView {
-                        VStack(spacing: 0) {
-                            ForEach(Array(stride(from: 0, to: shelfRolls.count, by: 3)), id: \.self) { row in
-                                HStack(alignment: .bottom, spacing: 18) {
-                                    shelfDecor(row: row / 3, leading: true)
-                                    ForEach(shelfRolls[row..<min(row + 3, shelfRolls.count)]) { roll in
-                                        ShelfItemView(roll: roll)
-                                            .onTapGesture { open(roll) }
-                                    }
-                                    shelfDecor(row: row / 3, leading: false)
+                        ForEach(Array(stride(from: 0, to: slots.count, by: 3)), id: \.self) { row in
+                            HStack(alignment: .bottom, spacing: 18) {
+                                ForEach(slots[row..<min(row + 3, slots.count)]) { slot in
+                                    slotView(slot)
                                 }
-                                .frame(maxWidth: .infinity)
-                                .padding(.bottom, 6)
-                                WoodPlank()
                             }
+                            .frame(maxWidth: .infinity)
+                            .padding(.bottom, 6)
+                            WoodPlank()
                         }
-                        .padding(.horizontal, 14)
-                        .padding(.top, 16)
-                        .parallax(8)
+                        if shelfRolls.isEmpty {
+                            Text("Nothing of yours up here yet.\nFinish a roll and it lands on the shelf.")
+                                .multilineTextAlignment(.center)
+                                .font(Theme.edge(13))
+                                .foregroundStyle(Theme.silver)
+                                .padding(.top, 6)
+                        }
                     }
+                    .padding(.horizontal, 14)
+                    .padding(.top, 16)
+                    .parallax(8)
                 }
 
                 FloorHint(label: "SWIPE DOWN · THE FRIDGE", up: false, action: onNavigateDown)
                     .padding(.bottom, 38)
             }
         }
+        .onAppear { dealSlots() }
+        .onChange(of: shelfRolls.count) { _, _ in dealSlots() }
         .fullScreenCover(item: $openRoll) { roll in
             PhotoStackView(roll: roll)
         }
+        .fullScreenCover(item: $zoomPhoto) { selection in
+            PhotoZoomView(roll: selection.roll, frame: selection.frame)
+        }
+    }
+
+    @ViewBuilder
+    private func slotView(_ slot: ShelfSlot) -> some View {
+        switch slot {
+        case .roll(let roll):
+            ShelfItemView(roll: roll)
+                .onTapGesture { open(roll) }
+        case .decor(let kind, _):
+            switch kind {
+            case .radio: RadioKnickknack()
+            case .mugBlue: MugKnickknack()
+            case .mugRust: MugKnickknack(tint: Color(red: 0.62, green: 0.42, blue: 0.34))
+            case .jar: CookieJarKnickknack()
+            case .books: BookStackKnickknack()
+            }
+        case .framed(let roll, let frame, _):
+            FramedUserPhoto(roll: roll, frame: frame, maxSide: 54) {
+                zoomPhoto = MagnetSelection(roll: roll, frame: frame)
+            }
+        }
+    }
+
+    /// Sprinkle knick-knacks into the grid between rolls — dealt from a
+    /// shuffled deck so nothing repeats until the whole deck has been seen.
+    private func dealSlots() {
+        var deck = DecorKind.allCases.shuffled()
+        var photoPool = store.fridgeWorthyFrames.shuffled()
+        var decorID = 0
+        var result: [ShelfSlot] = []
+
+        func nextDecor() -> ShelfSlot {
+            decorID += 1
+            // A framed photo of theirs joins the rotation when possible.
+            if !photoPool.isEmpty, Int.random(in: 0..<4) == 0 {
+                let pick = photoPool.removeFirst()
+                return .framed(pick.roll, pick.frame, decorID)
+            }
+            if deck.isEmpty { deck = DecorKind.allCases.shuffled() }
+            return .decor(deck.removeFirst(), decorID)
+        }
+
+        if shelfRolls.isEmpty {
+            result = [nextDecor(), nextDecor(), nextDecor()]
+        } else {
+            for roll in shelfRolls {
+                if Int.random(in: 0..<3) == 0 {
+                    result.append(nextDecor())
+                }
+                result.append(.roll(roll))
+            }
+            if result.count == shelfRolls.count {
+                result.insert(nextDecor(), at: Int.random(in: 0...result.count))
+            }
+        }
+        slots = result
     }
 
     private func open(_ roll: Roll) {
@@ -1114,17 +1172,22 @@ private struct ShelfFloor: View {
             break
         }
     }
+}
 
-    /// The clutter that makes a shelf yours — different every row.
-    @ViewBuilder
-    private func shelfDecor(row: Int, leading: Bool) -> some View {
-        switch (row % 3, leading) {
-        case (0, true): MugKnickknack()
-        case (0, false): RadioKnickknack()
-        case (1, true): BookStackKnickknack()
-        case (1, false): MugKnickknack(tint: Color(red: 0.62, green: 0.42, blue: 0.34))
-        case (2, true): CookieJarKnickknack()
-        default: Color.clear.frame(width: 22, height: 10)
+private enum DecorKind: CaseIterable {
+    case radio, mugBlue, mugRust, jar, books
+}
+
+private enum ShelfSlot: Identifiable {
+    case roll(Roll)
+    case decor(DecorKind, Int)
+    case framed(Roll, Frame, Int)
+
+    var id: String {
+        switch self {
+        case .roll(let roll): return "roll-\(roll.id)"
+        case .decor(let kind, let n): return "decor-\(kind)-\(n)"
+        case .framed(_, let frame, let n): return "framed-\(frame.id)-\(n)"
         }
     }
 }

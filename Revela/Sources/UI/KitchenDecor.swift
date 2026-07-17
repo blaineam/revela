@@ -84,10 +84,30 @@ struct Speckle: View {
     }
 }
 
-// MARK: - Knick-knacks
+// MARK: - The radio (it decides whether music plays)
 
-/// The little radio that's playing the kitchen music.
+@MainActor
+final class RadioState: ObservableObject {
+    static let shared = RadioState()
+    @Published var isOn = true
+    private init() {}
+
+    func toggle() {
+        isOn.toggle()
+        if isOn {
+            SoundEngine.shared.startLoop(.kitchenRadio, volume: 0.22)
+        } else {
+            SoundEngine.shared.stopLoop(.kitchenRadio)
+        }
+    }
+}
+
+/// The little radio playing the kitchen music. Tap it to turn the music off
+/// and on — the dial lamp tells you which.
 struct RadioKnickknack: View {
+    @ObservedObject private var radio = RadioState.shared
+    @State private var wobble = false
+
     var body: some View {
         ZStack {
             RoundedRectangle(cornerRadius: 7)
@@ -98,7 +118,6 @@ struct RadioKnickknack: View {
                 .overlay(RoundedRectangle(cornerRadius: 7)
                     .strokeBorder(.white.opacity(0.18), lineWidth: 1))
             HStack(spacing: 5) {
-                // Speaker grille
                 VStack(spacing: 2.5) {
                     ForEach(0..<5, id: \.self) { _ in
                         Capsule().fill(.black.opacity(0.4)).frame(width: 22, height: 1.6)
@@ -108,27 +127,40 @@ struct RadioKnickknack: View {
                     Circle().fill(Color(red: 0.93, green: 0.88, blue: 0.76))
                         .frame(width: 10, height: 10)
                         .overlay(Circle().stroke(.black.opacity(0.3), lineWidth: 0.6))
-                    Circle().fill(Theme.amber).frame(width: 4, height: 4)
-                        .shadow(color: Theme.amber, radius: 2)
+                    Circle().fill(radio.isOn ? Theme.amber : Color(white: 0.3))
+                        .frame(width: 4, height: 4)
+                        .shadow(color: radio.isOn ? Theme.amber : .clear, radius: 2)
                 }
             }
-            // Antenna
             Rectangle()
                 .fill(Color(white: 0.7))
                 .frame(width: 1.4, height: 22)
                 .rotationEffect(.degrees(24), anchor: .bottom)
                 .offset(x: 22, y: -26)
         }
+        .rotationEffect(.degrees(wobble ? 2.5 : 0), anchor: .bottom)
         .contactShadow(width: 52)
+        .onTapGesture {
+            SoundEngine.shared.play(.windTick, volume: 0.7)   // the power click
+            Haptics.detent()
+            radio.toggle()
+            withAnimation(.spring(duration: 0.28, bounce: 0.6)) { wobble = true }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+                withAnimation(.spring(duration: 0.3, bounce: 0.5)) { wobble = false }
+            }
+        }
+        .accessibilityLabel("Radio — tap to toggle the music")
     }
 }
 
+// MARK: - Tappable knick-knacks
+
 struct MugKnickknack: View {
     var tint = Color(red: 0.45, green: 0.55, blue: 0.60)
+    @State private var jiggle = false
 
     var body: some View {
         ZStack {
-            // Handle
             Circle()
                 .strokeBorder(tint.opacity(0.9), lineWidth: 3.4)
                 .frame(width: 15, height: 15)
@@ -142,19 +174,36 @@ struct MugKnickknack: View {
                     Ellipse().fill(.black.opacity(0.3)).frame(width: 16, height: 4).offset(y: 1.5)
                 }
         }
+        .rotationEffect(.degrees(jiggle ? 7 : 0), anchor: .bottom)
         .contactShadow(width: 24)
+        .onTapGesture {
+            SoundEngine.shared.play(.clink)
+            Haptics.detent()
+            withAnimation(.spring(duration: 0.2, bounce: 0.7)) { jiggle = true }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) {
+                withAnimation(.spring(duration: 0.35, bounce: 0.65)) { jiggle = false }
+            }
+        }
+        .accessibilityLabel("Mug")
     }
 }
 
 struct CookieJarKnickknack: View {
+    @State private var lidHop = false
+
     var body: some View {
         VStack(spacing: -2) {
-            Circle().fill(Color(red: 0.85, green: 0.80, blue: 0.68)).frame(width: 8, height: 8)
-            RoundedRectangle(cornerRadius: 5)
-                .fill(LinearGradient(colors: [Color(red: 0.90, green: 0.85, blue: 0.72),
-                                              Color(red: 0.74, green: 0.69, blue: 0.56)],
-                                     startPoint: .top, endPoint: .bottom))
-                .frame(width: 32, height: 10)
+            VStack(spacing: -2) {
+                Circle().fill(Color(red: 0.85, green: 0.80, blue: 0.68)).frame(width: 8, height: 8)
+                RoundedRectangle(cornerRadius: 5)
+                    .fill(LinearGradient(colors: [Color(red: 0.90, green: 0.85, blue: 0.72),
+                                                  Color(red: 0.74, green: 0.69, blue: 0.56)],
+                                         startPoint: .top, endPoint: .bottom))
+                    .frame(width: 32, height: 10)
+            }
+            .offset(y: lidHop ? -7 : 0)
+            .rotationEffect(.degrees(lidHop ? -6 : 0))
+
             UnevenRoundedRectangle(topLeadingRadius: 4, bottomLeadingRadius: 9,
                                    bottomTrailingRadius: 9, topTrailingRadius: 4)
                 .fill(LinearGradient(colors: [Color(red: 0.92, green: 0.87, blue: 0.75),
@@ -169,17 +218,37 @@ struct CookieJarKnickknack: View {
                 }
         }
         .contactShadow(width: 34)
+        .onTapGesture {
+            SoundEngine.shared.play(.jarRattle)
+            Haptics.detent()
+            withAnimation(.spring(duration: 0.16, bounce: 0.7)) { lidHop = true }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.16) {
+                withAnimation(.spring(duration: 0.4, bounce: 0.55)) { lidHop = false }
+            }
+        }
+        .accessibilityLabel("Cookie jar")
     }
 }
 
 struct BookStackKnickknack: View {
+    @State private var lean = false
+
     var body: some View {
         HStack(alignment: .bottom, spacing: 1.5) {
             book(h: 34, c: Color(red: 0.52, green: 0.30, blue: 0.22))
             book(h: 40, c: Color(red: 0.30, green: 0.38, blue: 0.30))
-            book(h: 30, c: Color(red: 0.66, green: 0.52, blue: 0.28), lean: 9)
+            book(h: 30, c: Color(red: 0.66, green: 0.52, blue: 0.28), lean: lean ? 16 : 9)
         }
         .contactShadow(width: 34)
+        .onTapGesture {
+            SoundEngine.shared.play(.bookThump)
+            Haptics.detent()
+            withAnimation(.spring(duration: 0.18, bounce: 0.5)) { lean = true }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                withAnimation(.spring(duration: 0.4, bounce: 0.6)) { lean = false }
+            }
+        }
+        .accessibilityLabel("Books")
     }
 
     private func book(h: CGFloat, c: Color, lean: Double = 0) -> some View {
@@ -201,7 +270,6 @@ struct StringLights: View {
         GeometryReader { geo in
             let w = geo.size.width
             ZStack {
-                // The wire
                 Path { p in
                     p.move(to: CGPoint(x: -4, y: 6))
                     p.addQuadCurve(to: CGPoint(x: w / 2, y: 26), control: CGPoint(x: w * 0.25, y: 24))
@@ -226,6 +294,8 @@ struct StringLights: View {
 }
 
 struct WallClock: View {
+    @State private var spin = false
+
     var body: some View {
         ZStack {
             Circle()
@@ -240,38 +310,78 @@ struct WallClock: View {
                     .offset(y: -18)
                     .rotationEffect(.degrees(Double(i) * 30))
             }
-            // Ten past ten, like every clock ever sold
             Rectangle().fill(.black.opacity(0.75)).frame(width: 1.8, height: 12)
-                .offset(y: -6).rotationEffect(.degrees(-55))
+                .offset(y: -6).rotationEffect(.degrees(spin ? 305 : -55))
             Rectangle().fill(.black.opacity(0.75)).frame(width: 1.4, height: 16)
-                .offset(y: -8).rotationEffect(.degrees(55))
+                .offset(y: -8).rotationEffect(.degrees(spin ? 415 : 55))
             Circle().fill(Theme.stopBath).frame(width: 3, height: 3)
         }
         .frame(width: 52, height: 52)
         .shadow(color: .black.opacity(0.5), radius: 4, y: 3)
+        .onTapGesture {
+            SoundEngine.shared.play(.clockTick)
+            Haptics.detent()
+            withAnimation(.spring(duration: 0.8, bounce: 0.25)) { spin = true }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.85) { spin = false }
+        }
+        .accessibilityLabel("Wall clock")
     }
 }
 
-/// A braided rug for the fridge to stand on.
-struct BraidedRug: View {
+/// A frame on the wall or shelf holding one of the user's own photos,
+/// hung the way the photo was shot.
+struct FramedUserPhoto: View {
+    let roll: Roll
+    let frame: Frame
+    var maxSide: CGFloat = 52
+    var onTap: (() -> Void)? = nil
+
+    @EnvironmentObject private var store: RollStore
+    @State private var image: UIImage?
+    @State private var swingKick = false
+
+    private var isPortrait: Bool { (image?.size.height ?? 2) > (image?.size.width ?? 3) }
+
     var body: some View {
         ZStack {
-            ForEach(0..<4, id: \.self) { i in
-                let colors: [Color] = [Color(red: 0.48, green: 0.30, blue: 0.20),
-                                       Color(red: 0.62, green: 0.46, blue: 0.28),
-                                       Color(red: 0.38, green: 0.33, blue: 0.24),
-                                       Color(red: 0.55, green: 0.38, blue: 0.24)]
-                Ellipse()
-                    .strokeBorder(colors[i], lineWidth: 7)
-                    .padding(CGFloat(i) * 13)
+            RoundedRectangle(cornerRadius: 2)
+                .fill(LinearGradient(colors: [Color(red: 0.45, green: 0.33, blue: 0.2),
+                                              Color(red: 0.32, green: 0.23, blue: 0.14)],
+                                     startPoint: .topLeading, endPoint: .bottomTrailing))
+            ZStack {
+                Color(white: 0.15)
+                if let image {
+                    Image(uiImage: image).resizable().scaledToFill()
+                }
             }
+            .padding(5)
+            .clipped()
         }
-        .opacity(0.85)
-        .allowsHitTesting(false)
+        .frame(width: isPortrait ? maxSide * 0.78 : maxSide,
+               height: isPortrait ? maxSide : maxSide * 0.78)
+        .rotationEffect(.degrees(swingKick ? 4 : 1.5), anchor: .top)
+        .shadow(color: .black.opacity(0.5), radius: 3, y: 2)
+        .onTapGesture {
+            SoundEngine.shared.play(.photoFlip, volume: 0.6)
+            Haptics.detent()
+            withAnimation(.spring(duration: 0.5, bounce: 0.65)) { swingKick = true }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                withAnimation(.spring(duration: 0.6, bounce: 0.55)) { swingKick = false }
+            }
+            onTap?()
+        }
+        .task {
+            guard image == nil else { return }
+            let url = store.frameURL(roll, index: frame.index)
+            image = await Task.detached {
+                ImageLoading.downsampled(url: url, maxDimension: 160)
+            }.value
+        }
+        .accessibilityLabel("Framed photo")
     }
 }
 
-/// A tiny framed print hanging on the wall.
+/// A tiny framed print for walls with no user photos yet.
 struct FramedMiniPrint: View {
     var body: some View {
         ZStack {
@@ -283,7 +393,6 @@ struct FramedMiniPrint: View {
             RoundedRectangle(cornerRadius: 1)
                 .fill(Color(red: 0.9, green: 0.87, blue: 0.78))
                 .frame(width: 36, height: 46)
-            // A little mountain scene
             Path { p in
                 p.move(to: CGPoint(x: 0, y: 26))
                 p.addLine(to: CGPoint(x: 9, y: 12))
@@ -300,5 +409,191 @@ struct FramedMiniPrint: View {
         }
         .rotationEffect(.degrees(2))
         .shadow(color: .black.opacity(0.5), radius: 3, y: 2)
+    }
+}
+
+// MARK: - The dog
+
+/// The house dog: wanders the kitchen floor, sits when he feels like it,
+/// jingles his collar, yips when petted, and clears out of the door's swing
+/// when the fridge opens.
+struct RoamingDog: View {
+    let doorAngle: Double
+
+    @State private var x: CGFloat = 90
+    @State private var facingRight = true
+    @State private var walking = false
+    @State private var sitting = false
+    @State private var hop = false
+    @State private var fleeing = false
+
+    var body: some View {
+        GeometryReader { geo in
+            DogFigure(walking: walking, sitting: sitting)
+                .scaleEffect(x: facingRight ? 1 : -1)
+                .offset(y: hop ? -14 : 0)
+                .position(x: x, y: geo.size.height - 58)
+                .contentShape(Rectangle().inset(by: -12))
+                .onTapGesture { pet() }
+                .task { await roam(width: geo.size.width) }
+                .onChange(of: doorAngle) { _, angle in
+                    fleeIfNeeded(angle: angle, width: geo.size.width)
+                }
+        }
+        .allowsHitTesting(true)
+    }
+
+    private func pet() {
+        SoundEngine.shared.play(.dogYip)
+        Haptics.advance()
+        withAnimation(.spring(duration: 0.22, bounce: 0.6)) { hop = true }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.22) {
+            withAnimation(.spring(duration: 0.3, bounce: 0.4)) { hop = false }
+        }
+    }
+
+    private func roam(width: CGFloat) async {
+        try? await Task.sleep(for: .seconds(1.2))
+        while !Task.isCancelled {
+            guard !fleeing else {
+                try? await Task.sleep(for: .seconds(0.5))
+                continue
+            }
+            let idle = Double.random(in: 1.6...4.5)
+            try? await Task.sleep(for: .seconds(idle))
+            guard !fleeing else { continue }
+
+            if sitting {
+                withAnimation(.spring(duration: 0.3)) { sitting = false }
+                continue
+            }
+            if Double.random(in: 0...1) < 0.28 {
+                withAnimation(.spring(duration: 0.35)) { sitting = true }
+                continue
+            }
+
+            var target = CGFloat.random(in: 60...(width - 60))
+            if doorAngle < -30 {
+                // Door's open — stay out of its swing.
+                target = max(target, width * 0.62)
+            }
+            await walk(to: target, speed: 42)
+            if Double.random(in: 0...1) < 0.35 {
+                SoundEngine.shared.play(.dogJingle, volume: 0.35)
+            }
+        }
+    }
+
+    private func walk(to target: CGFloat, speed: Double) async {
+        facingRight = target > x
+        walking = true
+        let duration = Double(abs(target - x)) / speed
+        withAnimation(.linear(duration: duration)) { x = target }
+        try? await Task.sleep(for: .seconds(duration))
+        walking = false
+    }
+
+    private func fleeIfNeeded(angle: Double, width: CGFloat) {
+        guard angle < -30, x < width * 0.58, !fleeing else { return }
+        fleeing = true
+        SoundEngine.shared.play(.dogJingle, volume: 0.5)
+        Task {
+            withAnimation(.spring(duration: 0.2, bounce: 0.5)) { sitting = false; hop = true }
+            try? await Task.sleep(for: .seconds(0.18))
+            withAnimation(.spring(duration: 0.25)) { hop = false }
+            await walk(to: width * 0.78, speed: 150)   // scoot!
+            fleeing = false
+        }
+    }
+}
+
+/// The dog himself: a scruffy terrier-ish fellow built from capsules.
+private struct DogFigure: View {
+    let walking: Bool
+    let sitting: Bool
+
+    private let fur = Color(red: 0.72, green: 0.55, blue: 0.36)
+    private let furDark = Color(red: 0.55, green: 0.40, blue: 0.26)
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: !walking)) { timeline in
+            let t = timeline.date.timeIntervalSinceReferenceDate
+            let legSwing = walking ? sin(t * 11) * 12 : 0
+            let bob = walking ? sin(t * 22) * 1.6 : 0
+            let wag = sin(t * (walking ? 9 : 4)) * 16
+
+            ZStack {
+                // Tail — always at least a little happy
+                Capsule()
+                    .fill(furDark)
+                    .frame(width: 5, height: 20)
+                    .rotationEffect(.degrees(-38 + wag), anchor: .bottom)
+                    .offset(x: -30, y: -20 + bob)
+
+                // Back legs
+                legPair(swing: -legSwing, xOffset: -18, hidden: sitting)
+                // Body
+                Capsule()
+                    .fill(LinearGradient(colors: [fur, furDark],
+                                         startPoint: .top, endPoint: .bottom))
+                    .frame(width: 52, height: 26)
+                    .rotationEffect(.degrees(sitting ? -18 : 0), anchor: .bottomTrailing)
+                    .offset(y: (sitting ? -4 : 0) + bob)
+                // Front legs
+                legPair(swing: legSwing, xOffset: 14, hidden: false)
+
+                // Head
+                Group {
+                    Circle()
+                        .fill(fur)
+                        .frame(width: 24, height: 24)
+                    // Snout
+                    Capsule()
+                        .fill(Color(red: 0.80, green: 0.66, blue: 0.48))
+                        .frame(width: 13, height: 9)
+                        .offset(x: 10, y: 3)
+                    Circle().fill(.black).frame(width: 3.4, height: 3.4)
+                        .offset(x: 16, y: 2)
+                    // Eye
+                    Circle().fill(.black).frame(width: 2.6, height: 2.6)
+                        .offset(x: 4, y: -3)
+                    // Floppy ear
+                    Capsule()
+                        .fill(furDark)
+                        .frame(width: 9, height: 15)
+                        .rotationEffect(.degrees(24), anchor: .top)
+                        .offset(x: -4, y: -8)
+                }
+                .offset(x: 26, y: -18 + bob * 0.7 + (sitting ? -6 : 0))
+
+                // Collar with tag
+                Capsule()
+                    .fill(Theme.stopBath)
+                    .frame(width: 12, height: 4)
+                    .rotationEffect(.degrees(-18))
+                    .offset(x: 19, y: -8 + (sitting ? -4 : 0))
+                Circle()
+                    .fill(Color(red: 0.95, green: 0.8, blue: 0.4))
+                    .frame(width: 4, height: 4)
+                    .offset(x: 17, y: -4 + (sitting ? -4 : 0))
+            }
+            .frame(width: 90, height: 64)
+        }
+        .contactShadow(width: 56, opacity: 0.4)
+    }
+
+    @ViewBuilder
+    private func legPair(swing: Double, xOffset: CGFloat, hidden: Bool) -> some View {
+        if !hidden {
+            Capsule().fill(furDark).frame(width: 6, height: 18)
+                .rotationEffect(.degrees(swing), anchor: .top)
+                .offset(x: xOffset - 4, y: 12)
+            Capsule().fill(fur).frame(width: 6, height: 18)
+                .rotationEffect(.degrees(-swing), anchor: .top)
+                .offset(x: xOffset + 4, y: 12)
+        } else {
+            Capsule().fill(furDark).frame(width: 8, height: 14)
+                .offset(x: xOffset, y: 14)
+        }
     }
 }

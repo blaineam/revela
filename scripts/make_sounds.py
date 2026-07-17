@@ -377,6 +377,95 @@ def make_kitchen_radio():
     return s
 
 
+def make_clink():
+    """Ceramic mug tap."""
+    s = silence(0.18)
+    mix(s, gain(ping(2450, 0.1, 0.02), 0.7), 0.0)
+    mix(s, gain(ping(3600, 0.06, 0.01), 0.3), 0.0)
+    mix(s, gain(burst(0.02, 900, 3200, 0.006), 0.4), 0.0)
+    return s
+
+
+def make_jar_rattle():
+    """Cookie jar lid dancing on the rim."""
+    s = silence(0.5)
+    t = 0.0
+    for i in range(4):
+        mix(s, gain(ping(1750 + i * 90, 0.06, 0.012), 0.55 - i * 0.08), t)
+        mix(s, gain(burst(0.02, 700, 2400, 0.006), 0.3), t)
+        t += 0.09 + i * 0.02
+    mix(s, gain(ping(2300, 0.08, 0.02), 0.35), t)
+    return s
+
+
+def make_book_thump():
+    """A book falling back against its neighbors."""
+    s = silence(0.22)
+    mix(s, gain(ping(120, 0.1, 0.03), 1.0), 0.0)
+    mix(s, gain(burst(0.06, 100, 600, 0.02), 0.8), 0.0)
+    mix(s, gain(burst(0.08, 500, 1800, 0.03), 0.25), 0.05)
+    return s
+
+
+def make_clock_tick():
+    """Tick, tock."""
+    s = silence(0.5)
+    mix(s, click(0.5, 2100), 0.0)
+    mix(s, click(0.42, 1600), 0.33)
+    return s
+
+
+def make_rustle():
+    """Leaves complaining politely."""
+    dur = 0.4
+    n = int(SR * dur)
+    base = bandpass(noise(dur), 1400, 4200)
+    out = []
+    for i in range(n):
+        p2 = i / n
+        am = 0.5 + 0.5 * math.sin(2 * math.pi * 13 * p2)
+        out.append(base[i] * am * math.sin(math.pi * min(1, p2 * 1.2)))
+    return out
+
+
+def make_dog_yip():
+    """A happy little yip: quick pitch-up bark with a breathy edge."""
+    s = silence(0.30)
+    n = int(SR * 0.13)
+    yip = []
+    for i in range(n):
+        p2 = i / n
+        f = 420 + 480 * p2                      # pitch sweeps up
+        env = math.sin(math.pi * min(1, p2 * 1.3)) ** 1.5
+        v = math.sin(2 * math.pi * f * i / SR)
+        v += 0.5 * math.sin(2 * math.pi * f * 2.1 * i / SR)
+        yip.append(v * env)
+    mix(s, gain(yip, 0.8), 0.0)
+    mix(s, gain(burst(0.09, 600, 2600, 0.03), 0.35), 0.0)   # breath
+    # A tiny second yip, quieter
+    n2 = int(SR * 0.09)
+    yip2 = []
+    for i in range(n2):
+        p2 = i / n2
+        f = 500 + 380 * p2
+        env = math.sin(math.pi * min(1, p2 * 1.3)) ** 1.5
+        yip2.append(math.sin(2 * math.pi * f * i / SR) * env)
+    mix(s, gain(yip2, 0.4), 0.17)
+    return s
+
+
+def make_dog_jingle():
+    """Collar tags shimmering as the dog trots."""
+    s = silence(0.4)
+    t = 0.0
+    for i in range(3):
+        f = [4100, 4900, 4400][i]
+        mix(s, gain(ping(f, 0.09, 0.02), 0.4), t)
+        mix(s, gain(ping(f * 1.34, 0.06, 0.012), 0.2), t)
+        t += 0.08
+    return s
+
+
 def main():
     out = sys.argv[1] if len(sys.argv) > 1 else "Revela/Resources/Sounds"
     os.makedirs(out, exist_ok=True)
@@ -393,6 +482,13 @@ def main():
     write_wav(f"{out}/mail_whoosh.wav", make_mail_whoosh(), peak=0.4)
     write_wav(f"{out}/cine_run.wav", make_cine_run(), peak=0.35)
     write_wav(f"{out}/kitchen_radio.wav", make_kitchen_radio(), peak=0.5)
+    write_wav(f"{out}/clink.wav", make_clink(), peak=0.4)
+    write_wav(f"{out}/jar_rattle.wav", make_jar_rattle(), peak=0.4)
+    write_wav(f"{out}/book_thump.wav", make_book_thump(), peak=0.5)
+    write_wav(f"{out}/clock_tick.wav", make_clock_tick(), peak=0.32)
+    write_wav(f"{out}/rustle.wav", make_rustle(), peak=0.3)
+    write_wav(f"{out}/dog_yip.wav", make_dog_yip(), peak=0.5)
+    write_wav(f"{out}/dog_jingle.wav", make_dog_jingle(), peak=0.3)
     write_wav(f"{out}/fridge_open.wav", make_fridge_open(), peak=0.55)
     write_wav(f"{out}/fridge_close.wav", make_fridge_close(), peak=0.6)
     write_wav(f"{out}/photo_flip.wav", make_photo_flip(), peak=0.2)
