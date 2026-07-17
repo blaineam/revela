@@ -24,12 +24,12 @@ enum ImageLoading {
     }
 
     /// Poster frame for a developed movie scene.
-    static func videoPoster(url: URL, maxDimension: CGFloat) -> UIImage? {
+    static func videoPoster(url: URL, maxDimension: CGFloat) async -> UIImage? {
         let generator = AVAssetImageGenerator(asset: AVURLAsset(url: url))
         generator.appliesPreferredTrackTransform = true
         generator.maximumSize = CGSize(width: maxDimension * 2, height: maxDimension * 2)
         let time = CMTime(seconds: 0.1, preferredTimescale: 600)
-        guard let cg = try? generator.copyCGImage(at: time, actualTime: nil) else { return nil }
+        guard let cg = try? await generator.image(at: time).image else { return nil }
         return UIImage(cgImage: cg)
     }
 }

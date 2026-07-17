@@ -1,6 +1,13 @@
 # Changelog
 
 ## 0.4.0 — unreleased · "the lab pass"
+- Zero-warning policy: warnings are now build errors. Cleared the whole
+  board — async poster frames (the deprecated copyCGImage is gone), the
+  iOS 18 export API for video rotation, no captured-var actor crossings,
+  and the writer plumbing's non-Sendable callbacks are boxed with their
+  serial queues doing the synchronizing.
+- The owner's manual moved to the handle side of the fridge top, out of
+  the door's swing.
 - Believable depth, for real this time: a proper cabinet-projection
   extrusion (bright top plane, darker side plane, hard corner edges) under
   the fridge, the film boxes, and the print shoeboxes — no more shell smears.

@@ -278,23 +278,27 @@ final class RollStore: ObservableObject {
         let frame = roll.frames[idx]
         let url = developedURL(roll, frame: frame)
         let oldAsset = frame.assetID
-        Task.detached(priority: .userInitiated) { [weak self] in
-            if frame.isVideo {
-                await Self.rotateVideo(at: url)
-            } else {
-                Self.rotateImage(at: url)
-            }
-            await MainActor.run {
-                guard let self else { return }
-                if let oldAsset { PhotoSaver.deleteFromLibrary(assetIDs: [oldAsset]) }
-                PhotoSaver.save(stills: frame.isVideo ? [] : [url],
-                                movies: frame.isVideo ? [url] : [],
-                                toAlbum: "Revela") { ids in
-                    guard var live = self.rolls.first(where: { $0.id == rollID }),
-                          let i = live.frames.firstIndex(where: { $0.id == frameID }) else { return }
-                    live.frames[i].assetID = ids.first
-                    self.update(live)
+        let isVideo = frame.isVideo
+        Task { @MainActor [weak self] in
+            // The heavy re-encode happens off the main actor…
+            await Task.detached(priority: .userInitiated) {
+                if isVideo {
+                    await Self.rotateVideo(at: url)
+                } else {
+                    Self.rotateImage(at: url)
                 }
+            }.value
+            // …then the bookkeeping comes home.
+            guard let self else { return }
+            if let oldAsset { PhotoSaver.deleteFromLibrary(assetIDs: [oldAsset]) }
+            PhotoSaver.save(stills: isVideo ? [] : [url],
+                            movies: isVideo ? [url] : [],
+                            toAlbum: "Revela") { [weak self] ids in
+                guard let self,
+                      var live = self.rolls.first(where: { $0.id == rollID }),
+                      let i = live.frames.firstIndex(where: { $0.id == frameID }) else { return }
+                live.frames[i].assetID = ids.first
+                self.update(live)
             }
         }
     }
@@ -333,12 +337,12 @@ final class RollStore: ObservableObject {
             .appendingPathComponent("rotated-\(UUID().uuidString).mov")
         guard let export = AVAssetExportSession(asset: composition,
                                                 presetName: AVAssetExportPresetPassthrough) else { return }
-        export.outputURL = tmp
-        export.outputFileType = .mov
-        await export.export()
-        if export.status == .completed {
+        do {
+            try await export.export(to: tmp, as: .mov)
             try? FileManager.default.removeItem(at: url)
             try? FileManager.default.moveItem(at: tmp, to: url)
+        } catch {
+            try? FileManager.default.removeItem(at: tmp)
         }
     }
 

@@ -743,14 +743,15 @@ private struct FridgeBody: View {
                 interior(size: geo.size)
                 door(size: geo.size)
             }
-            // The owner's manual lives on top of the fridge, like manuals do.
+            // The owner's manual lives on top of the fridge, on the handle
+            // side — the door swings the OTHER way.
             .overlay(alignment: .topLeading) {
                 ManualBooklet {
                     Haptics.detent()
                     SoundEngine.shared.play(.envelope, volume: 0.6)
                     onManual()
                 }
-                .offset(x: geo.size.width * 0.16, y: -21)
+                .offset(x: geo.size.width * 0.60, y: -24)
             }
         }
         .aspectRatio(0.62, contentMode: .fit)

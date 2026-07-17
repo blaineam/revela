@@ -298,7 +298,7 @@ struct PrintView: View {
             let url = store.developedURL(roll, frame: frame)
             let isVideo = frame.isVideo
             let loaded = await Task.detached {
-                isVideo ? ImageLoading.videoPoster(url: url, maxDimension: 700)
+                isVideo ? await ImageLoading.videoPoster(url: url, maxDimension: 700)
                         : ImageLoading.downsampled(url: url, maxDimension: 700)
             }.value
             if let loaded {

@@ -1,3 +1,10 @@
+/// AVFoundation's writer callbacks predate Sendable; each runs on its own
+/// serial queue, which is the actual synchronization — the box just says so.
+private final class SendableBox<T>: @unchecked Sendable {
+    var value: T
+    init(_ value: T) { self.value = value }
+}
+
 import Foundation
 import AVFoundation
 import CoreImage
@@ -85,14 +92,22 @@ enum VideoDeveloper {
         writer.startSession(atSourceTime: .zero)
 
         let context = CIContext(options: [.cacheIntermediates: false])
-        var vinyl = VinylState()
+        let vinylBox = SendableBox(VinylState())
+        let videoInBox = SendableBox(videoIn)
+        let videoOutBox = SendableBox(videoOut)
+        let adaptorBox = SendableBox(adaptor)
+        let writerBox = SendableBox(writer)
+        let readerBox = SendableBox(reader)
 
         try await withCheckedThrowingContinuation { (cont: CheckedContinuation<Void, Error>) in
             let group = DispatchGroup()
 
             group.enter()
             let videoQueue = DispatchQueue(label: "revela.videodev.video")
-            videoIn.requestMediaDataWhenReady(on: videoQueue) {
+            videoInBox.value.requestMediaDataWhenReady(on: videoQueue) {
+                let videoIn = videoInBox.value
+                let videoOut = videoOutBox.value
+                let adaptor = adaptorBox.value
                 while videoIn.isReadyForMoreMediaData {
                     guard let sample = videoOut.copyNextSampleBuffer() else {
                         videoIn.markAsFinished()
@@ -117,32 +132,38 @@ enum VideoDeveloper {
             }
 
             if let audioOut, let audioIn {
+                let audioInBox = SendableBox(audioIn)
+                let audioOutBox = SendableBox(audioOut)
                 group.enter()
                 let audioQueue = DispatchQueue(label: "revela.videodev.audio")
                 audioIn.requestMediaDataWhenReady(on: audioQueue) {
+                    let audioIn = audioInBox.value
+                    let audioOut = audioOutBox.value
                     while audioIn.isReadyForMoreMediaData {
                         guard let sample = audioOut.copyNextSampleBuffer() else {
                             audioIn.markAsFinished()
                             group.leave()
                             return
                         }
-                        vinyl.process(sample)
+                        vinylBox.value.process(sample)
                         audioIn.append(sample)
                     }
                 }
             }
 
             group.notify(queue: .global()) {
+                let reader = readerBox.value
+                let writer = writerBox.value
                 if reader.status == .failed {
                     writer.cancelWriting()
                     cont.resume(throwing: reader.error ?? DevelopError.failed)
                     return
                 }
                 writer.finishWriting {
-                    if writer.status == .completed {
+                    if writerBox.value.status == .completed {
                         cont.resume()
                     } else {
-                        cont.resume(throwing: writer.error ?? DevelopError.failed)
+                        cont.resume(throwing: writerBox.value.error ?? DevelopError.failed)
                     }
                 }
             }
