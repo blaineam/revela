@@ -5,8 +5,12 @@ import SwiftUI
 /// Quiet settings live between the care instructions.
 struct ManualView: View {
     @Environment(\.dismiss) private var dismiss
+    @EnvironmentObject private var store: RollStore
     @ObservedObject private var household = PetHousehold.shared
     @ObservedObject private var radio = RadioState.shared
+    @State private var saveToPhotos = PhotoArchive.saveToPhotosEnabled
+    @State private var restoring = false
+    @State private var restoreStatus = ""
 
     private let paper = Color(red: 0.93, green: 0.90, blue: 0.82)
     private let ink = Color(red: 0.24, green: 0.20, blue: 0.16)
@@ -33,7 +37,45 @@ struct ManualView: View {
                     Text("Keep film refrigerated. Load with clean hands. An honest roll cannot be unloaded — that is not a defect.")
                 }
 
-                section("2 · THE HOUSEHOLD") {
+                section("2 · THE ARCHIVE") {
+                    VStack(alignment: .leading, spacing: 14) {
+                        Toggle(isOn: $saveToPhotos) {
+                            Text("Deliver prints to the Photos library")
+                        }
+                        .onChange(of: saveToPhotos) { _, on in
+                            PhotoArchive.saveToPhotosEnabled = on
+                        }
+                        Text("Every delivered print carries its roll and frame inside its own metadata. On a new phone, this button reads the Revela album and puts every box back on the shelf.")
+                            .font(.system(size: 12))
+                            .foregroundStyle(ink.opacity(0.65))
+                        Button {
+                            guard !restoring else { return }
+                            restoring = true
+                            restoreStatus = "Looking for the album…"
+                            Task {
+                                _ = await PhotoArchive.restore(into: store) { status in
+                                    restoreStatus = status
+                                }
+                                restoring = false
+                            }
+                        } label: {
+                            HStack {
+                                if restoring { ProgressView().controlSize(.small) }
+                                Text(restoring ? "Restoring…" : "Restore boxes from Photos")
+                                    .font(Theme.edge(12))
+                            }
+                        }
+                        .buttonStyle(.bordered)
+                        .tint(ink)
+                        if !restoreStatus.isEmpty {
+                            Text(restoreStatus)
+                                .font(.system(size: 11))
+                                .foregroundStyle(ink.opacity(0.6))
+                        }
+                    }
+                }
+
+                section("3 · THE HOUSEHOLD") {
                     VStack(alignment: .leading, spacing: 14) {
                         Text("Animals are drawn to studios where film gets developed. Should you prefer to work alone:")
 
@@ -68,15 +110,15 @@ struct ManualView: View {
                     }
                 }
 
-                section("3 · THE RADIO") {
+                section("4 · THE RADIO") {
                     Text("The radio on the shelf controls the music. Tap it. The dial lamp tells you which way it went. It moves around the shelf occasionally, as radios do.")
                 }
 
-                section("4 · DEVELOPING") {
+                section("5 · DEVELOPING") {
                     Text("Rush service takes an hour. Overnight takes a night. Send-away takes three days and is worth it. The lab has never lost a roll, and never will — that is a promise, not a boast.")
                 }
 
-                section("5 · CARE OF PRINTS") {
+                section("6 · CARE OF PRINTS") {
                     Text("Prints live in boxes on the shelf. Flick through them like you mean it; they are made of sturdier stuff than pixels. The projector is for evenings with people you like.")
                 }
 

@@ -16,32 +16,77 @@ struct ProjectorView: View {
     @State private var timer: Timer?
     @State private var image: UIImage?
     @State private var player: AVPlayer?
+    /// The room sequence: lights on → dim → the projector clatters awake.
+    @State private var lightsDimmed = false
+    @State private var projectorOn = false
 
     private var frames: [Frame] { roll.frames }
 
     var body: some View {
-        ZStack {
-            Color.black.ignoresSafeArea()
+        GeometryReader { geo in
+            ZStack {
+                // The theater room: wall, warm side lamp, floor
+                LinearGradient(colors: [Color(red: 0.13, green: 0.10, blue: 0.085),
+                                        Color(red: 0.07, green: 0.055, blue: 0.05)],
+                               startPoint: .top, endPoint: .bottom)
+                    .ignoresSafeArea()
+                // The side lamp pools warm light… until showtime
+                RadialGradient(colors: [Color(red: 1, green: 0.75, blue: 0.45)
+                                            .opacity(lightsDimmed ? 0.05 : 0.30), .clear],
+                               center: .init(x: 0.08, y: 0.35),
+                               startRadius: 10, endRadius: 380)
+                    .ignoresSafeArea()
+                    .animation(.easeInOut(duration: 1.2), value: lightsDimmed)
 
-            // The beam
-            RadialGradient(colors: [Color(red: 1, green: 0.93, blue: 0.78).opacity(0.10), .clear],
-                           center: .center, startRadius: 40, endRadius: 500)
-                .ignoresSafeArea()
+                // The projector's cone of dusty light
+                if projectorOn {
+                    BeamShape()
+                        .fill(LinearGradient(colors: [Color(red: 1, green: 0.95, blue: 0.82).opacity(0.16),
+                                                      .clear],
+                                             startPoint: .bottom, endPoint: .top))
+                        .blur(radius: 6)
+                        .allowsHitTesting(false)
+                        .transition(.opacity)
+                }
 
-            // The slide, in its mount
-            VStack {
-                Spacer()
-                slide
-                    .opacity(lampDip ? 0 : 1)
-                Spacer()
+                VStack(spacing: 0) {
+                    Spacer(minLength: geo.size.height * 0.06)
+                    // The screen on the wall — the slide lives on it
+                    slide
+                        .opacity(lampDip ? 0 : 1)
+                        .opacity(projectorOn ? 1 : 0)
+                        .scaleEffect(projectorOn ? 1 : 0.97)
+                        .animation(.easeOut(duration: 0.5), value: projectorOn)
+                    Spacer()
+                    controls
+                }
 
-                controls
+                // The projector itself, whirring on its stand
+                ProjectorRig(running: projectorOn)
+                    .position(x: geo.size.width * 0.5, y: geo.size.height * 0.865)
+                    .allowsHitTesting(false)
+
+                // The couch you're watching from — the room's near edge
+                CouchSilhouette()
+                    .frame(height: 110)
+                    .frame(maxWidth: .infinity)
+                    .position(x: geo.size.width / 2, y: geo.size.height - 34)
+                    .allowsHitTesting(false)
             }
         }
         .statusBarHidden()
         .onAppear {
-            SoundEngine.shared.startLoop(.fanHum, volume: 0.5)
             show(index: 0, chunk: false)
+            // Settle in: the lamp dims, then the projector clatters to life.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                withAnimation { lightsDimmed = true }
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
+                withAnimation { projectorOn = true }
+                SoundEngine.shared.play(.kachunk)
+                SoundEngine.shared.startLoop(.fanHum, volume: 0.5)
+                Haptics.advance()
+            }
             scheduleAuto()
         }
         .onDisappear {
@@ -61,7 +106,7 @@ struct ProjectorView: View {
     }
 
     private var slide: some View {
-        // Cardboard slide mount; the image lives strictly INSIDE its window
+        // The pull-down screen; the image lives strictly INSIDE its window
         // (portrait frames letterbox, like real mounted slides).
         RoundedRectangle(cornerRadius: 8)
             .fill(Color(red: 0.93, green: 0.91, blue: 0.86))
@@ -131,7 +176,16 @@ struct ProjectorView: View {
             }
         }
         .padding(.horizontal, 24)
-        .padding(.bottom, 24)
+        .padding(.bottom, 6)
+        .overlay(alignment: .bottom) {
+            // The route button carries reel AUDIO; the picture needs the
+            // real second screen.
+            Text("for the TV: Control Center → Screen Mirroring")
+                .font(Theme.edge(9))
+                .foregroundStyle(Theme.silver.opacity(0.45))
+                .offset(y: 16)
+        }
+        .padding(.bottom, 18)
     }
 
     private func advance(_ direction: Int) {
@@ -156,6 +210,8 @@ struct ProjectorView: View {
         if frame.isVideo {
             let p = AVPlayer(url: store.videoURL(roll, index: frame.index))
             p.isMuted = false
+            p.allowsExternalPlayback = true
+            p.usesExternalPlaybackWhileExternalScreenIsActive = true
             p.play()
             player = p
             ProjectionState.shared.show(image: nil, player: p,
@@ -226,5 +282,100 @@ struct PlayerLayerView: UIViewRepresentable {
     final class LayerView: UIView {
         override class var layerClass: AnyClass { AVPlayerLayer.self }
         var playerLayer: AVPlayerLayer { layer as! AVPlayerLayer }
+    }
+}
+
+
+/// The projector's light, spreading from the lens to the screen.
+private struct BeamShape: Shape {
+    func path(in rect: CGRect) -> Path {
+        var p = Path()
+        let lens = CGPoint(x: rect.width * 0.5, y: rect.height * 0.83)
+        p.move(to: lens)
+        p.addLine(to: CGPoint(x: rect.width * 0.16, y: rect.height * 0.10))
+        p.addLine(to: CGPoint(x: rect.width * 0.84, y: rect.height * 0.10))
+        p.closeSubpath()
+        return p
+    }
+}
+
+/// A little slide projector on its stand, reels turning.
+private struct ProjectorRig: View {
+    let running: Bool
+    @State private var spin = false
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 7)
+                    .fill(LinearGradient(colors: [Color(white: 0.30), Color(white: 0.16)],
+                                         startPoint: .top, endPoint: .bottom))
+                    .frame(width: 92, height: 44)
+                // The carousel on top
+                Circle()
+                    .stroke(Color(white: 0.38), lineWidth: 5)
+                    .frame(width: 34, height: 34)
+                    .overlay {
+                        ForEach(0..<8, id: \.self) { i in
+                            Rectangle().fill(Color(white: 0.42))
+                                .frame(width: 1.6, height: 8)
+                                .offset(y: -13)
+                                .rotationEffect(.degrees(Double(i) * 45))
+                        }
+                    }
+                    .rotationEffect(.degrees(spin ? 360 : 0))
+                    .animation(running
+                               ? .linear(duration: 14).repeatForever(autoreverses: false)
+                               : .default, value: spin)
+                    .offset(y: -26)
+                // The lens, glowing when running
+                Circle()
+                    .fill(running ? Color(red: 1, green: 0.95, blue: 0.8) : Color(white: 0.1))
+                    .frame(width: 12, height: 12)
+                    .shadow(color: running ? Color(red: 1, green: 0.9, blue: 0.6).opacity(0.9) : .clear,
+                            radius: 8)
+                    .offset(x: 34, y: -6)
+            }
+            // The stand
+            Rectangle().fill(Color(white: 0.14)).frame(width: 6, height: 26)
+            RoundedRectangle(cornerRadius: 2).fill(Color(white: 0.18))
+                .frame(width: 44, height: 5)
+        }
+        .onAppear { spin = true }
+        .shadow(color: .black.opacity(0.5), radius: 8, y: 5)
+    }
+}
+
+/// The back of the couch, between you and the show.
+private struct CouchSilhouette: View {
+    var body: some View {
+        ZStack(alignment: .top) {
+            // Backrest with cushion seams
+            RoundedRectangle(cornerRadius: 26)
+                .fill(LinearGradient(colors: [Color(red: 0.16, green: 0.13, blue: 0.11),
+                                              Color(red: 0.10, green: 0.08, blue: 0.07)],
+                                     startPoint: .top, endPoint: .bottom))
+                .frame(height: 120)
+                .padding(.horizontal, 8)
+                .overlay {
+                    HStack(spacing: 0) {
+                        ForEach(0..<3, id: \.self) { _ in
+                            RoundedRectangle(cornerRadius: 18)
+                                .stroke(.black.opacity(0.35), lineWidth: 1.5)
+                                .padding(6)
+                        }
+                    }
+                    .padding(.horizontal, 22)
+                }
+            // Armrests
+            HStack {
+                Capsule().fill(Color(red: 0.14, green: 0.11, blue: 0.095))
+                    .frame(width: 34, height: 96)
+                Spacer()
+                Capsule().fill(Color(red: 0.14, green: 0.11, blue: 0.095))
+                    .frame(width: 34, height: 96)
+            }
+            .offset(y: -6)
+        }
     }
 }

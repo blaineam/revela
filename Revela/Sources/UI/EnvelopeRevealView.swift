@@ -14,6 +14,9 @@ struct EnvelopeRevealView: View {
     @State private var flipDegrees: Double = 0
     @State private var sealPull: CGFloat = 0
     @State private var printsOut = false
+    /// A sealed flap lies ON TOP of the folded back; it only slips beneath
+    /// the emerging prints once the opening swing has finished.
+    @State private var flapTucked = false
 
     private let w: CGFloat = 330
     private var h: CGFloat { w * 0.66 }
@@ -124,10 +127,12 @@ struct EnvelopeRevealView: View {
                 .fill(Color(red: 0.62, green: 0.55, blue: 0.44))
                 .frame(width: w, height: h)
 
-            // The opened top flap hangs above; prints ride OVER it…
+            // Sealed, the top flap lies ON TOP of the folded back (z 5);
+            // once fully open it tucks beneath the emerging prints (z 0.5).
             flap
+                .zIndex(flapTucked ? 0.5 : 5)
 
-            // …because they come up out of the pocket: below the V they're
+            // The prints come up out of the pocket: below the V they're
             // hidden behind the folded flaps, above it they're in the light.
             if stage == .open {
                 printsPeek
@@ -135,25 +140,25 @@ struct EnvelopeRevealView: View {
                     .scaleEffect(x: -1)
                     .offset(y: printsOut ? -h * 0.62 : h * 0.24)
                     .onTapGesture { takeThem() }
+                    .zIndex(1)
             }
 
             // The three folded flaps of a real envelope back:
             // left, right, then bottom over them.
-            SideFlap(leading: true)
-                .fill(paper)
-                .overlay(SideFlap(leading: true).stroke(.black.opacity(0.14), lineWidth: 1))
-                .frame(width: w, height: h)
-                .allowsHitTesting(false)
-            SideFlap(leading: false)
-                .fill(paper)
-                .overlay(SideFlap(leading: false).stroke(.black.opacity(0.14), lineWidth: 1))
-                .frame(width: w, height: h)
-                .allowsHitTesting(false)
-            BottomFlap()
-                .fill(paper)
-                .overlay(BottomFlap().stroke(.black.opacity(0.14), lineWidth: 1))
-                .frame(width: w, height: h)
-                .allowsHitTesting(false)
+            Group {
+                SideFlap(leading: true)
+                    .fill(paper)
+                    .overlay(SideFlap(leading: true).stroke(.black.opacity(0.14), lineWidth: 1))
+                SideFlap(leading: false)
+                    .fill(paper)
+                    .overlay(SideFlap(leading: false).stroke(.black.opacity(0.14), lineWidth: 1))
+                BottomFlap()
+                    .fill(paper)
+                    .overlay(BottomFlap().stroke(.black.opacity(0.14), lineWidth: 1))
+            }
+            .frame(width: w, height: h)
+            .allowsHitTesting(false)
+            .zIndex(2)
         }
         .shadow(color: .black.opacity(0.5), radius: 14, y: 8)
     }
@@ -225,6 +230,7 @@ struct EnvelopeRevealView: View {
         Haptics.shutter()
         withAnimation(.spring(duration: 0.6, bounce: 0.3)) { stage = .open }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+            flapTucked = true   // swing finished — now the prints ride over it
             withAnimation(.spring(duration: 0.75, bounce: 0.22)) { printsOut = true }
             SoundEngine.shared.play(.photoFlip, volume: 0.7, after: 0.1)
             Haptics.advance()
@@ -298,8 +304,7 @@ private struct PeekPrint: View {
         .padding(7)
         .background(Color(red: 0.96, green: 0.95, blue: 0.91))
         .shadow(color: .black.opacity(0.45), radius: 8, y: 5)
-        .task {
-            guard image == nil else { return }
+        .task(id: store.frameTick[frame.id] ?? 0) {
             let url = store.developedURL(roll, frame: frame)
             let isVideo = frame.isVideo
             image = await Task.detached {

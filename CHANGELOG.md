@@ -1,6 +1,42 @@
 # Changelog
 
 ## 0.4.0 — unreleased · "the lab pass"
+- The lab doorway, done right: a full-size paneled door standing on the
+  floor, hinged left with the safelight pouring out of the OPENING on the
+  handle side, and the neon "The Lab" script mounted over the doorframe —
+  not on the fridge wall (nothing shares wall space with the sign anymore).
+- The home theater: choosing the projector now settles you into a room —
+  a warm side lamp dims, the little carousel projector clatters awake on
+  its stand (lens glow, spinning reel, dusty beam), and the show plays on
+  a wall screen over the back of your couch. Reels hand their video to an
+  AirPlay screen when one is routed, and the projector page reminds you
+  that the big-screen slides ride Screen Mirroring.
+- Fallen fridge magnets now fall all the way DOWN: they tumble off the
+  door, foreshorten flat onto the floor plane at the fridge's feet, and
+  spring back up to fresh spots.
+- The photo stack opens over the blurred shelf — you're still in the room,
+  the box opens in place, and boxing up puts it back on its shelf. The
+  trash control moved to a lonely corner, far from the box-up button.
+- Every roll gets the rituals now: casual rolls rewind, drop into the
+  mailer, and get stamped just like honest ones (they just come back fast).
+- Rolls in the mail sit on the shelf as brown-paper PARCELS (twine and a
+  pasted label with the return date). Envelopes only appear when the roll
+  actually arrives. No more text floating under shelf objects — names are
+  written on the things themselves.
+- Rotating a print updates every view of it instantly (stack, pickup,
+  magnets, wall frames, envelope peek).
+- The envelope's sealed flap lies on TOP of the folded back, and only
+  tucks beneath the prints after the opening swing finishes.
+- The Photos library is now a real archive: every delivered print carries
+  its roll and frame identity inside its own EXIF (movies carry it in
+  QuickTime metadata), delivery is optional (owner's manual toggle), and
+  "Restore boxes from Photos" rebuilds your shelf on a new phone from the
+  Revela album alone.
+- The radio no longer haunts you: loops paused by the system only resume
+  if they were actually playing, and a switched-off radio stays off.
+- Right-side plants stand beside the fridge, not behind it; the extrusion
+  corner seam is gone; shoebox lids sit ON their boxes; picking up the
+  owner's manual sounds like paper now, not mail.
 - Zero-warning policy: warnings are now build errors. Cleared the whole
   board — async poster frames (the deprecated copyCGImage is gone), the
   iOS 18 export API for video rotation, no captured-var actor crossings,

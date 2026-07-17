@@ -18,6 +18,7 @@ final class SoundEngine {
         case clink, jarRattle = "jar_rattle", bookThump = "book_thump"
         case clockTick = "clock_tick", rustle
         case dogPant = "dog_pant", dogJingle = "dog_jingle"
+        case bookOpen = "book_open"
         case gears, catMeow = "cat_meow"
     }
 
@@ -90,17 +91,31 @@ final class SoundEngine {
     }
 
     /// Background = quiet: no ambient radio or fan burning the session.
+    /// Only the loops that were actually PLAYING come back — a radio the
+    /// user switched off stays off.
+    private var systemPaused: Set<Sound> = []
+
     func pauseAllLoops() {
-        for player in loopers.values { player.pause() }
+        queue.async { [self] in
+            for (sound, player) in loopers where player.isPlaying {
+                player.pause()
+                systemPaused.insert(sound)
+            }
+        }
     }
 
     func resumeAllLoops() {
-        for player in loopers.values { player.play() }
+        queue.async { [self] in
+            for sound in systemPaused { loopers[sound]?.play() }
+            systemPaused.removeAll()
+        }
     }
 
     func stopLoop(_ sound: Sound) {
         queue.async { [self] in
             loopers[sound]?.stop()
+            loopers[sound] = nil
+            systemPaused.remove(sound)
         }
     }
 }

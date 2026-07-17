@@ -18,7 +18,8 @@ enum VideoDeveloper {
         case unreadable, unwritable, failed
     }
 
-    static func develop(input: URL, output: URL, stock: FilmStock, audio: AudioMode) async throws {
+    static func develop(input: URL, output: URL, stock: FilmStock, audio: AudioMode,
+                        identityJSON: String? = nil) async throws {
         let asset = AVURLAsset(url: input)
         guard let videoTrack = try await asset.loadTracks(withMediaType: .video).first else {
             throw DevelopError.unreadable
@@ -84,6 +85,10 @@ enum VideoDeveloper {
             input.expectsMediaDataInRealTime = false
             writer.add(input)
             audioIn = input
+        }
+
+        if let identityJSON {
+            writer.metadata = PhotoArchive.movieMetadata(identityJSON: identityJSON)
         }
 
         guard reader.startReading(), writer.startWriting() else {

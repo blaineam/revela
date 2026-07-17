@@ -407,6 +407,27 @@ def make_book_thump():
     return s
 
 
+def make_book_open():
+    """Picking a booklet up off the fridge and opening it: a soft slide of
+    paper against enamel, a gentle cover lift, then one page settling."""
+    s = silence(0.85)
+    # the slide off the fridge top: broadband hiss swept quiet-to-present
+    slide = bandpass(noise(0.22), 900, 3200)
+    n = len(slide)
+    slide = [v * math.sin(math.pi * i / n) ** 1.4 for i, v in enumerate(slide)]
+    mix(s, gain(slide, 0.5), 0.0)
+    # the cover coming up: a low soft flex, felt more than heard
+    mix(s, gain(ping(160, 0.09, 0.05), 0.5), 0.24)
+    mix(s, gain(burst(0.05, 250, 1200, 0.03), 0.35), 0.24)
+    # one page turning and settling
+    page = bandpass(noise(0.16), 1400, 5200)
+    n2 = len(page)
+    page = [v * math.sin(math.pi * min(1, i / n2 * 1.1)) ** 2 for i, v in enumerate(page)]
+    mix(s, gain(page, 0.42), 0.5)
+    mix(s, gain(click(0.68, 900), 0.5), 0.66)
+    return s
+
+
 def make_clock_tick():
     """Tick, tock."""
     s = silence(0.5)
@@ -529,6 +550,7 @@ def main():
     write_wav(f"{out}/clink.wav", make_clink(), peak=0.4)
     write_wav(f"{out}/jar_rattle.wav", make_jar_rattle(), peak=0.4)
     write_wav(f"{out}/book_thump.wav", make_book_thump(), peak=0.5)
+    write_wav(f"{out}/book_open.wav", make_book_open(), peak=0.4)
     write_wav(f"{out}/clock_tick.wav", make_clock_tick(), peak=0.32)
     write_wav(f"{out}/rustle.wav", make_rustle(), peak=0.17)
     write_wav(f"{out}/dog_pant.wav", make_dog_pant(), peak=0.34)

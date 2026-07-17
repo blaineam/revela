@@ -503,8 +503,7 @@ struct FramedUserPhoto: View {
             }
             onTap?()
         }
-        .task {
-            guard image == nil else { return }
+        .task(id: store.frameTick[frame.id] ?? 0) {
             let url = store.frameURL(roll, index: frame.index)
             image = await Task.detached {
                 ImageLoading.downsampled(url: url, maxDimension: 160)
@@ -867,8 +866,8 @@ private struct CatFigure: View {
                     nearLeg(swing: 0, x: 3, y: 10)
                     nearLeg(swing: 0, x: 8, y: 10)
                     head(bob: 0, x: 7, y: -30)
-                    PetCollar(mid: CGPoint(x: 6, y: -22), neckAngle: -76,
-                              length: 12, width: 3.8, tagSize: 3.8)
+                    PetCollar(mid: CGPoint(x: 5.5, y: -21.5), neckAngle: -74,
+                              length: 13, width: 3.8, tagSize: 3.8)
                 } else {
                     // The question-mark tail, rooted at the rump
                     TailArc(color: furDark, lineWidth: 4.6, diameter: 26,
@@ -886,8 +885,8 @@ private struct CatFigure: View {
                     nearLeg(swing: -legSwing, x: -15, y: 11)
                     nearLeg(swing: legSwing, x: 10, y: 11)
                     head(bob: bob, x: 22, y: -16)
-                    PetCollar(mid: CGPoint(x: 17, y: -11 + bob * 0.4), neckAngle: -45,
-                              length: 12.5, width: 3.8, tagSize: 3.8)
+                    PetCollar(mid: CGPoint(x: 15.5, y: -10.5 + bob * 0.4), neckAngle: -38,
+                              length: 13.5, width: 3.8, tagSize: 3.8)
                 }
             }
             .frame(width: 80, height: 58)
@@ -1060,19 +1059,19 @@ private struct DogFigure: View {
                     farLeg(swing: 0, x: 14, y: 11)
                     ZStack {
                         Ellipse()                       // haunch
-                            .frame(width: 27, height: 27)
-                            .offset(x: -3, y: 3)
-                        Capsule()                       // torso rising, fused
-                            .frame(width: 22, height: 44)
-                            .rotationEffect(.degrees(-8))
-                            .offset(x: 4, y: -11)
+                            .frame(width: 26, height: 26)
+                            .offset(x: -3, y: 4)
+                        Capsule()                       // chest, nearly upright
+                            .frame(width: 21, height: 40)
+                            .rotationEffect(.degrees(-5))
+                            .offset(x: 4, y: -10)
                     }
                     .foregroundStyle(fur)
                     nearLeg(swing: 0, x: 6, y: 12)
                     nearLeg(swing: 0, x: 12, y: 12)
-                    head(x: 15, y: -36, bob: 0)
-                    PetCollar(mid: CGPoint(x: 11, y: -26), neckAngle: -66,
-                              length: 15, width: 4.6, tagSize: 4.4)
+                    head(x: 13, y: -33, bob: 0)
+                    PetCollar(mid: CGPoint(x: 8.5, y: -24), neckAngle: -70,
+                              length: 16, width: 4.6, tagSize: 4.4)
                 } else {
                     tailView(wag: wag, grounded: false)
                     farLeg(swing: legSwing, x: -14, y: 10)
@@ -1087,8 +1086,8 @@ private struct DogFigure: View {
                     nearLeg(swing: -legSwing, x: -18, y: 13)
                     nearLeg(swing: legSwing, x: 12, y: 13)
                     head(x: 26, y: -18, bob: bob * 0.7)
-                    PetCollar(mid: CGPoint(x: 19, y: -12 + bob * 0.4), neckAngle: -41,
-                              length: 16, width: 4.8, tagSize: 4.6)
+                    PetCollar(mid: CGPoint(x: 17.5, y: -11.5 + bob * 0.4), neckAngle: -35,
+                              length: 17, width: 4.8, tagSize: 4.6)
                 }
             }
             .frame(width: 90, height: 64)

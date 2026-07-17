@@ -9,6 +9,8 @@ struct PhotoStackView: View {
     @EnvironmentObject private var store: RollStore
     @Environment(\.dismiss) private var dismiss
     let roll: Roll
+    /// Set when presented as an in-place overlay over the shelf.
+    var onDone: (() -> Void)? = nil
 
     @State private var order: [Frame] = []
     @State private var flipped = 0
@@ -27,10 +29,11 @@ struct PhotoStackView: View {
     var body: some View {
         GeometryReader { geo in
             ZStack {
-                // The tabletop: dark green felt
-                RadialGradient(colors: [Color(red: 0.13, green: 0.20, blue: 0.15),
-                                        Color(red: 0.06, green: 0.10, blue: 0.07)],
-                               center: .center, startRadius: 60, endRadius: 500)
+                // The shelf is still there, just out of focus — the prints
+                // came OUT of a box in this room, not to another screen.
+                Rectangle()
+                    .fill(.ultraThinMaterial)
+                    .overlay(Color.black.opacity(0.25))
                     .ignoresSafeArea()
 
                 VStack(spacing: 18) {
@@ -75,6 +78,21 @@ struct PhotoStackView: View {
                     .position(x: geo.size.width / 2, y: geo.size.height * 0.62)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
+
+            // The bin lives alone in the corner, far from the box button.
+            if !boxingUp {
+                Button {
+                    confirmToss = true
+                } label: {
+                    Image(systemName: "trash")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(Theme.stopBath.opacity(0.85))
+                        .padding(10)
+                        .background(.black.opacity(0.35), in: Circle())
+                }
+                .accessibilityLabel("Toss this print")
+                .position(x: geo.size.width - 40, y: geo.size.height - 54)
+            }
         }
         .onAppear {
             order = roll.frames
@@ -112,16 +130,6 @@ struct PhotoStackView: View {
                     .background(.black.opacity(0.35), in: Circle())
             }
             .accessibilityLabel("Box the prints up")
-            Button {
-                confirmToss = true
-            } label: {
-                Image(systemName: "trash")
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(Theme.stopBath.opacity(0.85))
-                    .padding(10)
-                    .background(.black.opacity(0.35), in: Circle())
-            }
-            .accessibilityLabel("Toss this print")
             Button {
                 guard let top = order.last else { return }
                 SoundEngine.shared.play(.windTick, volume: 0.7)
@@ -162,6 +170,14 @@ struct PhotoStackView: View {
         .padding(.top, 18)
     }
 
+    private func close() {
+        if let onDone {
+            withAnimation(.easeOut(duration: 0.25)) { onDone() }
+        } else {
+            dismiss()
+        }
+    }
+
     private func tossTopPrint(alsoLibrary: Bool) {
         guard let top = order.last else { return }
         SoundEngine.shared.play(.photoFlip, volume: 0.5)
@@ -170,7 +186,7 @@ struct PhotoStackView: View {
         withAnimation(.spring(duration: 0.3)) {
             order.removeAll { $0.id == top.id }
         }
-        if order.isEmpty { dismiss() }
+        if order.isEmpty { close() }
     }
 
     private func boxUp() {
@@ -181,7 +197,7 @@ struct PhotoStackView: View {
             withAnimation(.spring(duration: 0.3, bounce: 0.3)) { lidOn = true }
             SoundEngine.shared.play(.fridgeClose, volume: 0.55)
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.85) { dismiss() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.85) { close() }
     }
 
     private func jitter(_ frame: Frame) -> Double {
@@ -293,8 +309,7 @@ struct PrintView: View {
         }
         .rotationEffect(.degrees(isPortrait && isTop ? 90 : 0))
         .animation(.spring(duration: 0.45, bounce: 0.2), value: isTop)
-        .task {
-            guard image == nil else { return }
+        .task(id: store.frameTick[frame.id] ?? 0) {
             let url = store.developedURL(roll, frame: frame)
             let isVideo = frame.isVideo
             let loaded = await Task.detached {
@@ -598,8 +613,7 @@ struct FramedPickupView: View {
         }
         .frame(width: isPortrait ? 250 : 330,
                height: isPortrait ? 330 : 250)
-        .task {
-            guard image == nil else { return }
+        .task(id: store.frameTick[frame.id] ?? 0) {
             let url = store.frameURL(roll, index: frame.index)
             let loaded = await Task.detached {
                 ImageLoading.downsampled(url: url, maxDimension: 900)

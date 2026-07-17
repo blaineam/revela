@@ -1,0 +1,256 @@
+import Foundation
+import Photos
+import ImageIO
+import AVFoundation
+import UIKit
+
+/// The Photos library as a durable home for finished rolls.
+///
+/// Every developed frame that lands in the "Revela" album carries its own
+/// identity — roll, stock, frame index, capture date — inside its EXIF
+/// UserComment (stills) or QuickTime metadata (movies). Local files stay the
+/// fast path; the album is the archive. On a new phone, "Restore from
+/// Photos" reads those identities back and rebuilds every box on the shelf.
+enum PhotoArchive {
+
+    /// Whether developed rolls are delivered to the Photos library at all.
+    static var saveToPhotosEnabled: Bool {
+        get { UserDefaults.standard.object(forKey: "photos.save") as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: "photos.save") }
+    }
+
+    // MARK: - Identity
+
+    struct FrameIdentity: Codable {
+        var app = "revela"
+        var v = 1
+        let rollID: UUID
+        let frameID: UUID
+        let stockID: String
+        let index: Int
+        let capturedAt: Date
+        let isVideo: Bool
+        let honest: Bool
+        let capacity: Int
+        let loadedAt: Date
+        let receivedAt: Date?
+    }
+
+    private static var coderDates: JSONEncoder {
+        let e = JSONEncoder()
+        e.dateEncodingStrategy = .iso8601
+        e.outputFormatting = [.sortedKeys]
+        return e
+    }
+
+    static func identityJSON(roll: Roll, frame: Frame) -> String? {
+        let identity = FrameIdentity(
+            rollID: roll.id, frameID: frame.id, stockID: roll.stock.id,
+            index: frame.index, capturedAt: frame.capturedAt,
+            isVideo: frame.isVideo, honest: roll.honest,
+            capacity: roll.capacity, loadedAt: roll.loadedAt,
+            receivedAt: roll.receivedAt)
+        guard let data = try? coderDates.encode(identity) else { return nil }
+        return String(data: data, encoding: .utf8)
+    }
+
+    static func decodeIdentity(_ string: String) -> FrameIdentity? {
+        guard string.contains("\"app\":\"revela\""),
+              let data = string.data(using: .utf8) else { return nil }
+        let d = JSONDecoder()
+        d.dateDecodingStrategy = .iso8601
+        return try? d.decode(FrameIdentity.self, from: data)
+    }
+
+    // MARK: - Stamping (lossless — the pixels are never re-encoded)
+
+    /// Write the identity into a developed still's EXIF UserComment in place.
+    static func stamp(stillAt url: URL, identityJSON json: String) {
+        guard let src = CGImageSourceCreateWithURL(url as CFURL, nil),
+              let type = CGImageSourceGetType(src) else { return }
+        let tmp = url.deletingLastPathComponent()
+            .appendingPathComponent("stamp-\(UUID().uuidString).\(url.pathExtension)")
+        guard let dest = CGImageDestinationCreateWithURL(
+            tmp as CFURL, type, CGImageSourceGetCount(src), nil) else { return }
+
+        let meta = CGImageMetadataCreateMutable()
+        if let tag = CGImageMetadataTagCreate(
+            kCGImageMetadataNamespaceExif, kCGImageMetadataPrefixExif,
+            "UserComment" as CFString, .string, json as CFString) {
+            CGImageMetadataSetTagWithPath(meta, nil, "exif:UserComment" as CFString, tag)
+        }
+        let options: [CFString: Any] = [
+            kCGImageDestinationMergeMetadata: true,
+            kCGImageDestinationMetadata: meta,
+        ]
+        if CGImageDestinationCopyImageSource(dest, src, options as CFDictionary, nil) {
+            try? FileManager.default.removeItem(at: url)
+            try? FileManager.default.moveItem(at: tmp, to: url)
+        } else {
+            try? FileManager.default.removeItem(at: tmp)
+        }
+    }
+
+    /// The identity as writer metadata for a developed movie.
+    static func movieMetadata(identityJSON json: String) -> [AVMetadataItem] {
+        let item = AVMutableMetadataItem()
+        item.identifier = .commonIdentifierDescription
+        item.value = json as NSString
+        item.dataType = kCMMetadataBaseDataType_UTF8 as String
+        return [item]
+    }
+
+    private static func identity(fromImageData data: Data) -> FrameIdentity? {
+        guard let src = CGImageSourceCreateWithData(data as CFData, nil),
+              let props = CGImageSourceCopyPropertiesAtIndex(src, 0, nil) as? [CFString: Any],
+              let exif = props[kCGImagePropertyExifDictionary] as? [CFString: Any],
+              let comment = exif[kCGImagePropertyExifUserComment] as? String else { return nil }
+        return decodeIdentity(comment)
+    }
+
+    // MARK: - Restore
+
+    /// Scan the Revela album and rebuild any roll the app doesn't have.
+    /// Returns the number of frames brought home.
+    @MainActor
+    static func restore(into store: RollStore,
+                        progress: @escaping @MainActor (String) -> Void) async -> Int {
+        let auth = await PHPhotoLibrary.requestAuthorization(for: .readWrite)
+        guard auth == .authorized || auth == .limited else {
+            progress("Photos access is off — enable it in Settings.")
+            return 0
+        }
+
+        // Find the album
+        let collections = PHAssetCollection.fetchAssetCollections(
+            with: .album, subtype: .albumRegular, options: nil)
+        var album: PHAssetCollection?
+        collections.enumerateObjects { c, _, stop in
+            if c.localizedTitle == "Revela" { album = c; stop.pointee = true }
+        }
+        guard let album else {
+            progress("No Revela album in this library yet.")
+            return 0
+        }
+
+        let assets = PHAsset.fetchAssets(in: album, options: nil)
+        var found: [(FrameIdentity, PHAsset)] = []
+        progress("Reading \(assets.count) prints…")
+
+        for i in 0..<assets.count {
+            let asset = assets.object(at: i)
+            if asset.mediaType == .image {
+                if let data = await imageData(for: asset),
+                   let identity = identity(fromImageData: data) {
+                    found.append((identity, asset))
+                }
+            } else if asset.mediaType == .video {
+                if let identity = await videoIdentity(for: asset) {
+                    found.append((identity, asset))
+                }
+            }
+            if i % 10 == 9 { progress("Reading \(i + 1) of \(assets.count)…") }
+        }
+
+        // Group by roll; bring home whatever is missing.
+        var restored = 0
+        let byRoll = Dictionary(grouping: found, by: { $0.0.rollID })
+        for (rollID, entries) in byRoll {
+            let existing = store.rolls.first { $0.id == rollID }
+            var roll = existing ?? rollShell(from: entries.map(\.0))
+            for (identity, asset) in entries.sorted(by: { $0.0.index < $1.0.index }) {
+                if roll.frames.contains(where: { $0.id == identity.frameID }),
+                   FileManager.default.fileExists(
+                    atPath: store.developedURL(roll, frame: frame(from: identity)).path) {
+                    continue
+                }
+                let newFrame = frame(from: identity)
+                let dest = store.developedURL(roll, frame: newFrame)
+                try? FileManager.default.createDirectory(
+                    at: dest.deletingLastPathComponent(), withIntermediateDirectories: true)
+                guard await writeOriginal(of: asset, to: dest) else { continue }
+                if !roll.frames.contains(where: { $0.id == newFrame.id }) {
+                    var f = newFrame
+                    f.assetID = asset.localIdentifier
+                    roll.frames.append(f)
+                    roll.frames.sort { $0.index < $1.index }
+                }
+                restored += 1
+            }
+            if !roll.frames.isEmpty {
+                store.adopt(roll)
+            }
+        }
+        progress(restored == 0
+                 ? "Everything was already on the shelf."
+                 : "\(restored) frames back in their boxes.")
+        return restored
+    }
+
+    private static func rollShell(from identities: [FrameIdentity]) -> Roll {
+        let first = identities.min(by: { $0.index < $1.index })!
+        var roll = Roll(id: first.rollID, stockID: first.stockID,
+                        capacity: first.capacity, honest: first.honest,
+                        audioMode: .silent, service: .rush,
+                        loadedAt: first.loadedAt, status: .developed,
+                        frames: [])
+        roll.opened = true
+        roll.receivedAt = first.receivedAt ?? first.capturedAt
+        return roll
+    }
+
+    private static func frame(from identity: FrameIdentity) -> Frame {
+        Frame(id: identity.frameID, index: identity.index,
+              capturedAt: identity.capturedAt, isRaw: false,
+              isVideo: identity.isVideo)
+    }
+
+    private static func imageData(for asset: PHAsset) async -> Data? {
+        await withCheckedContinuation { cont in
+            let options = PHImageRequestOptions()
+            options.isNetworkAccessAllowed = true
+            options.version = .current
+            PHImageManager.default().requestImageDataAndOrientation(
+                for: asset, options: options) { data, _, _, _ in
+                cont.resume(returning: data)
+            }
+        }
+    }
+
+    private static func videoIdentity(for asset: PHAsset) async -> FrameIdentity? {
+        let avAsset: AVAsset? = await withCheckedContinuation { cont in
+            let options = PHVideoRequestOptions()
+            options.isNetworkAccessAllowed = true
+            options.version = .current
+            PHImageManager.default().requestAVAsset(
+                forVideo: asset, options: options) { avAsset, _, _ in
+                cont.resume(returning: avAsset)
+            }
+        }
+        guard let avAsset,
+              let items = try? await avAsset.load(.metadata) else { return nil }
+        for item in items {
+            if let s = try? await item.load(.stringValue),
+               let identity = decodeIdentity(s) {
+                return identity
+            }
+        }
+        return nil
+    }
+
+    /// Copy the asset's original bytes to a local file.
+    private static func writeOriginal(of asset: PHAsset, to url: URL) async -> Bool {
+        guard let resource = PHAssetResource.assetResources(for: asset)
+            .first(where: { $0.type == .photo || $0.type == .video })
+            ?? PHAssetResource.assetResources(for: asset).first else { return false }
+        try? FileManager.default.removeItem(at: url)
+        let options = PHAssetResourceRequestOptions()
+        options.isNetworkAccessAllowed = true
+        return await withCheckedContinuation { cont in
+            PHAssetResourceManager.default().writeData(
+                for: resource, toFile: url, options: options) { error in
+                cont.resume(returning: error == nil)
+            }
+        }
+    }
+}

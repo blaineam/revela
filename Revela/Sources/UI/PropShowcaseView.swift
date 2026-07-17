@@ -59,7 +59,8 @@ struct PropShowcaseView: View {
                         WoodPlank()
                         HStack(alignment: .bottom, spacing: 8) {
                             HourglassTimer(progress: 0.55)
-                            Spacer().frame(width: 100)
+                            ShelfParcelView(roll: demoWaiting,
+                                            ready: Date().addingTimeInterval(86_400))
                             Spacer().frame(width: 100)
                         }
                         .padding(.bottom, -14)
@@ -71,7 +72,7 @@ struct PropShowcaseView: View {
 
                 // The lab door, on its own patch of floor
                 row("lab door") {
-                    LabDoor().scaleEffect(1.4).frame(height: 260)
+                    LabDoor().scaleEffect(0.85).frame(height: 290)
                 }
             }
             .frame(maxWidth: .infinity)

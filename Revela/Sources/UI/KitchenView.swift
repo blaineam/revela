@@ -279,7 +279,10 @@ private struct FridgeFloor: View {
     /// The darkroom is EARNED: it appears down the hall only once a few
     /// rolls have come home.
     private var labUnlocked: Bool {
-        developedRolls >= 3 || UserDefaults.standard.bool(forKey: "labUnlockedOnce")
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-showLabHall") { return true }
+        #endif
+        return developedRolls >= 3 || UserDefaults.standard.bool(forKey: "labUnlockedOnce")
     }
 
     @State private var hallIndex = 1   // 0 = the lab end, 1 = the fridge
@@ -309,17 +312,23 @@ private struct FridgeFloor: View {
     private var labEnd: some View {
         GeometryReader { geo in
             let floorTop = geo.size.height * 0.82
-            let doorHeight = 170.0 * 2.1
+            let doorScale = min(1.9, geo.size.height / 480)
+            let doorHeight = 300.0 * doorScale
             ZStack {
                 RoomBackground(lampGlow: false)
                 RadialGradient(colors: [Color(red: 0.8, green: 0.12, blue: 0.08).opacity(0.22), .clear],
-                               center: .init(x: 0.5, y: 0.42), startRadius: 30, endRadius: 420)
+                               center: .init(x: 0.58, y: 0.45), startRadius: 30, endRadius: 460)
                     .ignoresSafeArea()
                 // The door stands ON the floor line, like a door does.
                 LabDoor()
-                    .scaleEffect(2.1)
+                    .scaleEffect(doorScale)
                     .position(x: geo.size.width / 2,
-                              y: floorTop - doorHeight / 2 + 6)
+                              y: floorTop - doorHeight / 2 + 4)
+                // The neon script belongs over the doorway itself
+                NeonLabSign(pointsLeft: false) {}
+                    .allowsHitTesting(false)
+                    .position(x: geo.size.width / 2,
+                              y: floorTop - doorHeight - 34)
                 Text("swipe back for the fridge  ▸")
                     .font(Theme.edge(10))
                     .foregroundStyle(Theme.silver.opacity(0.6))
@@ -396,26 +405,18 @@ private struct FridgeFloor: View {
                                magnets: magnets, magnetSpots: magnetSpots,
                                magnetAngles: magnetAngles,
                                onManual: { showManual = true })
-                        .zIndex(2)   // the door always swings over the flora
-                        .parallax(9)
+                        .zIndex(2)   // the door always swings over the LEFT flora
+                    .parallax(9)
                     FloraColumn(stage: growthStage, leading: false)
                         .padding(.bottom, 4)
+                        .zIndex(3)   // the door never swings right; the plant
+                                     // stands in front of the fridge's side
                         .parallax(13)
                 }
                 .padding(.horizontal, 6)
                 // The fridge stands back at the wall line; the dog's lane is
                 // the foreground strip below, clear of the door's swing.
                 .padding(.bottom, 128)
-            }
-
-            // The neon sign hangs by the glowing edge it points toward
-            if labUnlocked {
-                GeometryReader { geo in
-                    NeonLabSign {
-                        withAnimation(.spring(duration: 0.6)) { hallIndex = 0 }
-                    }
-                    .position(x: geo.size.width * 0.22, y: geo.size.height * 0.075)
-                }
             }
 
             // Whoever's turn it is to be underfoot today
@@ -491,15 +492,18 @@ extension View {
 
 /// The neon script on the wall: tap it and the hall carries you to the lab.
 private struct NeonLabSign: View {
+    var pointsLeft = true
     let action: () -> Void
     @State private var flicker = false
 
     var body: some View {
         Button(action: action) {
             HStack(spacing: 8) {
-                Image(systemName: "arrow.left")
-                    .font(.system(size: 12, weight: .bold))
-                    .foregroundStyle(Color(red: 1.0, green: 0.42, blue: 0.32).opacity(0.8))
+                if pointsLeft {
+                    Image(systemName: "arrow.left")
+                        .font(.system(size: 12, weight: .bold))
+                        .foregroundStyle(Color(red: 1.0, green: 0.42, blue: 0.32).opacity(0.8))
+                }
                 Text("The Lab")
                     .font(.custom("SnellRoundhand-Bold", size: 24))
                     .foregroundStyle(Color(red: 1.0, green: 0.36, blue: 0.28))
@@ -525,33 +529,51 @@ struct LabDoor: View {
     var body: some View {
         ZStack {
             ZStack(alignment: .leading) {
-                // Door frame + dark doorway
+                // Door frame around a dark doorway
+                RoundedRectangle(cornerRadius: 4)
+                    .fill(Color(red: 0.30, green: 0.20, blue: 0.13))
+                    .frame(width: 128, height: 300)
                 RoundedRectangle(cornerRadius: 3)
-                    .fill(Color(red: 0.16, green: 0.10, blue: 0.08))
-                    .frame(width: 64, height: 170)
-                // The red glow escaping through the gap
-                LinearGradient(colors: [Color(red: 0.9, green: 0.18, blue: 0.10).opacity(0.85),
-                                        .clear],
+                    .fill(Color(red: 0.10, green: 0.06, blue: 0.05))
+                    .frame(width: 116, height: 288)
+                    .offset(x: 6)
+                // The safelight pouring out of the OPENING — the gap the
+                // ajar door leaves on its handle side.
+                LinearGradient(colors: [.clear,
+                                        Color(red: 0.9, green: 0.18, blue: 0.10).opacity(0.9)],
                                startPoint: .leading, endPoint: .trailing)
-                    .frame(width: 26, height: 158)
-                    .offset(x: 4)
-                    .blur(radius: 5)
-                // The door, ajar
-                RoundedRectangle(cornerRadius: 2)
-                    .fill(LinearGradient(colors: [Color(red: 0.30, green: 0.17, blue: 0.12),
-                                                  Color(red: 0.20, green: 0.11, blue: 0.08)],
+                    .frame(width: 46, height: 280)
+                    .offset(x: 74)
+                    .blur(radius: 6)
+                // The door itself, hinged on the LEFT, swung inward a crack —
+                // so the gap (and the light) live on the right.
+                RoundedRectangle(cornerRadius: 3)
+                    .fill(LinearGradient(colors: [Color(red: 0.32, green: 0.19, blue: 0.13),
+                                                  Color(red: 0.22, green: 0.12, blue: 0.09)],
                                          startPoint: .leading, endPoint: .trailing))
-                    .frame(width: 46, height: 162)
+                    .frame(width: 104, height: 284)
                     .overlay(alignment: .trailing) {
-                        Circle().fill(Color(red: 0.7, green: 0.6, blue: 0.4))
-                            .frame(width: 5, height: 5)
-                            .padding(.trailing, 5)
+                        Circle().fill(Color(red: 0.75, green: 0.63, blue: 0.42))
+                            .frame(width: 9, height: 9)
+                            .padding(.trailing, 9)
                     }
-                    .rotation3DEffect(.degrees(32), axis: (x: 0, y: 1, z: 0),
-                                      anchor: .leading, perspective: 0.3)
-                    .offset(x: 12)
+                    .overlay {
+                        // Two recessed panels, like a real interior door
+                        VStack(spacing: 12) {
+                            RoundedRectangle(cornerRadius: 2)
+                                .strokeBorder(.black.opacity(0.25), lineWidth: 1.5)
+                                .frame(height: 108)
+                            RoundedRectangle(cornerRadius: 2)
+                                .strokeBorder(.black.opacity(0.25), lineWidth: 1.5)
+                                .frame(height: 108)
+                        }
+                        .padding(.horizontal, 14)
+                    }
+                    .rotation3DEffect(.degrees(-26), axis: (x: 0, y: 1, z: 0),
+                                      anchor: .leading, perspective: 0.35)
+                    .offset(x: 7)
             }
-            .shadow(color: .black.opacity(0.5), radius: 5, x: -3, y: 4)
+            .shadow(color: .black.opacity(0.5), radius: 7, x: -3, y: 5)
 
             // Walking through: black swallows the room
             Color.black
@@ -748,7 +770,7 @@ private struct FridgeBody: View {
             .overlay(alignment: .topLeading) {
                 ManualBooklet {
                     Haptics.detent()
-                    SoundEngine.shared.play(.envelope, volume: 0.6)
+                    SoundEngine.shared.play(.bookOpen, volume: 0.8)
                     onManual()
                 }
                 .offset(x: geo.size.width * 0.60, y: -24)
@@ -766,11 +788,11 @@ private struct FridgeBody: View {
         // and hard corner edges — not a smear of shells.
         let depth = CGSize(width: 13, height: -11)
         return ZStack(alignment: .bottomLeading) {
-            ExtrusionBand(radius: 22, depth: depth, fromAngle: 230, toAngle: 322)
+            ExtrusionBand(radius: 22, depth: depth, fromAngle: 224, toAngle: 322, inset: -1)
                 .fill(LinearGradient(colors: [Color(red: 0.84, green: 0.92, blue: 0.87),
                                               Color(red: 0.74, green: 0.84, blue: 0.78)],
                                      startPoint: .top, endPoint: .bottom))
-            ExtrusionBand(radius: 22, depth: depth, fromAngle: 322, toAngle: 410)
+            ExtrusionBand(radius: 22, depth: depth, fromAngle: 322, toAngle: 415, inset: -1)
                 .fill(LinearGradient(colors: [Color(red: 0.47, green: 0.58, blue: 0.51),
                                               Color(red: 0.38, green: 0.48, blue: 0.42)],
                                      startPoint: .top, endPoint: .bottom))
@@ -984,13 +1006,18 @@ private struct FridgeBody: View {
                 ForEach(Array(magnets.enumerated()), id: \.element.frame.id) { i, item in
                     MagnetPhoto(roll: item.roll, frame: item.frame)
                         .rotationEffect(.degrees(magnetsFallen
-                                                 ? [78.0, -84, 95, -70][i % 4]
+                                                 ? [24.0, -38, 51, -19][i % 4]
                                                  : (magnetAngles[safe: i] ?? -5)))
+                        // On the floor they lie FLAT: foreshortened onto the
+                        // ground plane, scattered at the fridge's feet.
+                        .rotation3DEffect(.degrees(magnetsFallen ? 62 : 0),
+                                          axis: (x: 1, y: 0, z: 0),
+                                          perspective: 0.55)
                         .offset(magnetsFallen
-                                ? CGSize(width: (magnetOffset(i, size: size).width) * 1.3,
-                                         height: size.height * 0.52)
+                                ? CGSize(width: magnetOffset(i, size: size).width * 1.5,
+                                         height: size.height * 0.60 + CGFloat(i % 3) * 9)
                                 : magnetOffset(i, size: size))
-                        .animation(.spring(duration: 0.55, bounce: 0.4)
+                        .animation(.spring(duration: 0.6, bounce: 0.3)
                                    .delay(Double(i) * 0.07), value: magnetsFallen)
                         .onTapGesture {
                             SoundEngine.shared.play(.photoFlip, volume: 0.6)
@@ -1154,8 +1181,7 @@ private struct MagnetPhoto: View {
                 .offset(y: -5)
         }
         .shadow(color: .black.opacity(0.35), radius: 2, x: 1, y: 2)
-        .task {
-            guard image == nil else { return }
+        .task(id: store.frameTick[frame.id] ?? 0) {
             let url = store.frameURL(roll, index: frame.index)
             let loaded = await Task.detached {
                 ImageLoading.downsampled(url: url, maxDimension: 140)
@@ -2066,9 +2092,14 @@ private struct ShelfFloor: View {
         }
         .onAppear { dealSlots() }
         .onChange(of: shelfRolls.count) { _, _ in dealSlots() }
-        .fullScreenCover(item: $openRoll) { roll in
-            PhotoStackView(roll: roll)
+        .overlay {
+            if let roll = openRoll {
+                PhotoStackView(roll: roll, onDone: { openRoll = nil })
+                    .transition(.opacity.combined(with: .scale(scale: 1.04)))
+                    .zIndex(30)
+            }
         }
+        .animation(.easeInOut(duration: 0.28), value: openRoll?.id)
         .confirmationDialog("Toss the whole box?",
                             isPresented: Binding(get: { tossCandidate != nil },
                                                  set: { if !$0 { tossCandidate = nil } }),
@@ -2436,13 +2467,6 @@ struct HourglassTimer: View {
             .animation(.easeInOut(duration: 1.4).repeatForever(autoreverses: true), value: wobble)
             .contactShadow(width: 40)
         }
-        .overlay(alignment: .bottom) {
-            Text("developing…")
-                .font(.custom("Noteworthy-Bold", size: 10))
-                .foregroundStyle(Theme.silver)
-                .fixedSize()
-                .offset(y: 16)
-        }
         .onAppear { wobble = true }
     }
 }
@@ -2539,8 +2563,62 @@ struct ShelfItemView: View {
     private var photoBox: some View { PhotoBoxView(roll: live) }
 
     private func envelope(ready: Date) -> some View {
-        ShelfEnvelopeView(roll: live, ready: ready,
-                          developing: store.developingRollIDs.contains(roll.id))
+        Group {
+            if store.developingRollIDs.contains(roll.id) || Date() >= ready {
+                ShelfEnvelopeView(roll: live, ready: ready,
+                                  developing: store.developingRollIDs.contains(roll.id))
+            } else {
+                // Still in the mail: a little parcel with the return date
+                // written on its label.
+                ShelfParcelView(roll: live, ready: ready)
+            }
+        }
+    }
+}
+
+/// A brown-paper parcel tied with twine — the roll, off at the lab.
+struct ShelfParcelView: View {
+    let roll: Roll
+    let ready: Date
+
+    var body: some View {
+        ZStack {
+            ExtrudedBox(size: CGSize(width: 74, height: 50), radius: 3,
+                        depth: CGSize(width: 6, height: -5),
+                        top: Color(red: 0.72, green: 0.58, blue: 0.40),
+                        side: Color(red: 0.45, green: 0.35, blue: 0.24)) {
+                RoundedRectangle(cornerRadius: 3)
+                    .fill(LinearGradient(colors: [Color(red: 0.66, green: 0.52, blue: 0.35),
+                                                  Color(red: 0.56, green: 0.43, blue: 0.28)],
+                                         startPoint: .top, endPoint: .bottom))
+                    .overlay {
+                        // Twine, both ways
+                        Rectangle().fill(Color(red: 0.85, green: 0.78, blue: 0.62))
+                            .frame(height: 2.4)
+                        Rectangle().fill(Color(red: 0.85, green: 0.78, blue: 0.62))
+                            .frame(width: 2.4)
+                    }
+                    .overlay(alignment: .bottomTrailing) {
+                        // The pasted label carries everything worth knowing
+                        VStack(spacing: 0) {
+                            Text(roll.stock.name)
+                                .font(.system(size: 5.5, weight: .bold))
+                            Text("AT THE LAB")
+                                .font(.system(size: 4.6, weight: .heavy))
+                                .foregroundStyle(Theme.stopBath)
+                            Text(ready.formatted(.dateTime.weekday(.abbreviated).hour().minute()))
+                                .font(.system(size: 5))
+                        }
+                        .foregroundStyle(Color(red: 0.3, green: 0.24, blue: 0.16))
+                        .padding(3)
+                        .background(Color(red: 0.93, green: 0.89, blue: 0.80))
+                        .rotationEffect(.degrees(-3))
+                        .offset(x: -5, y: -5)
+                    }
+            }
+        }
+        .contactShadow(width: 70, opacity: 0.45)
+        .shadow(color: .black.opacity(0.3), radius: 3, y: 2)
     }
 }
 
@@ -2550,7 +2628,7 @@ struct PhotoBoxView: View {
     let roll: Roll
 
     var body: some View {
-        VStack(alignment: .leading, spacing: -1) {
+        VStack(alignment: .leading, spacing: -6) {
             ExtrudedBox(size: CGSize(width: 98, height: 17), radius: 3,
                         depth: CGSize(width: 7, height: -6),
                         top: Color(red: 0.91, green: 0.86, blue: 0.73),
@@ -2603,6 +2681,11 @@ struct ShelfEnvelopeView: View {
             .stroke(Color.black.opacity(0.2), lineWidth: 1)
             .frame(width: 96, height: 62)
 
+            // The stock's name is written on the envelope, where writing goes
+            Text(roll.stock.name)
+                .font(.custom("SnellRoundhand", size: 11))
+                .foregroundStyle(Color(red: 0.35, green: 0.28, blue: 0.20))
+                .offset(y: -16)
             if isReady {
                 Text("OPEN ME!")
                     .font(Theme.edge(10))
@@ -2626,13 +2709,6 @@ struct ShelfEnvelopeView: View {
                     .foregroundStyle(Color(red: 0.4, green: 0.33, blue: 0.24))
                     .offset(y: 14)
             }
-        }
-        .overlay(alignment: .bottom) {
-            Text(roll.stock.name)
-                .font(.custom("Noteworthy-Bold", size: 11))
-                .foregroundStyle(Theme.silver)
-                .fixedSize()
-                .offset(y: 19)
         }
         .contactShadow(width: 90, opacity: 0.45)
         .shadow(color: .black.opacity(0.3), radius: 3, y: 2)

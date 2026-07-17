@@ -16,6 +16,9 @@ final class RollStore: ObservableObject {
     @Published private(set) var developingRollIDs: Set<UUID> = []
     /// Set when an honest roll heads to the lab — the cue for the mail-off ritual.
     @Published var mailOffRoll: Roll?
+    /// Bumped whenever a frame's pixels change on disk (rotation) — views
+    /// key their image loads on it so the UI always shows the current file.
+    @Published var frameTick: [UUID: Int] = [:]
     /// Live develop progress per roll (0…1) — the sand in the hourglass.
     @Published private(set) var developProgress: [UUID: Double] = [:]
 
@@ -63,6 +66,11 @@ final class RollStore: ObservableObject {
     private func save() {
         guard let data = try? JSONEncoder().encode(rolls) else { return }
         try? data.write(to: indexURL, options: .atomic)
+    }
+
+    /// Bring a restored roll home (used by PhotoArchive.restore).
+    func adopt(_ roll: Roll) {
+        update(roll)
     }
 
     private func update(_ roll: Roll) {
@@ -151,12 +159,13 @@ final class RollStore: ObservableObject {
             roll.status = .atLab(ready: ready)
             update(roll)
             scheduleRevealNotification(for: roll, at: ready)
-            mailOffRoll = roll
         } else {
             roll.status = .atLab(ready: Date())
             update(roll)
             developIfReady()
         }
+        // The rewind-and-mail ritual is half the fun — everyone gets it.
+        mailOffRoll = roll
     }
 
     /// Develop every roll whose time has come. Called on launch, foreground,
@@ -183,8 +192,10 @@ final class RollStore: ObservableObject {
             if fm.fileExists(atPath: out.path) { developedCount += 1; continue }
 
             if frame.isVideo {
+                let json = PhotoArchive.identityJSON(roll: roll, frame: frame)
                 if (try? await VideoDeveloper.develop(
-                        input: latent, output: out, stock: stock, audio: audioMode)) != nil {
+                        input: latent, output: out, stock: stock, audio: audioMode,
+                        identityJSON: json)) != nil {
                     developedCount += 1
                     try? fm.removeItem(at: latent)
                 }
@@ -198,6 +209,11 @@ final class RollStore: ObservableObject {
             }.value
             if let rendered {
                 try? rendered.write(to: out, options: .atomic)
+                // Identity rides inside the print — that's what makes the
+                // Photos album a real archive.
+                if let json = PhotoArchive.identityJSON(roll: roll, frame: frame) {
+                    PhotoArchive.stamp(stillAt: out, identityJSON: json)
+                }
                 developedCount += 1
                 // The negative served its purpose — a 48 MP ProRAW latent is
                 // ~75 MB, and the developed frame keeps full resolution.
@@ -222,6 +238,7 @@ final class RollStore: ObservableObject {
             .filter { fm.fileExists(atPath: $0.path) }
         let orderedFrameIDs = (stillFrames + movieFrames).map(\.id)
         let rollID = roll.id
+        guard PhotoArchive.saveToPhotosEnabled else { return }
         PhotoSaver.save(stills: stills, movies: movies, toAlbum: "Revela") { [weak self] ids in
             guard let self, var live = self.rolls.first(where: { $0.id == rollID }) else { return }
             for (frameID, assetID) in zip(orderedFrameIDs, ids) {
@@ -279,6 +296,7 @@ final class RollStore: ObservableObject {
         let url = developedURL(roll, frame: frame)
         let oldAsset = frame.assetID
         let isVideo = frame.isVideo
+        let identityJSON = PhotoArchive.identityJSON(roll: roll, frame: frame)
         Task { @MainActor [weak self] in
             // The heavy re-encode happens off the main actor…
             await Task.detached(priority: .userInitiated) {
@@ -286,11 +304,17 @@ final class RollStore: ObservableObject {
                     await Self.rotateVideo(at: url)
                 } else {
                     Self.rotateImage(at: url)
+                    // Re-encoding dropped the identity — write it back.
+                    if let identityJSON {
+                        PhotoArchive.stamp(stillAt: url, identityJSON: identityJSON)
+                    }
                 }
             }.value
             // …then the bookkeeping comes home.
             guard let self else { return }
             if let oldAsset { PhotoSaver.deleteFromLibrary(assetIDs: [oldAsset]) }
+            self.frameTick[frameID, default: 0] += 1
+            guard PhotoArchive.saveToPhotosEnabled else { return }
             PhotoSaver.save(stills: isVideo ? [] : [url],
                             movies: isVideo ? [url] : [],
                             toAlbum: "Revela") { [weak self] ids in
@@ -337,6 +361,8 @@ final class RollStore: ObservableObject {
             .appendingPathComponent("rotated-\(UUID().uuidString).mov")
         guard let export = AVAssetExportSession(asset: composition,
                                                 presetName: AVAssetExportPresetPassthrough) else { return }
+        // The identity metadata must survive the spin.
+        export.metadata = (try? await asset.load(.metadata)) ?? []
         do {
             try await export.export(to: tmp, as: .mov)
             try? FileManager.default.removeItem(at: url)
