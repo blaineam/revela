@@ -583,9 +583,12 @@ struct RoamingDog: View {
     private func pet(width: CGFloat) {
         SoundEngine.shared.play(.dogPant, volume: 0.45)
         Haptics.advance()
-        withAnimation(.spring(duration: 0.3)) { sitting = false }
         excited = true
         DispatchQueue.main.asyncAfter(deadline: .now() + 2.4) { excited = false }
+
+        // A seated dog stays seated: happy pant, big wag, nothing else.
+        guard !sitting else { return }
+
         withAnimation(.spring(duration: 0.22, bounce: 0.6)) { hop = true }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.22) {
             withAnimation(.spring(duration: 0.3, bounce: 0.4)) { hop = false }
@@ -595,8 +598,8 @@ struct RoamingDog: View {
         // walk is what made him teleport).
         guard !fleeing, !walking else { return }
         Task {
-            try? await Task.sleep(for: .seconds(0.4))
-            guard !walking else { return }
+            try? await Task.sleep(for: .seconds(0.5))
+            guard !walking, !hop else { return }
             let step: CGFloat = 130 * (x > width / 2 ? -1 : 1)
             await walk(to: min(width - 60, max(60, x + step)), speed: 90)
         }

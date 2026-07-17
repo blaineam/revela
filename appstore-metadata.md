@@ -4,7 +4,7 @@
 <!-- Lengths are enforced by ASC. Keep within the limits noted. -->
 
 ## name
-Revela
+Revela – Film Camera & Lab
 
 ## subtitle
 Shoot film. Wait for it.
