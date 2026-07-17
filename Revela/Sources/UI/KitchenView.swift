@@ -255,6 +255,8 @@ private struct FridgeFloor: View {
     @State private var showCalendar = false
     @State private var magnetSpots: [CGSize] = []
     @State private var magnetAngles: [Double] = []
+    @State private var magnetsFallen = false
+    @State private var flyingBack = false
 
     @ObservedObject private var household = PetHousehold.shared
     @State private var activeDog: DogBreed?
@@ -299,6 +301,15 @@ private struct FridgeFloor: View {
         .ignoresSafeArea()
         .onChange(of: labUnlocked) { _, unlocked in
             if unlocked { UserDefaults.standard.set(true, forKey: "labUnlockedOnce") }
+        }
+        .onChange(of: doorAngle) { _, angle in
+            // Photos climbing home abort if the door starts moving — back
+            // to the floor, and they'll try again once it's shut.
+            if angle < -8, flyingBack {
+                flyingBack = false
+                withAnimation(.spring(duration: 0.4)) { magnetsFallen = true }
+                scheduleMagnetRecovery(after: 4)
+            }
         }
         #if DEBUG
         .onAppear {
@@ -399,6 +410,13 @@ private struct FridgeFloor: View {
             }
             .parallax(4)
 
+            // Whatever fell lies flat ON the floor — beneath even the dog,
+            // who steps right over the mess he probably caused.
+            if magnetsFallen {
+                fallenOnFloor
+                    .transition(.opacity)
+            }
+
             // Whoever's turn it is to be underfoot today — on the floor,
             // BENEATH the door's swing, never through it.
             if let activeDog {
@@ -423,7 +441,9 @@ private struct FridgeFloor: View {
                     FridgeBody(doorAngle: $doorAngle, selected: $selected,
                                magnets: magnets, magnetSpots: magnetSpots,
                                magnetAngles: magnetAngles,
-                               onManual: { showManual = true })
+                               magnetsFallen: magnetsFallen,
+                               onManual: { showManual = true },
+                               onMagnetsFall: { fallMagnets() })
                         .zIndex(2)   // the door always swings over the LEFT flora
                     .parallax(9)
                     FloraColumn(stage: growthStage, leading: false)
@@ -459,6 +479,52 @@ private struct FridgeFloor: View {
         .sheet(item: $selected) { stock in
             StockDetailView(stock: stock)
                 .presentationDetents([.large])
+        }
+    }
+
+    /// The spilled photos (and the note) flat on the floorboards.
+    private var fallenOnFloor: some View {
+        GeometryReader { geo in
+            ForEach(Array(magnets.enumerated()), id: \.element.frame.id) { i, item in
+                MagnetPhoto(roll: item.roll, frame: item.frame)
+                    .rotationEffect(.degrees([24.0, -38, 51, -19][i % 4]))
+                    .rotation3DEffect(.degrees(62), axis: (x: 1, y: 0, z: 0),
+                                      perspective: 0.55)
+                    .position(x: geo.size.width * (0.30 + 0.14 * CGFloat(i)),
+                              y: geo.size.height * 0.845 + CGFloat(i % 3) * 8)
+                    .onTapGesture {
+                        SoundEngine.shared.play(.photoFlip, volume: 0.6)
+                        Haptics.detent()
+                        PickupRouter.shared.selection = MagnetSelection(roll: item.roll, frame: item.frame)
+                    }
+            }
+            FridgeNote()
+                .rotationEffect(.degrees(-31))
+                .rotation3DEffect(.degrees(62), axis: (x: 1, y: 0, z: 0),
+                                  perspective: 0.55)
+                .position(x: geo.size.width * 0.62, y: geo.size.height * 0.875)
+        }
+    }
+
+    /// Everything drops; recovery keeps RETRYING until the photos actually
+    /// make it home to a closed door.
+    private func fallMagnets() {
+        withAnimation(.spring(duration: 0.5)) { magnetsFallen = true }
+        scheduleMagnetRecovery(after: 6)
+    }
+
+    private func scheduleMagnetRecovery(after delay: TimeInterval) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+            guard magnetsFallen else { return }
+            if doorOpen {
+                scheduleMagnetRecovery(after: 2.5)
+                return
+            }
+            flyingBack = true
+            withAnimation(.spring(duration: 0.6)) { magnetsFallen = false }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) {
+                flyingBack = false
+            }
         }
     }
 
@@ -776,10 +842,10 @@ private struct FridgeBody: View {
     let magnets: [(roll: Roll, frame: Frame)]
     var magnetSpots: [CGSize] = []
     var magnetAngles: [Double] = []
+    var magnetsFallen = false
     var onManual: () -> Void = {}
+    var onMagnetsFall: () -> Void = {}
     @State private var toggleTimes: [Date] = []
-    @State private var magnetsFallen = false
-    @State private var flyingBack = false
 
     @State private var dragging = false
     @State private var sealPopped = false
@@ -801,41 +867,11 @@ private struct FridgeBody: View {
                     onManual()
                 }
                 .position(x: geo.size.width * 0.62, y: -9)
-                if magnetsFallen {
-                    fallenMagnets(size: geo.size)
-                }
                 door(size: geo.size)
             }
         }
         .aspectRatio(0.62, contentMode: .fit)
         .frame(maxWidth: 292)
-        .onChange(of: doorAngle) { _, angle in
-            // Photos climbing back up abort the trip if the door starts
-            // moving — back to the floor, never through the door.
-            if angle < -8, flyingBack {
-                flyingBack = false
-                magnetsFallen = true
-            }
-        }
-    }
-
-    /// The prints scattered flat at the fridge's feet — on the FLOOR plane,
-    /// independent of the door that dropped them.
-    private func fallenMagnets(size: CGSize) -> some View {
-        ForEach(Array(magnets.enumerated()), id: \.element.frame.id) { i, item in
-            MagnetPhoto(roll: item.roll, frame: item.frame)
-                .rotationEffect(.degrees([24.0, -38, 51, -19][i % 4]))
-                .rotation3DEffect(.degrees(62), axis: (x: 1, y: 0, z: 0),
-                                  perspective: 0.55)
-                .offset(x: magnetOffset(i, size: size).width * 1.5,
-                        y: size.height * 0.60 + CGFloat(i % 3) * 9)
-                .transition(.opacity)
-                .onTapGesture {
-                    SoundEngine.shared.play(.photoFlip, volume: 0.6)
-                    Haptics.detent()
-                    PickupRouter.shared.selection = MagnetSelection(roll: item.roll, frame: item.frame)
-                }
-        }
     }
 
     /// The cabinet is a box, not a poster: the depth is a stack of
@@ -1051,9 +1087,12 @@ private struct FridgeBody: View {
                 }
 
             // A grocery-list note, because it's a real fridge
-            FridgeNote()
-                .rotationEffect(.degrees(4))
-                .offset(x: -size.width * 0.02, y: size.height * 0.36)
+            if !magnetsFallen {
+                FridgeNote()
+                    .rotationEffect(.degrees(4))
+                    .offset(x: -size.width * 0.02, y: size.height * 0.36)
+                    .transition(.opacity)
+            }
 
             // The user's own prints, pinned with magnets
             if magnets.isEmpty {
@@ -1098,28 +1137,10 @@ private struct FridgeBody: View {
         toggleTimes.append(Date())
         toggleTimes = toggleTimes.filter { $0 > Date().addingTimeInterval(-4) }
         if toggleTimes.count >= 5, !magnetsFallen {
-            magnetsFallen = true
             SoundEngine.shared.play(.bookThump, volume: 0.6, after: 0.25)
             SoundEngine.shared.play(.photoFlip, volume: 0.5, after: 0.4)
             Haptics.transient(intensity: 0.9, sharpness: 0.3)
-            attemptMagnetRecovery()
-        }
-    }
-
-    /// The photos only climb back onto a CLOSED door; while it's open they
-    /// stay on the floor and try again later.
-    private func attemptMagnetRecovery() {
-        DispatchQueue.main.asyncAfter(deadline: .now() + 6) {
-            guard magnetsFallen else { return }
-            if doorOpen {
-                attemptMagnetRecovery()
-                return
-            }
-            flyingBack = true
-            withAnimation(.spring(duration: 0.6)) { magnetsFallen = false }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) {
-                flyingBack = false
-            }
+            onMagnetsFall()
         }
     }
 

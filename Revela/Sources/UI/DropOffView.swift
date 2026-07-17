@@ -103,7 +103,7 @@ struct DropOffView: View {
     // MARK: Center stage: camera above, mailer below
 
     private var stage: some View {
-        VStack(spacing: 46) {
+        VStack(spacing: 104) {
             // The camera, giving up its roll
             ZStack {
                 CameraBackTopDown(stock: roll.stock,
@@ -120,7 +120,7 @@ struct DropOffView: View {
                         .rotationEffect(.degrees(phase >= .overMailer ? 8 : -4))
                         .offset(x: phase == .takeOut ? -66 : 10,
                                 y: phase == .takeOut ? -6
-                                   : phase == .overMailer ? 118 : 172)
+                                   : phase == .overMailer ? 176 : 234)
                         .zIndex(phase == .dropIn ? -1 : 2)   // sinks BEHIND the mailer front
                         .opacity(phase == .dropIn ? 0.0 : 1)
                         .animation(.spring(duration: 0.55, bounce: 0.15), value: phase)
