@@ -557,42 +557,53 @@ private struct PolaroidMagnet: View {
     }
 }
 
-/// A box of film on the fridge shelf — with actual cardboard dimension:
-/// a lid edge, a lit top face, and a shaded side.
+/// A box of film on the fridge shelf, drawn as an actual box: front face,
+/// a lit cardboard top, and a shaded side that continues the artwork.
 struct FilmBoxView: View {
     let stock: FilmStock
 
+    private let w: CGFloat = 70
+    private let h: CGFloat = 62
+    private let d: CGFloat = 8   // box depth, receding up-right
+
     var body: some View {
         ZStack(alignment: .topLeading) {
-            // Side face (right): darker, skewed back
-            frontFace
-                .offset(x: 5, y: -5)
-                .brightness(-0.22)
-                .saturation(0.8)
+            // Top face: catching the fridge lamp
+            BoxTopFace(w: w, h: h, d: d)
+                .fill(LinearGradient(colors: [Color(red: 0.98, green: 0.95, blue: 0.88),
+                                              Color(red: 0.86, green: 0.82, blue: 0.72)],
+                                     startPoint: .top, endPoint: .bottom))
+                .overlay(BoxTopFace(w: w, h: h, d: d).stroke(.black.opacity(0.18), lineWidth: 0.7))
+
+            // Side face: the artwork wraps around, in shadow
+            BoxSideFace(w: w, h: h, d: d)
+                .fill(LinearGradient(colors: stock.swatch,
+                                     startPoint: .top, endPoint: .bottom))
+                .overlay(BoxSideFace(w: w, h: h, d: d).fill(.black.opacity(0.45)))
 
             frontFace
+                .frame(width: w, height: h)
+                .offset(y: d)
         }
+        .frame(width: w + d, height: h + d)
         .shadow(color: .black.opacity(0.5), radius: 3, x: 2, y: 3)
     }
 
     private var frontFace: some View {
         VStack(spacing: 0) {
-            // Lid flap line
-            Rectangle()
-                .fill(Color.black.opacity(0.32))
-                .frame(height: 7)
-                .overlay(alignment: .bottom) {
-                    Rectangle().fill(.white.opacity(0.25)).frame(height: 1)
-                }
             LinearGradient(colors: stock.swatch,
                            startPoint: .topLeading, endPoint: .bottomTrailing)
-                .frame(height: 28)
+                .frame(height: 26)
                 .overlay(alignment: .bottomTrailing) {
-                    Text("\(stock.iso)")
+                    Text(String(stock.iso))
                         .font(Theme.display(13))
                         .foregroundStyle(.white)
                         .shadow(color: .black.opacity(0.7), radius: 1, y: 1)
                         .padding(3)
+                }
+                .overlay(alignment: .top) {
+                    // Seam under the lid
+                    Rectangle().fill(.black.opacity(0.25)).frame(height: 1.5)
                 }
             VStack(spacing: 1) {
                 Text(stock.name)
@@ -606,12 +617,12 @@ struct FilmBoxView: View {
             }
             .padding(.vertical, 5)
             .padding(.horizontal, 3)
-            .frame(maxWidth: .infinity)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Color(red: 0.93, green: 0.89, blue: 0.8))
             .foregroundStyle(Theme.ink)
         }
-        .frame(width: 72)
-        .clipShape(RoundedRectangle(cornerRadius: 3))
+        .clipShape(UnevenRoundedRectangle(topLeadingRadius: 1, bottomLeadingRadius: 3,
+                                          bottomTrailingRadius: 3, topTrailingRadius: 1))
     }
 
     private var kindLine: String {
@@ -622,6 +633,34 @@ struct FilmBoxView: View {
         case .instant: return "INSTANT FILM"
         case .cine: return "MOTION PICTURE FILM"
         }
+    }
+}
+
+/// Top of the box: a parallelogram receding up-right by the box depth.
+private struct BoxTopFace: Shape {
+    let w: CGFloat, h: CGFloat, d: CGFloat
+    func path(in rect: CGRect) -> Path {
+        var p = Path()
+        p.move(to: CGPoint(x: 0, y: d))          // front-top-left
+        p.addLine(to: CGPoint(x: d, y: 0))       // back-top-left
+        p.addLine(to: CGPoint(x: w + d, y: 0))   // back-top-right
+        p.addLine(to: CGPoint(x: w, y: d))       // front-top-right
+        p.closeSubpath()
+        return p
+    }
+}
+
+/// Right side of the box, between the front and the receded back edge.
+private struct BoxSideFace: Shape {
+    let w: CGFloat, h: CGFloat, d: CGFloat
+    func path(in rect: CGRect) -> Path {
+        var p = Path()
+        p.move(to: CGPoint(x: w, y: d))              // front-top-right
+        p.addLine(to: CGPoint(x: w + d, y: 0))       // back-top-right
+        p.addLine(to: CGPoint(x: w + d, y: h))       // back-bottom-right
+        p.addLine(to: CGPoint(x: w, y: h + d))       // front-bottom-right
+        p.closeSubpath()
+        return p
     }
 }
 
