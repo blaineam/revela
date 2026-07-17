@@ -267,16 +267,6 @@ private struct FridgeFloor: View {
     @State private var magnetAngles: [Double] = []
     @State private var magnetsFallen = false
     @State private var flyingBack = false
-    // The magnets live in ONE overlay so falls/returns ANIMATE (two gated
-    // layers could only teleport). The overlay needs the fridge's frame to
-    // know where the door spots are, and drops below the dog only after
-    // the photos have actually landed.
-    @State private var fridgeRect: CGRect = .zero
-    @State private var magnetLayerLow = false
-    // Handoff is animation-aware: the door takes the magnets the instant it
-    // starts opening, but gives them back only after it has finished
-    // swinging shut — otherwise they'd hang mid-air while it closes.
-    @State private var doorCarriesMagnets = false
 
     @ObservedObject private var household = PetHousehold.shared
     @State private var activeDog: DogBreed?
@@ -328,16 +318,7 @@ private struct FridgeFloor: View {
             if angle < -8, flyingBack {
                 flyingBack = false
                 withAnimation(.spring(duration: 0.4, bounce: 0.2)) { magnetsFallen = true }
-                dropLayerAfterLanding()
                 scheduleMagnetRecovery(after: 4)
-            }
-            if angle < -8 {
-                doorCarriesMagnets = true
-            } else {
-                // Give the swing time to land before the room takes over.
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) {
-                    if doorAngle >= -8 { doorCarriesMagnets = false }
-                }
             }
         }
         #if DEBUG
@@ -443,12 +424,9 @@ private struct FridgeFloor: View {
             }
             .parallax(4)
 
-            // ONE living layer for the note and photos: door spot to floor
-            // and back are the SAME views animating, so falls arc, returns
-            // fly, and nothing flickers. It sits above the fridge while
-            // airborne and drops beneath the dog once landed.
+            // The floor layer for spilled photos — only present once fallen,
+            // beneath the dog who steps over the mess.
             magnetLayer
-                .zIndex(magnetLayerLow ? 0 : 5)
 
             // Whoever's turn it is to be underfoot today — on the floor,
             // BENEATH the door's swing, never through it.
@@ -473,14 +451,10 @@ private struct FridgeFloor: View {
                         .parallax(13)
                     FridgeBody(doorAngle: $doorAngle, selected: $selected,
                                magnets: magnets, magnetSpots: magnetSpots,
-                               carriesMagnets: doorCarriesMagnets,
                                magnetAngles: magnetAngles,
                                magnetsFallen: magnetsFallen,
                                onManual: { showManual = true },
                                onMagnetsFall: { fallMagnets() })
-                        .onGeometryChange(for: CGRect.self) { proxy in
-                            proxy.frame(in: .named("fridgeRoom"))
-                        } action: { fridgeRect = $0 }
                         .zIndex(2)   // the door always swings over the LEFT flora
                     .parallax(9)
                     FloraColumn(stage: growthStage, leading: false)
@@ -498,7 +472,6 @@ private struct FridgeFloor: View {
             }
 
         }
-        .coordinateSpace(name: "fridgeRoom")
         .sheet(isPresented: $showCalendar) { MonthCalendarView().environmentObject(store) }
         .onAppear {
             household.syncWithProgress(developedRolls: developedRolls)
@@ -525,78 +498,52 @@ private struct FridgeFloor: View {
         }
     }
 
-    /// The magnets' single home: attached to the (near-closed) door, or
-    /// spilled flat on the floorboards — and every move between the two is
-    /// an ANIMATED position change on the same view. While the door swings
-    /// properly open (no spill), FridgeBody's own copies ride the door and
-    /// this layer stands down.
+    /// The spilled photos, note, and polaroid on the FLOOR — this layer only
+    /// exists once they've fallen. While pinned, they live on the door face
+    /// (FridgeBody) so they ride the swing with no handoff jump. The drop and
+    /// the fly-back are a transition, so nothing ever teleports.
     private var magnetLayer: some View {
         GeometryReader { geo in
-            let fallen = magnetsFallen
-            let owns = fallen || !doorCarriesMagnets
-            if owns, fridgeRect != .zero {
-                if magnets.isEmpty {
-                    PolaroidMagnet()
-                        .rotationEffect(.degrees(fallen ? 28 : -7))
-                        .rotation3DEffect(.degrees(fallen ? 62 : 0),
-                                          axis: (x: 1, y: 0, z: 0), perspective: 0.55)
-                        .position(fallen
-                            ? CGPoint(x: geo.size.width * 0.36, y: geo.size.height * 0.85)
-                            : doorSpot(dx: -0.24, dy: -0.12))
-                }
-                ForEach(Array(magnets.enumerated()), id: \.element.frame.id) { i, item in
-                    MagnetPhoto(roll: item.roll, frame: item.frame)
-                        .rotationEffect(.degrees(fallen
-                            ? [24.0, -38, 51, -19][i % 4]
-                            : magnetAngles[safe: i] ?? -5))
-                        .rotation3DEffect(.degrees(fallen ? 62 : 0),
-                                          axis: (x: 1, y: 0, z: 0), perspective: 0.55)
-                        .position(fallen
-                            ? CGPoint(x: geo.size.width * (0.30 + 0.14 * CGFloat(i)),
+            if magnetsFallen {
+                Group {
+                    if magnets.isEmpty {
+                        PolaroidMagnet()
+                            .rotationEffect(.degrees(28))
+                            .rotation3DEffect(.degrees(62), axis: (x: 1, y: 0, z: 0),
+                                              perspective: 0.55)
+                            .position(x: geo.size.width * 0.36, y: geo.size.height * 0.85)
+                    }
+                    ForEach(Array(magnets.enumerated()), id: \.element.frame.id) { i, item in
+                        MagnetPhoto(roll: item.roll, frame: item.frame)
+                            .rotationEffect(.degrees([24.0, -38, 51, -19][i % 4]))
+                            .rotation3DEffect(.degrees(62), axis: (x: 1, y: 0, z: 0),
+                                              perspective: 0.55)
+                            .position(x: geo.size.width * (0.30 + 0.14 * CGFloat(i)),
                                       y: geo.size.height * 0.845 + CGFloat(i % 3) * 8)
-                            : magnetDoorSpot(i))
-                        .onTapGesture {
-                            SoundEngine.shared.play(.photoFlip, volume: 0.6)
-                            Haptics.detent()
-                            PickupRouter.shared.selection = MagnetSelection(roll: item.roll, frame: item.frame)
-                        }
+                            .onTapGesture {
+                                SoundEngine.shared.play(.photoFlip, volume: 0.6)
+                                Haptics.detent()
+                                PickupRouter.shared.selection = MagnetSelection(roll: item.roll, frame: item.frame)
+                            }
+                    }
+                    FridgeNote()
+                        .rotationEffect(.degrees(-31))
+                        .rotation3DEffect(.degrees(62), axis: (x: 1, y: 0, z: 0),
+                                          perspective: 0.55)
+                        .position(x: geo.size.width * 0.62, y: geo.size.height * 0.875)
                 }
-                FridgeNote()
-                    .rotationEffect(.degrees(fallen ? -31 : 4))
-                    .rotation3DEffect(.degrees(fallen ? 62 : 0),
-                                      axis: (x: 1, y: 0, z: 0), perspective: 0.55)
-                    .position(fallen
-                        ? CGPoint(x: geo.size.width * 0.62, y: geo.size.height * 0.875)
-                        : doorSpot(dx: -0.02, dy: 0.36))
+                // Drops down from the door and fades in; flies back up on the
+                // return — a fall and a climb, never a teleport.
+                .transition(.fallFromFridge)
             }
         }
-    }
-
-    /// A fractional offset from the fridge's center, in room coordinates.
-    private func doorSpot(dx: CGFloat, dy: CGFloat) -> CGPoint {
-        CGPoint(x: fridgeRect.midX + fridgeRect.width * dx,
-                y: fridgeRect.midY + fridgeRect.height * dy)
-    }
-
-    private func magnetDoorSpot(_ i: Int) -> CGPoint {
-        guard let spot = magnetSpots[safe: i] else { return doorSpot(dx: -0.2, dy: -0.1) }
-        return doorSpot(dx: spot.width, dy: spot.height)
     }
 
     /// Everything drops; recovery keeps RETRYING until the photos actually
     /// make it home to a closed door.
     private func fallMagnets() {
-        withAnimation(.spring(duration: 0.5, bounce: 0.25)) { magnetsFallen = true }
-        dropLayerAfterLanding()
+        withAnimation(.spring(duration: 0.6, bounce: 0.28)) { magnetsFallen = true }
         scheduleMagnetRecovery(after: 6)
-    }
-
-    /// Airborne photos ride ABOVE the fridge; only once they've settled do
-    /// they slip beneath the dog's paws.
-    private func dropLayerAfterLanding() {
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.55) {
-            if magnetsFallen { magnetLayerLow = true }
-        }
     }
 
     private func scheduleMagnetRecovery(after delay: TimeInterval) {
@@ -607,7 +554,6 @@ private struct FridgeFloor: View {
                 return
             }
             flyingBack = true
-            magnetLayerLow = false      // lift off: back above everything
             withAnimation(.spring(duration: 0.6, bounce: 0.2)) { magnetsFallen = false }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) {
                 flyingBack = false
@@ -623,13 +569,16 @@ private struct FridgeFloor: View {
         wallPhoto = pool.dropFirst(4).first ?? pool.last
         wallPhoto2 = pool.dropFirst(5).first
         // Fresh pinning every visit: pick distinct zones, then wobble them
+        // All in the door's lower two-thirds — the chrome trim sits at
+        // -0.285h and the REVELA badge above it, so nothing pins higher
+        // than -0.04h or it would cover the nameplate.
         magnetSpots = [
-            CGSize(width: -0.24, height: -0.14), CGSize(width: 0.15, height: -0.04),
-            CGSize(width: -0.13, height: 0.19), CGSize(width: 0.13, height: 0.07),
-            CGSize(width: -0.05, height: -0.10), CGSize(width: 0.02, height: 0.26),
+            CGSize(width: -0.22, height: 0.02), CGSize(width: 0.16, height: -0.03),
+            CGSize(width: -0.12, height: 0.22), CGSize(width: 0.13, height: 0.12),
+            CGSize(width: -0.04, height: 0.06), CGSize(width: 0.03, height: 0.28),
         ].shuffled().prefix(4).map {
             CGSize(width: $0.width + CGFloat.random(in: -0.03...0.03),
-                   height: $0.height + CGFloat.random(in: -0.03...0.03))
+                   height: max(-0.04, $0.height + CGFloat.random(in: -0.03...0.03)))
         }
         magnetAngles = (0..<4).map { _ in Double.random(in: -8...8) }
     }
@@ -928,7 +877,6 @@ private struct FridgeBody: View {
     @Binding var selected: FilmStock?
     let magnets: [(roll: Roll, frame: Frame)]
     var magnetSpots: [CGSize] = []
-    var carriesMagnets = false
     var magnetAngles: [Double] = []
     var magnetsFallen = false
     var onManual: () -> Void = {}
@@ -1179,7 +1127,10 @@ private struct FridgeBody: View {
             // exist ONLY while the door is genuinely swinging open (they
             // must ride the door's 3D turn); the room's magnetLayer owns
             // them whenever the door is near-closed or they've spilled.
-            let doorOwns = carriesMagnets && !magnetsFallen
+            // The door face owns the pinned magnets in EVERY state — closed
+            // (flat) or swung open (riding the 3D turn). They only leave when
+            // they've fallen, and the floor layer takes them from there.
+            let doorOwns = !magnetsFallen
             if doorOwns {
                 FridgeNote()
                     .rotationEffect(.degrees(4))
@@ -1351,6 +1302,26 @@ private struct DoorFlip<Front: View, Back: View>: View, Animatable {
 }
 
 /// One of the user's developed frames, pinned under a magnet dot.
+/// Photos leaving the fridge: they start up at the door, upright and unseen,
+/// then drop into place on the floor (and reverse to fly home).
+private struct FallFromFridge: ViewModifier {
+    let lifted: Bool
+    func body(content: Content) -> some View {
+        content
+            .offset(y: lifted ? -180 : 0)
+            .rotation3DEffect(.degrees(lifted ? -40 : 0), axis: (x: 1, y: 0, z: 0),
+                              perspective: 0.55)
+            .opacity(lifted ? 0 : 1)
+    }
+}
+
+private extension AnyTransition {
+    static var fallFromFridge: AnyTransition {
+        .modifier(active: FallFromFridge(lifted: true),
+                  identity: FallFromFridge(lifted: false))
+    }
+}
+
 private struct MagnetPhoto: View {
     @EnvironmentObject private var store: RollStore
     let roll: Roll
@@ -2678,7 +2649,20 @@ private enum ShelfSlot: Identifiable {
 /// The lab at work: an hourglass whose sand level IS the develop progress.
 struct HourglassTimer: View {
     let progress: Double
+    /// When the roll comes home. nil while actively developing (any moment now).
+    var ready: Date? = nil
     @State private var wobble = false
+    @State private var showCallout = false
+
+    /// "<1m" · "6m" · "3h" · "2d" — how long the wait still is.
+    private var remainingLabel: String {
+        guard let ready else { return "soon" }
+        let s = max(0, ready.timeIntervalSinceNow)
+        if s < 60 { return "<1m" }
+        if s < 3600 { return "\(Int(s / 60))m" }
+        if s < 86_400 { return "\(Int(s / 3600))h" }
+        return "\(Int(s / 86_400))d"
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -2715,8 +2699,83 @@ struct HourglassTimer: View {
             .rotationEffect(.degrees(wobble ? 2 : -2), anchor: .bottom)
             .animation(.easeInOut(duration: 1.4).repeatForever(autoreverses: true), value: wobble)
             .contactShadow(width: 40)
+            .overlay(alignment: .top) {
+                if showCallout {
+                    ComicCallout(text: remainingLabel)
+                        .offset(y: -34)
+                        .transition(.scale(scale: 0.5, anchor: .bottom)
+                            .combined(with: .opacity))
+                }
+            }
+        }
+        .contentShape(Rectangle())
+        .onTapGesture {
+            SoundEngine.shared.play(.clink, volume: 0.4)
+            Haptics.soft()
+            withAnimation(.spring(duration: 0.35, bounce: 0.55)) { showCallout = true }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2.2) {
+                withAnimation(.easeOut(duration: 0.25)) { showCallout = false }
+            }
         }
         .onAppear { wobble = true }
+    }
+}
+
+/// A comic-book speech burst: bold time inside a jagged starburst with a
+/// little tail pointing down at whatever you tapped.
+private struct ComicCallout: View {
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .font(Theme.display(17))
+            .foregroundStyle(Theme.darkroom)
+            .padding(.horizontal, 13)
+            .padding(.vertical, 7)
+            .background {
+                Burst()
+                    .fill(Theme.amber)
+                    .overlay { Burst().stroke(Theme.darkroom, lineWidth: 1.6) }
+            }
+            .overlay(alignment: .bottom) {
+                Triangle()
+                    .fill(Theme.amber)
+                    .frame(width: 12, height: 8)
+                    .overlay { Triangle().stroke(Theme.darkroom, lineWidth: 1.4) }
+                    .offset(y: 6)
+            }
+            .shadow(color: .black.opacity(0.3), radius: 3, y: 2)
+    }
+
+    /// A spiky starburst outline.
+    private struct Burst: Shape {
+        func path(in rect: CGRect) -> Path {
+            var p = Path()
+            let c = CGPoint(x: rect.midX, y: rect.midY)
+            let spikes = 14
+            let rOut = min(rect.width, rect.height * 1.7) / 2 * 1.08
+            let rIn = rOut * 0.82
+            for i in 0..<(spikes * 2) {
+                let angle = Double(i) / Double(spikes * 2) * 2 * .pi - .pi / 2
+                let r = i % 2 == 0 ? rOut : rIn
+                let pt = CGPoint(x: c.x + CGFloat(cos(angle)) * r * (rect.width / rect.height) * 0.62,
+                                 y: c.y + CGFloat(sin(angle)) * r)
+                if i == 0 { p.move(to: pt) } else { p.addLine(to: pt) }
+            }
+            p.closeSubpath()
+            return p
+        }
+    }
+
+    private struct Triangle: Shape {
+        func path(in rect: CGRect) -> Path {
+            var p = Path()
+            p.move(to: CGPoint(x: rect.midX, y: rect.maxY))
+            p.addLine(to: CGPoint(x: rect.minX, y: rect.minY))
+            p.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
+            p.closeSubpath()
+            return p
+        }
     }
 }
 
@@ -2819,7 +2878,7 @@ struct ShelfItemView: View {
             } else if ready.timeIntervalSinceNow < 2.5 * 3600 {
                 // A short wait is an hourglass — the sand IS the countdown.
                 TimelineView(.periodic(from: .now, by: 30)) { _ in
-                    HourglassTimer(progress: waitProgress(ready: ready))
+                    HourglassTimer(progress: waitProgress(ready: ready), ready: ready)
                 }
             } else {
                 // A long wait is a date on the desk calendar.

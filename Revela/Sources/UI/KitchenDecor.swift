@@ -343,10 +343,18 @@ struct BookStackKnickknack: View {
     }
 
     private func book(h: CGFloat, c: Color, lean: Double = 0) -> some View {
-        UnevenRoundedRectangle(topLeadingRadius: 1.5, bottomLeadingRadius: 0.5,
-                               bottomTrailingRadius: 0.5, topTrailingRadius: 1.5)
-            .fill(LinearGradient(colors: [c, c.opacity(0.7)], startPoint: .leading, endPoint: .trailing))
+        let shape = UnevenRoundedRectangle(topLeadingRadius: 1.5, bottomLeadingRadius: 0.5,
+                                           bottomTrailingRadius: 0.5, topTrailingRadius: 1.5)
+        // SOLID spine: fill opaque, then shade the spine ON TOP (the old
+        // c.opacity(0.7) gradient let the wall show straight through).
+        return shape
+            .fill(c)
             .frame(width: 14, height: h)
+            .overlay {
+                shape.fill(LinearGradient(colors: [.white.opacity(0.16), .clear,
+                                                   .black.opacity(0.22)],
+                                          startPoint: .leading, endPoint: .trailing))
+            }
             .overlay(alignment: .top) {
                 Rectangle().fill(.white.opacity(0.25)).frame(height: 1.6).padding(.horizontal, 1)
                     .offset(y: 3)

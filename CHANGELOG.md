@@ -1,5 +1,17 @@
 # Changelog
 
+## unreleased · "the studio, closer up"
+- Lab prints hang FROM the wire now — it threads through each clothespin peg
+  instead of the prints floating below a disconnected line.
+- Fridge magnets sit in the door's lower two-thirds: they no longer creep up
+  over the REVELA nameplate when closed, and they ride the door face in every
+  state so they stop shifting downward as the door opens (the old two-layer
+  handoff is gone — one owner, no jump).
+- Tap a waiting hourglass for a comic-burst callout of the time left — "6m",
+  "3h", "2d" — so you can see the wait at a glance.
+- Book knick-knacks are solid — the spine gradient used to be part-transparent
+  and let the wall show through.
+
 ## 1.0.0 — submitted · "the lab pass"
 - The Lab fades up from darkness like eyes adjusting through a door —
   no more sheet-of-paper slide up from the bottom (entering AND leaving).

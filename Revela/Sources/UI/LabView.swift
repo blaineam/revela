@@ -371,23 +371,33 @@ struct LabView: View {
     }
 
     private func printLine(size: CGSize) -> some View {
-        ZStack {
+        let count = max(1, min(negatives.count, 6))
+        // Each print's peg hangs from an anchor on the wire; the wire is
+        // then threaded THROUGH those very anchors, so prints actually
+        // connect to it instead of floating below.
+        let anchors: [CGPoint] = (0..<count).map { i in
+            let t = CGFloat(i + 1) / CGFloat(count + 1)
+            return CGPoint(x: t * size.width,
+                           y: size.height * 0.24 + sin(t * .pi) * size.height * 0.03)
+        }
+        // The HangingPrint frame is 86 tall and pivots from its top peg.
+        let pegToCenter: CGFloat = 43
+
+        return ZStack {
             Path { p in
-                p.move(to: CGPoint(x: 0, y: size.height * 0.27))
-                p.addQuadCurve(to: CGPoint(x: size.width, y: size.height * 0.26),
-                               control: CGPoint(x: size.width / 2, y: size.height * 0.305))
+                p.move(to: CGPoint(x: 0, y: size.height * 0.235))
+                for a in anchors { p.addLine(to: a) }
+                p.addLine(to: CGPoint(x: size.width, y: size.height * 0.235))
             }
             .stroke(Color(white: 0.32), lineWidth: 1.6)
             .allowsHitTesting(false)   // the wire itself is scenery…
 
-            let count = max(1, min(negatives.count, 6))
             ForEach(0..<count, id: \.self) { i in
-                let t = CGFloat(i + 1) / CGFloat(count + 1)
                 let revealed = revealProgress * Double(count) > Double(i)
                 HangingPrint(image: i < thumbs.count ? thumbs[i] : nil,
                              revealed: revealed)
-                    .position(x: t * size.width,
-                              y: size.height * 0.28 + sin(t * .pi) * size.height * 0.024 + 44)
+                    // Peg tip overlaps the wire by 2pt so it reads as clipped on.
+                    .position(x: anchors[i].x, y: anchors[i].y + pegToCenter - 2)
             }
         }
         // …but the prints answer to a nudge.
