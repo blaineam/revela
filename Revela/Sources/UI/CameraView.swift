@@ -199,7 +199,7 @@ struct CameraView: View {
                     VStack(spacing: 3) {
                         Image(systemName: "refrigerator")
                             .font(.system(size: 20))
-                        Text("KITCHEN")
+                        Text("STUDIO")
                             .font(Theme.edge(8))
                     }
                     .foregroundStyle(Color(white: 0.55))

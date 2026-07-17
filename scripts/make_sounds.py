@@ -466,6 +466,53 @@ def make_dog_jingle():
     return s
 
 
+def make_gears():
+    """Clock winding: a flurry of escapement ticks that races up and eases
+    back down, over a soft gear-train whir."""
+    dur = 1.4
+    s = silence(dur)
+    t = 0.06
+    step = 0.14
+    # accelerate…
+    for i in range(5):
+        mix(s, click(0.4 + i * 0.05, 2000 + i * 150), t)
+        t += step
+        step *= 0.72
+    # …spin…
+    for _ in range(6):
+        mix(s, click(0.6, 2600), t)
+        t += step
+    # …and ease down
+    for i in range(4):
+        step *= 1.5
+        mix(s, click(0.55 - i * 0.09, 2400 - i * 200), t)
+        t += step
+    whir = gain(bandpass(noise(dur - 0.1), 800, 2200), 0.07)
+    am = [whir[i] * (0.6 + 0.4 * math.sin(2 * math.pi * 30 * i / SR)) for i in range(len(whir))]
+    mix(s, am, 0.05)
+    mix(s, gain(ping(160, 0.08, 0.025), 0.5), dur - 0.12)   # settles home
+    return s
+
+
+def make_cat_meow():
+    """A polite little meow: rise, hold, fall, with a touch of vibrato."""
+    dur = 0.42
+    n = int(SR * dur)
+    out = []
+    for i in range(n):
+        p2 = i / n
+        if p2 < 0.35:
+            f = 520 + (p2 / 0.35) * 300
+        else:
+            f = 820 - ((p2 - 0.35) / 0.65) * 380
+        f *= 1 + 0.02 * math.sin(2 * math.pi * 26 * p2 * dur)
+        env = math.sin(math.pi * min(1, p2 * 1.12)) ** 1.2
+        ph = 2 * math.pi * f * i / SR
+        v = math.sin(ph) + 0.55 * math.sin(ph * 2) + 0.2 * math.sin(ph * 3.1)
+        out.append(v * env)
+    return out
+
+
 def main():
     out = sys.argv[1] if len(sys.argv) > 1 else "Revela/Resources/Sounds"
     os.makedirs(out, exist_ok=True)
@@ -489,6 +536,8 @@ def main():
     write_wav(f"{out}/rustle.wav", make_rustle(), peak=0.3)
     write_wav(f"{out}/dog_yip.wav", make_dog_yip(), peak=0.5)
     write_wav(f"{out}/dog_jingle.wav", make_dog_jingle(), peak=0.3)
+    write_wav(f"{out}/gears.wav", make_gears(), peak=0.4)
+    write_wav(f"{out}/cat_meow.wav", make_cat_meow(), peak=0.42)
     write_wav(f"{out}/fridge_open.wav", make_fridge_open(), peak=0.55)
     write_wav(f"{out}/fridge_close.wav", make_fridge_close(), peak=0.6)
     write_wav(f"{out}/photo_flip.wav", make_photo_flip(), peak=0.2)

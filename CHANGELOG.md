@@ -1,6 +1,16 @@
 # Changelog
 
 ## 0.3.0 — unreleased · "the lived-in pass"
+- The wall clock keeps the user's actual local time; tapping it winds the
+  hands a full (correctly geared, 12:1) lap with escapement clatter before
+  they settle back on the real time.
+- Fridge and frame photos now open as the bordered lab print on the felt
+  first — tap the print to lean in to the raw close-up.
+- The room is a studio: a cat is adopted at three developed rolls and keeps
+  to the shelf floor (sits more than she walks, meows when petted); plants
+  grow with every developed roll — fuller pot, a second pot, and a hanging
+  vine — capped within reason.
+- Captions moved off the floor so nothing collides with the walkway.
 - The kitchen is alive: a resident dog roams the floor — walks, sits, wags,
   jingles his collar, yips when you pet him, and scoots clear of the fridge
   door's swing when it opens.

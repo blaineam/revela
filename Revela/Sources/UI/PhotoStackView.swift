@@ -366,3 +366,79 @@ struct PhotoZoomView: View {
         )
     }
 }
+
+
+/// One print held over the felt — the bordered lab print first, the raw
+/// close-up only if you lean in. Used when a photo is plucked off the
+/// fridge or a shelf frame.
+struct SinglePrintView: View {
+    @Environment(\.dismiss) private var dismiss
+    let roll: Roll
+    let frame: Frame
+
+    @State private var zooming = false
+
+    var body: some View {
+        ZStack {
+            RadialGradient(colors: [Color(red: 0.13, green: 0.20, blue: 0.15),
+                                    Color(red: 0.06, green: 0.10, blue: 0.07)],
+                           center: .center, startRadius: 60, endRadius: 500)
+                .ignoresSafeArea()
+
+            VStack {
+                HStack {
+                    Button {
+                        SoundEngine.shared.play(.photoFlip, volume: 0.4)
+                        dismiss()
+                    } label: {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 17, weight: .semibold))
+                            .foregroundStyle(Theme.silver)
+                            .padding(10)
+                            .background(.black.opacity(0.35), in: Circle())
+                    }
+                    Spacer()
+                    ShareLink(item: frame.isVideo
+                              ? URL(fileURLWithPath: "") : shareURL,
+                              preview: SharePreview("\(roll.stock.name) · frame \(frame.index)")) {
+                        Image(systemName: "square.and.arrow.up")
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundStyle(Theme.silver)
+                            .padding(10)
+                            .background(.black.opacity(0.35), in: Circle())
+                    }
+                }
+                .padding(.horizontal, 20)
+                .padding(.top, 18)
+
+                Spacer()
+                PrintView(roll: roll, frame: frame, isTop: true)
+                    .shadow(color: .black.opacity(0.5), radius: 12, y: 8)
+                    .onTapGesture {
+                        Haptics.detent()
+                        zooming = true
+                    }
+                Spacer()
+
+                Text("tap the print to look closer")
+                    .font(Theme.edge(11))
+                    .foregroundStyle(Theme.silver.opacity(0.55))
+                    .padding(.bottom, 22)
+            }
+        }
+        .onAppear { SoundEngine.shared.play(.photoFlip, volume: 0.6) }
+        .fullScreenCover(isPresented: $zooming) {
+            PhotoZoomView(roll: roll, frame: frame)
+        }
+        .preferredColorScheme(.dark)
+        .statusBarHidden()
+    }
+
+    private var shareURL: URL {
+        // Environment isn't available in computed props for the store, so
+        // rebuild the path the same way RollStore does.
+        let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        return docs.appendingPathComponent(
+            "rolls/\(roll.id.uuidString)/frame-\(String(format: "%02d", frame.index)).heic")
+    }
+}

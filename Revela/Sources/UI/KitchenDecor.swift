@@ -294,37 +294,55 @@ struct StringLights: View {
 }
 
 struct WallClock: View {
-    @State private var spin = false
+    @State private var winding = false
+    @State private var lapOffset: Double = 0   // whole laps land back on time
 
     var body: some View {
-        ZStack {
-            Circle()
-                .fill(Color(red: 0.92, green: 0.89, blue: 0.8))
-                .overlay(Circle().strokeBorder(
-                    LinearGradient(colors: [Color(white: 0.85), Color(white: 0.45)],
-                                   startPoint: .top, endPoint: .bottom), lineWidth: 3))
-            ForEach(0..<12, id: \.self) { i in
-                Rectangle()
-                    .fill(.black.opacity(0.55))
-                    .frame(width: 1.2, height: i % 3 == 0 ? 5 : 3)
-                    .offset(y: -18)
-                    .rotationEffect(.degrees(Double(i) * 30))
+        TimelineView(.periodic(from: .now, by: 30)) { timeline in
+            let comps = Calendar.current.dateComponents([.hour, .minute], from: timeline.date)
+            let minute = Double(comps.minute ?? 0)
+            let hour = Double((comps.hour ?? 0) % 12)
+            let minuteAngle = minute * 6 + lapOffset * 4320          // 12 laps per wind
+            let hourAngle = hour * 30 + minute * 0.5 + lapOffset * 360
+
+            ZStack {
+                Circle()
+                    .fill(Color(red: 0.92, green: 0.89, blue: 0.8))
+                    .overlay(Circle().strokeBorder(
+                        LinearGradient(colors: [Color(white: 0.85), Color(white: 0.45)],
+                                       startPoint: .top, endPoint: .bottom), lineWidth: 3))
+                ForEach(0..<12, id: \.self) { i in
+                    Rectangle()
+                        .fill(.black.opacity(0.55))
+                        .frame(width: 1.2, height: i % 3 == 0 ? 5 : 3)
+                        .offset(y: -18)
+                        .rotationEffect(.degrees(Double(i) * 30))
+                }
+                // Hour hand
+                Rectangle().fill(.black.opacity(0.75)).frame(width: 1.8, height: 12)
+                    .offset(y: -6).rotationEffect(.degrees(hourAngle))
+                // Minute hand
+                Rectangle().fill(.black.opacity(0.75)).frame(width: 1.4, height: 16)
+                    .offset(y: -8).rotationEffect(.degrees(minuteAngle))
+                Circle().fill(Theme.stopBath).frame(width: 3, height: 3)
             }
-            Rectangle().fill(.black.opacity(0.75)).frame(width: 1.8, height: 12)
-                .offset(y: -6).rotationEffect(.degrees(spin ? 305 : -55))
-            Rectangle().fill(.black.opacity(0.75)).frame(width: 1.4, height: 16)
-                .offset(y: -8).rotationEffect(.degrees(spin ? 415 : 55))
-            Circle().fill(Theme.stopBath).frame(width: 3, height: 3)
         }
         .frame(width: 52, height: 52)
         .shadow(color: .black.opacity(0.5), radius: 4, y: 3)
         .onTapGesture {
-            SoundEngine.shared.play(.clockTick)
+            guard !winding else { return }
+            winding = true
+            SoundEngine.shared.play(.gears)
             Haptics.detent()
-            withAnimation(.spring(duration: 0.8, bounce: 0.25)) { spin = true }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.85) { spin = false }
+            // One full hour-hand lap = twelve minute-hand laps; whole laps
+            // mean the hands land right back on the real time.
+            withAnimation(.easeInOut(duration: 1.35)) { lapOffset += 1 }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) {
+                lapOffset = 0   // fold the laps away without moving the hands
+                winding = false
+            }
         }
-        .accessibilityLabel("Wall clock")
+        .accessibilityLabel("Wall clock — tap to wind")
     }
 }
 
@@ -504,6 +522,144 @@ struct RoamingDog: View {
             await walk(to: width * 0.78, speed: 150)   // scoot!
             fleeing = false
         }
+    }
+}
+
+/// The studio cat: unlocked once you've developed a few rolls. Lives on the
+/// shelf floor, because of course she does. Sits more than she walks.
+struct RoamingCat: View {
+    @State private var x: CGFloat = 260
+    @State private var facingRight = false
+    @State private var walking = false
+    @State private var sitting = true
+    @State private var hop = false
+
+    var body: some View {
+        GeometryReader { geo in
+            CatFigure(walking: walking, sitting: sitting)
+                .scaleEffect(x: facingRight ? 1 : -1)
+                .offset(y: hop ? -10 : 0)
+                .position(x: x, y: geo.size.height - 56)
+                .contentShape(Rectangle().inset(by: -12))
+                .onTapGesture { pet() }
+                .task { await roam(width: geo.size.width) }
+        }
+        .allowsHitTesting(true)
+    }
+
+    private func pet() {
+        SoundEngine.shared.play(.catMeow)
+        Haptics.advance()
+        withAnimation(.spring(duration: 0.24, bounce: 0.55)) { hop = true }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.24) {
+            withAnimation(.spring(duration: 0.3, bounce: 0.4)) { hop = false }
+        }
+    }
+
+    private func roam(width: CGFloat) async {
+        try? await Task.sleep(for: .seconds(2))
+        while !Task.isCancelled {
+            let idle = Double.random(in: 3...8)          // cats have nowhere to be
+            try? await Task.sleep(for: .seconds(idle))
+            if sitting {
+                if Double.random(in: 0...1) < 0.5 { continue }   // …still sitting
+                withAnimation(.spring(duration: 0.35)) { sitting = false }
+                continue
+            }
+            if Double.random(in: 0...1) < 0.45 {
+                withAnimation(.spring(duration: 0.4)) { sitting = true }
+                continue
+            }
+            let target = CGFloat.random(in: 50...(width - 50))
+            facingRight = target > x
+            walking = true
+            let duration = Double(abs(target - x)) / 34   // unhurried
+            withAnimation(.linear(duration: duration)) { x = target }
+            try? await Task.sleep(for: .seconds(duration))
+            walking = false
+        }
+    }
+}
+
+private struct CatFigure: View {
+    let walking: Bool
+    let sitting: Bool
+
+    private let fur = Color(red: 0.45, green: 0.42, blue: 0.44)
+    private let furDark = Color(red: 0.32, green: 0.30, blue: 0.33)
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: !walking && !sitting)) { timeline in
+            let t = timeline.date.timeIntervalSinceReferenceDate
+            let legSwing = walking ? sin(t * 10) * 11 : 0
+            let bob = walking ? sin(t * 20) * 1.2 : 0
+            let tailSway = sin(t * (walking ? 5 : 1.6)) * (sitting ? 24 : 14)
+
+            ZStack {
+                // The tail: long, expressive, always moving a little
+                Capsule()
+                    .fill(furDark)
+                    .frame(width: 4.5, height: 26)
+                    .rotationEffect(.degrees(-30 + tailSway), anchor: .bottom)
+                    .offset(x: -26, y: -22 + bob)
+
+                if !sitting {
+                    legPair(swing: -legSwing, xOffset: -14)
+                }
+                // Body
+                Capsule()
+                    .fill(LinearGradient(colors: [fur, furDark],
+                                         startPoint: .top, endPoint: .bottom))
+                    .frame(width: 44, height: 20)
+                    .rotationEffect(.degrees(sitting ? -26 : 0), anchor: .bottomTrailing)
+                    .offset(y: (sitting ? -5 : 0) + bob)
+                legPair(swing: legSwing, xOffset: 12)
+
+                // Head with proper ears
+                Group {
+                    Triangle().fill(furDark).frame(width: 8, height: 9)
+                        .offset(x: -5, y: -11)
+                    Triangle().fill(furDark).frame(width: 8, height: 9)
+                        .rotationEffect(.degrees(14))
+                        .offset(x: 4, y: -11)
+                    Circle().fill(fur).frame(width: 19, height: 19)
+                    // Eyes
+                    Circle().fill(Color(red: 0.55, green: 0.75, blue: 0.4))
+                        .frame(width: 3, height: 3).offset(x: 2, y: -2)
+                    Circle().fill(Color(red: 0.55, green: 0.75, blue: 0.4))
+                        .frame(width: 3, height: 3).offset(x: 7, y: -2)
+                    // Nose
+                    Triangle().fill(Color(red: 0.85, green: 0.6, blue: 0.6))
+                        .frame(width: 3.4, height: 2.6)
+                        .rotationEffect(.degrees(180))
+                        .offset(x: 4.5, y: 2)
+                }
+                .offset(x: 22, y: -16 + bob * 0.7 + (sitting ? -8 : 0))
+            }
+            .frame(width: 80, height: 58)
+        }
+        .contactShadow(width: 46, opacity: 0.38)
+    }
+
+    @ViewBuilder
+    private func legPair(swing: Double, xOffset: CGFloat) -> some View {
+        Capsule().fill(furDark).frame(width: 5, height: 15)
+            .rotationEffect(.degrees(swing), anchor: .top)
+            .offset(x: xOffset - 3, y: 11)
+        Capsule().fill(fur).frame(width: 5, height: 15)
+            .rotationEffect(.degrees(-swing), anchor: .top)
+            .offset(x: xOffset + 3, y: 11)
+    }
+}
+
+private struct Triangle: Shape {
+    func path(in rect: CGRect) -> Path {
+        var p = Path()
+        p.move(to: CGPoint(x: rect.midX, y: rect.minY))
+        p.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
+        p.addLine(to: CGPoint(x: rect.minX, y: rect.maxY))
+        p.closeSubpath()
+        return p
     }
 }
 

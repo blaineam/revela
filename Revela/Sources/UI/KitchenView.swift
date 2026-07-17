@@ -204,6 +204,11 @@ private struct FridgeFloor: View {
     @State private var wallPhoto: (roll: Roll, frame: Frame)?
     @State private var zoomWall: MagnetSelection?
 
+    /// The studio grows with every roll you develop, up to a point.
+    private var growthStage: Int {
+        min(4, store.rolls.filter { $0.status == .developed }.count)
+    }
+
     private var doorOpen: Bool { doorAngle < -90 }
 
     var body: some View {
@@ -231,24 +236,32 @@ private struct FridgeFloor: View {
                 FloorHint(label: "SWIPE UP · THE SHELF", up: true, action: onNavigateUp)
                     .padding(.top, 62)
 
+                Text(doorOpen ? "Pick a box." : "Film keeps best in the fridge.")
+                    .font(Theme.edge(12))
+                    .foregroundStyle(Theme.silver.opacity(0.7))
+                    .padding(.top, 2)
+
                 Spacer(minLength: 8)
 
                 HStack(alignment: .bottom, spacing: 0) {
-                    PottedPlant()
+                    PottedPlant(stage: growthStage)
                         .frame(width: 54)
                         .padding(.bottom, 4)
                         .parallax(13)
                     FridgeBody(doorAngle: $doorAngle, selected: $selected, magnets: magnets)
                         .padding(.horizontal, 8)
                         .parallax(9)
-                    Color.clear.frame(width: 54)
+                    if growthStage >= 3 {
+                        PottedPlant(stage: growthStage - 2)
+                            .frame(width: 54)
+                            .padding(.bottom, 4)
+                            .parallax(13)
+                    } else {
+                        Color.clear.frame(width: 54)
+                    }
                 }
                 .padding(.horizontal, 16)
-
-                Text(doorOpen ? "Pick a box." : "Film keeps best in the fridge.")
-                    .font(Theme.edge(12))
-                    .foregroundStyle(Theme.silver.opacity(0.7))
-                    .padding(.bottom, 46)
+                .padding(.bottom, 40)
             }
 
             // The house dog, out in front of everything
@@ -256,7 +269,7 @@ private struct FridgeFloor: View {
                 .parallax(15)
         }
         .fullScreenCover(item: $zoomWall) { selection in
-            PhotoZoomView(roll: selection.roll, frame: selection.frame)
+            SinglePrintView(roll: selection.roll, frame: selection.frame)
         }
         .onAppear { dealMagnets() }
         .sheet(item: $selected) { stock in
@@ -275,14 +288,22 @@ private struct FridgeFloor: View {
 }
 
 private struct PottedPlant: View {
+    var stage: Int = 0   // 0…4: the plant fills out with use
+
     var body: some View {
         VStack(spacing: -6) {
             ZStack {
                 leaf(angle: -28, height: 46)
                 leaf(angle: 24, height: 52)
                 leaf(angle: -4, height: 60)
+                if stage >= 1 { leaf(angle: -42, height: 38) }
+                if stage >= 1 { leaf(angle: 38, height: 42) }
+                if stage >= 2 { leaf(angle: -14, height: 66) }
+                if stage >= 3 { leaf(angle: 12, height: 70) }
+                if stage >= 4 { leaf(angle: -34, height: 58) }
+                if stage >= 4 { leaf(angle: 46, height: 50) }
             }
-            .frame(height: 58)
+            .frame(height: 58 + CGFloat(min(stage, 3)) * 5)
             // Terracotta pot
             UnevenRoundedRectangle(topLeadingRadius: 4, bottomLeadingRadius: 10,
                                    bottomTrailingRadius: 10, topTrailingRadius: 4)
@@ -334,7 +355,7 @@ private struct FridgeBody: View {
         .aspectRatio(0.62, contentMode: .fit)
         .frame(maxWidth: .infinity)
         .fullScreenCover(item: $zoomMagnet) { selection in
-            PhotoZoomView(roll: selection.roll, frame: selection.frame)
+            SinglePrintView(roll: selection.roll, frame: selection.frame)
         }
     }
 
@@ -1046,6 +1067,10 @@ private struct ShelfFloor: View {
     @State private var zoomPhoto: MagnetSelection?
     @State private var slots: [ShelfSlot] = []
 
+    private var growthStage: Int {
+        min(4, store.rolls.filter { $0.status == .developed }.count)
+    }
+
     private var shelfRolls: [Roll] {
         store.rolls.filter { $0.status != .loaded }
     }
@@ -1093,6 +1118,21 @@ private struct ShelfFloor: View {
                 FloorHint(label: "SWIPE DOWN · THE FRIDGE", up: false, action: onNavigateDown)
                     .padding(.bottom, 38)
             }
+
+            if growthStage >= 2 {
+                GeometryReader { geo in
+                    HangingPlant(stage: growthStage)
+                        .position(x: geo.size.width * 0.88, y: 96)
+                }
+                .parallax(5)
+                .allowsHitTesting(false)
+            }
+
+            // The studio cat, once she's decided you're serious about film.
+            if growthStage >= 3 {
+                RoamingCat()
+                    .parallax(15)
+            }
         }
         .onAppear { dealSlots() }
         .onChange(of: shelfRolls.count) { _, _ in dealSlots() }
@@ -1100,7 +1140,7 @@ private struct ShelfFloor: View {
             PhotoStackView(roll: roll)
         }
         .fullScreenCover(item: $zoomPhoto) { selection in
-            PhotoZoomView(roll: selection.roll, frame: selection.frame)
+            SinglePrintView(roll: selection.roll, frame: selection.frame)
         }
     }
 
@@ -1171,6 +1211,43 @@ private struct ShelfFloor: View {
         case .loaded:
             break
         }
+    }
+}
+
+/// Trailing vines from a hanging pot — appears as the studio matures.
+private struct HangingPlant: View {
+    let stage: Int
+
+    var body: some View {
+        VStack(spacing: -2) {
+            Rectangle().fill(Color(white: 0.35)).frame(width: 1.2, height: 26)
+            UnevenRoundedRectangle(topLeadingRadius: 3, bottomLeadingRadius: 9,
+                                   bottomTrailingRadius: 9, topTrailingRadius: 3)
+                .fill(LinearGradient(colors: [Color(red: 0.63, green: 0.36, blue: 0.24),
+                                              Color(red: 0.48, green: 0.26, blue: 0.17)],
+                                     startPoint: .top, endPoint: .bottom))
+                .frame(width: 36, height: 22)
+            ZStack {
+                vine(x: -12, length: 30 + CGFloat(stage) * 9, sway: -10)
+                vine(x: 0, length: 44 + CGFloat(stage) * 11, sway: 4)
+                vine(x: 12, length: 34 + CGFloat(stage) * 8, sway: 12)
+            }
+            .frame(height: 40 + CGFloat(stage) * 11, alignment: .top)
+        }
+        .shadow(color: .black.opacity(0.4), radius: 3, y: 2)
+    }
+
+    private func vine(x: CGFloat, length: CGFloat, sway: Double) -> some View {
+        VStack(spacing: -3) {
+            ForEach(0..<Int(length / 9), id: \.self) { i in
+                Ellipse()
+                    .fill(Color(red: 0.22, green: 0.36 - Double(i) * 0.01, blue: 0.20))
+                    .frame(width: 8, height: 11)
+                    .rotationEffect(.degrees(Double(i % 2 == 0 ? 16 : -16)))
+            }
+        }
+        .rotationEffect(.degrees(sway), anchor: .top)
+        .offset(x: x)
     }
 }
 
