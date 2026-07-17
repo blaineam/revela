@@ -291,6 +291,12 @@ private struct PottedPlant: View {
     }
 }
 
+struct MagnetSelection: Identifiable {
+    let roll: Roll
+    let frame: Frame
+    var id: UUID { frame.id }
+}
+
 private struct FridgeBody: View {
     @EnvironmentObject private var store: RollStore
     @Binding var doorAngle: Double
@@ -299,6 +305,7 @@ private struct FridgeBody: View {
 
     @State private var dragging = false
     @State private var sealPopped = false
+    @State private var zoomMagnet: MagnetSelection?
 
     private let mint = Color(red: 0.72, green: 0.82, blue: 0.76)
     private let mintDark = Color(red: 0.55, green: 0.67, blue: 0.60)
@@ -313,6 +320,9 @@ private struct FridgeBody: View {
         }
         .aspectRatio(0.62, contentMode: .fit)
         .frame(maxWidth: .infinity)
+        .fullScreenCover(item: $zoomMagnet) { selection in
+            PhotoZoomView(roll: selection.roll, frame: selection.frame)
+        }
     }
 
     private func interior(size: CGSize) -> some View {
@@ -393,10 +403,13 @@ private struct FridgeBody: View {
                 dragging = true
                 // Hinge is on the left: the handle edge sweeps LEFT across
                 // the screen as the door opens, so leftward drags open it
-                // and rightward drags close it.
+                // and rightward drags close it. The full screen width maps
+                // to a bit more than the full swing, so the door tracks the
+                // finger across the whole display.
                 let base: Double = doorOpen ? -104 : 0
-                let proposed = base + Double(value.translation.width / size.width) * 130
-                doorAngle = min(0, max(-115, proposed))
+                let screenWidth = UIScreen.main.bounds.width
+                let proposed = base + Double(value.translation.width / screenWidth) * 120
+                doorAngle = min(0, max(-112, proposed))
                 if !sealPopped, doorAngle < -8, base == 0 {
                     sealPopped = true
                     SoundEngine.shared.play(.fridgeOpen)
@@ -482,6 +495,12 @@ private struct FridgeBody: View {
                     MagnetPhoto(roll: item.roll, frame: item.frame)
                         .rotationEffect(.degrees([-7.0, 5.0, -3.0][i % 3]))
                         .offset(magnetOffset(i, size: size))
+                        // Take the print off the fridge for a closer look.
+                        .onTapGesture {
+                            SoundEngine.shared.play(.photoFlip, volume: 0.6)
+                            Haptics.detent()
+                            zoomMagnet = MagnetSelection(roll: item.roll, frame: item.frame)
+                        }
                 }
             }
 
