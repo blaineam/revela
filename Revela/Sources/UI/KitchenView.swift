@@ -210,14 +210,14 @@ private struct FridgeBody: View {
                 .offset(y: -size.height * 0.285)
                 .shadow(color: .black.opacity(0.25), radius: 1, y: 1)
 
-            // Chrome script badge
+            // Stamped enamel badge: dark lettering, light catching the lower edge
             Text("REVELA")
                 .font(Theme.display(size.width * 0.085))
                 .foregroundStyle(
-                    LinearGradient(colors: [Color(white: 0.98), Color(white: 0.62)],
+                    LinearGradient(colors: [Color(white: 0.30), Color(white: 0.10)],
                                    startPoint: .top, endPoint: .bottom)
                 )
-                .shadow(color: .black.opacity(0.35), radius: 1, y: 1.2)
+                .shadow(color: .white.opacity(0.5), radius: 0.5, y: 1)
                 .offset(y: -size.height * 0.37)
 
             // A little instant-photo magnet

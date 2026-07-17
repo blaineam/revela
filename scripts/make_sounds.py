@@ -196,13 +196,13 @@ def make_photo_flip():
     """A print sliding across the stack."""
     dur = 0.22
     n = int(SR * dur)
-    swoosh = bandpass(noise(dur), 800, 3000)
+    swoosh = bandpass(noise(dur), 500, 2000)
     out = []
     for i in range(n):
         p = i / n                                        # swell then release
-        e = math.sin(math.pi * min(1, p * 1.25)) ** 2
+        e = math.sin(math.pi * min(1, p * 1.1)) ** 2
         out.append(swoosh[i] * e)
-    mix(out, click(0.25, 3500), dur - 0.03)              # landing tick
+    mix(out, click(0.1, 1200), dur - 0.03)               # landing tick
     return out
 
 
@@ -234,7 +234,7 @@ def main():
     write_wav(f"{out}/rewind.wav", make_rewind(), peak=0.5)
     write_wav(f"{out}/fridge_open.wav", make_fridge_open(), peak=0.55)
     write_wav(f"{out}/fridge_close.wav", make_fridge_close(), peak=0.6)
-    write_wav(f"{out}/photo_flip.wav", make_photo_flip(), peak=0.32)
+    write_wav(f"{out}/photo_flip.wav", make_photo_flip(), peak=0.2)
     write_wav(f"{out}/envelope.wav", make_envelope(), peak=0.42)
     write_wav(f"{out}/box_open.wav", make_box_open(), peak=0.42)
 
