@@ -26,8 +26,14 @@ targets:
           enabled: 1
     sources:
       - RevelaShare
+    # properties makes xcodegen WRITE this file on every generate — the
+    # entitlements kept getting silently emptied (iCloud/Xcode races), and a
+    # missing app group is a jammed share extension. Generate is the truth.
     entitlements:
       path: RevelaShare/RevelaShare.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.com.blaineam.revela
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.blaineam.revela.share
@@ -56,6 +62,9 @@ targets:
         embed: true
     entitlements:
       path: Revela/Revela.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.com.blaineam.revela
     sources:
       - Revela/Sources
       - Revela/Resources/Assets.xcassets
