@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.0.1 — unreleased · "the studio breathes"
+## 1.0.0 — submitted · "the lab pass"
 - The Lab fades up from darkness like eyes adjusting through a door —
   no more sheet-of-paper slide up from the bottom (entering AND leaving).
 - Fridge magnets, the note, and the polaroid live in one persistent layer
@@ -18,8 +18,6 @@
 - New "Reload my usual roll on launch" in the owner's manual: open straight
   to the finder with a fresh roll of your last-used stock and settings. Until
   the first exposure you can still swap to any other box; after that it's film.
-
-## 1.0.0 — submitted · "the lab pass"
 - The foil tear is satisfying now — a soft notch-pop and a rounded,
   paper-crinkle rip in three gentle pulls, no hissy top end.
 - The in-app projection screen stays hung through the whole show, exactly
