@@ -368,24 +368,27 @@ private struct FridgeFloor: View {
 
             // Wall furniture, drifting a touch slower than the fridge.
             // The top-left corner is RESERVED for the lab's neon — no
-            // knick-knack ever hangs there.
+            // knick-knack ever hangs there. On tall screens (iPad) the
+            // whole band hangs relative to the FRIDGE, not the ceiling,
+            // so the wall never reads as an empty void.
             GeometryReader { geo in
+                let wall = WallBand(size: geo.size)
                 if labUnlocked {
                     NeonLabSign(pointsLeft: true) {
                         withAnimation(.spring(duration: 0.6)) { hallIndex = 0 }
                     }
                     .scaleEffect(0.82)
-                    .position(x: geo.size.width * 0.17, y: geo.size.height * 0.10)
+                    .position(x: geo.size.width * 0.17, y: wall.y(0.10, 250))
                 }
                 WallClock()
-                    .position(x: geo.size.width * 0.84, y: geo.size.height * 0.145)
+                    .position(x: geo.size.width * 0.84, y: wall.y(0.145, 175))
                 CalendarPad()
                     .onTapGesture {
                         Haptics.detent()
                         SoundEngine.shared.play(.photoFlip, volume: 0.4)
                         showCalendar = true
                     }
-                    .position(x: geo.size.width * 0.46, y: geo.size.height * 0.15)
+                    .position(x: geo.size.width * 0.46, y: wall.y(0.15, 165))
                 Group {
                     if let wall = wallPhoto {
                         FramedUserPhoto(roll: wall.roll, frame: wall.frame, maxSide: 66) {
@@ -396,14 +399,14 @@ private struct FridgeFloor: View {
                         FramedMiniPrint()
                     }
                 }
-                .position(x: geo.size.width * 0.30, y: geo.size.height * 0.165)
+                .position(x: geo.size.width * 0.30, y: wall.y(0.165, 155))
                 if let second = wallPhoto2 {
                     FramedUserPhoto(roll: second.roll, frame: second.frame, maxSide: 52) {
                         PickupRouter.shared.selection = MagnetSelection(
                             roll: second.roll, frame: second.frame, framed: true)
                     }
                     .rotationEffect(.degrees(-2))
-                    .position(x: geo.size.width * 0.63, y: geo.size.height * 0.09)
+                    .position(x: geo.size.width * 0.63, y: wall.y(0.09, 260))
                 }
             }
             .parallax(4)
@@ -2921,5 +2924,18 @@ struct ManualBooklet: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Owner's manual")
+    }
+}
+
+
+/// Where wall furniture hangs: phone-style fractions of the screen, but
+/// never far above the fridge on tall (iPad) rooms.
+private struct WallBand {
+    let size: CGSize
+    var fridgeTop: CGFloat {
+        size.height - 156 - min(292, size.width - 48) / 0.62
+    }
+    func y(_ frac: CGFloat, _ drop: CGFloat) -> CGFloat {
+        max(size.height * frac, fridgeTop - drop)
     }
 }
