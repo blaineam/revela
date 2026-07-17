@@ -873,6 +873,7 @@ private struct FridgeBody: View {
         }
         .aspectRatio(0.62, contentMode: .fit)
         .frame(maxWidth: 292)
+        .frame(maxHeight: .infinity, alignment: .bottom)
     }
 
     /// The cabinet is a box, not a poster: the depth is a stack of
@@ -2929,11 +2930,16 @@ struct ManualBooklet: View {
 
 
 /// Where wall furniture hangs: phone-style fractions of the screen, but
-/// never far above the fridge on tall (iPad) rooms.
+/// never far above the fridge on tall (iPad) rooms — and tracking the
+/// fridge's SHRUNK height when a window gets short.
 private struct WallBand {
     let size: CGSize
+    var fridgeHeight: CGFloat {
+        min(min(292, size.width - 48) / 0.62,     // width-limited
+            size.height - 300)                     // height-limited (short windows)
+    }
     var fridgeTop: CGFloat {
-        size.height - 156 - min(292, size.width - 48) / 0.62
+        size.height - 156 - fridgeHeight
     }
     func y(_ frac: CGFloat, _ drop: CGFloat) -> CGFloat {
         max(size.height * frac, fridgeTop - drop)

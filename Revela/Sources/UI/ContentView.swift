@@ -47,6 +47,11 @@ struct ContentView: View {
             // The camera session waits for the camera screen — no early
             // permission prompt, no hot sensor in the kitchen.
             SoundEngine.shared.prepare()
+            // Resize freely on iPad — any aspect ratio above a sane floor.
+            for scene in UIApplication.shared.connectedScenes {
+                (scene as? UIWindowScene)?.sizeRestrictions?.minimumSize =
+                    CGSize(width: 400, height: 560)
+            }
             #if DEBUG
             if ProcessInfo.processInfo.arguments.contains("-showPets") {
                 showPetShowcase = true
