@@ -60,36 +60,39 @@ struct ProjectorView: View {
     }
 
     private var slide: some View {
-        ZStack {
-            // Cardboard slide mount
-            RoundedRectangle(cornerRadius: 8)
-                .fill(Color(red: 0.93, green: 0.91, blue: 0.86))
-                .aspectRatio(1.35, contentMode: .fit)
-                .overlay(alignment: .bottomTrailing) {
-                    Text("\(roll.stock.name) · \(index + 1)")
-                        .font(Theme.edge(9))
-                        .foregroundStyle(Color(white: 0.45))
-                        .padding(8)
-                }
-
-            Group {
-                if let frame = frames[safe: index], frame.isVideo {
-                    if let player {
-                        VideoPlayer(player: player)
-                            .disabled(true)
+        // Cardboard slide mount; the image lives strictly INSIDE its window
+        // (portrait frames letterbox, like real mounted slides).
+        RoundedRectangle(cornerRadius: 8)
+            .fill(Color(red: 0.93, green: 0.91, blue: 0.86))
+            .aspectRatio(1.35, contentMode: .fit)
+            .overlay {
+                ZStack {
+                    Color.black
+                    Group {
+                        if let frame = frames[safe: index], frame.isVideo {
+                            if let player {
+                                VideoPlayer(player: player)
+                                    .disabled(true)
+                            }
+                        } else if let image {
+                            Image(uiImage: image)
+                                .resizable()
+                                .scaledToFit()
+                        }
                     }
-                } else if let image {
-                    Image(uiImage: image)
-                        .resizable()
-                        .scaledToFit()
+                    .brightness(0.03)
                 }
+                .clipShape(RoundedRectangle(cornerRadius: 2))
+                .padding(26)
             }
-            .padding(26)
-            .clipShape(RoundedRectangle(cornerRadius: 2))
-            .brightness(0.03)
-        }
-        .padding(.horizontal, 14)
-        .shadow(color: Color(red: 1, green: 0.9, blue: 0.7).opacity(0.25), radius: 40)
+            .overlay(alignment: .bottomTrailing) {
+                Text("\(roll.stock.name) · \(index + 1)")
+                    .font(Theme.edge(9))
+                    .foregroundStyle(Color(white: 0.45))
+                    .padding(8)
+            }
+            .padding(.horizontal, 14)
+            .shadow(color: Color(red: 1, green: 0.9, blue: 0.7).opacity(0.25), radius: 40)
     }
 
     private var controls: some View {
@@ -110,6 +113,10 @@ struct ProjectorView: View {
                 .foregroundStyle(Theme.silver.opacity(0.7))
                 .contentTransition(.numericText())
             Spacer()
+            // Put it on the TV
+            AirPlayButton()
+                .frame(width: 38, height: 38)
+                .background(.white.opacity(0.08), in: Circle())
             Button {
                 autoAdvance.toggle()
                 Haptics.detent()
@@ -177,4 +184,18 @@ extension Array {
     subscript(safe index: Int) -> Element? {
         indices.contains(index) ? self[index] : nil
     }
+}
+
+
+/// The system AirPlay route picker, dressed for the dark.
+struct AirPlayButton: UIViewRepresentable {
+    func makeUIView(context: Context) -> AVRoutePickerView {
+        let picker = AVRoutePickerView()
+        picker.activeTintColor = UIColor(red: 0.94, green: 0.65, blue: 0.24, alpha: 1)
+        picker.tintColor = UIColor(white: 0.78, alpha: 1)
+        picker.prioritizesVideoDevices = true
+        return picker
+    }
+
+    func updateUIView(_ view: AVRoutePickerView, context: Context) {}
 }

@@ -165,18 +165,27 @@ struct MugKnickknack: View {
 
     var body: some View {
         ZStack {
+            // Handle: half a ring, open side against the mug
             Circle()
-                .strokeBorder(tint.opacity(0.9), lineWidth: 4)
-                .frame(width: 19, height: 19)
-                .offset(x: 15)
+                .trim(from: 0.0, to: 0.5)
+                .stroke(tint.opacity(0.9), style: StrokeStyle(lineWidth: 4, lineCap: .round))
+                .frame(width: 17, height: 17)
+                .rotationEffect(.degrees(-90))
+                .offset(x: 14)
             UnevenRoundedRectangle(topLeadingRadius: 2, bottomLeadingRadius: 6,
                                    bottomTrailingRadius: 6, topTrailingRadius: 2)
                 .fill(LinearGradient(colors: [tint, tint.opacity(0.75)],
                                      startPoint: .topLeading, endPoint: .bottom))
                 .frame(width: 26, height: 31)
-                .overlay(alignment: .top) {
-                    Ellipse().fill(.black.opacity(0.3)).frame(width: 21, height: 5).offset(y: 2)
-                }
+            // A cylindrical top: elliptical rim with the inside showing
+            Ellipse()
+                .fill(tint)
+                .frame(width: 26, height: 8)
+                .offset(y: -15.5)
+            Ellipse()
+                .fill(.black.opacity(0.35))
+                .frame(width: 21, height: 5.5)
+                .offset(y: -15.5)
         }
         .rotationEffect(.degrees(jiggle ? 7 : 0), anchor: .bottom)
         .contactShadow(width: 31)
@@ -239,9 +248,9 @@ struct BookStackKnickknack: View {
 
     var body: some View {
         HStack(alignment: .bottom, spacing: 1.5) {
-            book(h: 44, c: Color(red: 0.52, green: 0.30, blue: 0.22))
-            book(h: 52, c: Color(red: 0.30, green: 0.38, blue: 0.30))
-            book(h: 39, c: Color(red: 0.66, green: 0.52, blue: 0.28), lean: lean ? 16 : 9)
+            book(h: 58, c: Color(red: 0.52, green: 0.30, blue: 0.22))
+            book(h: 68, c: Color(red: 0.30, green: 0.38, blue: 0.30))
+            book(h: 50, c: Color(red: 0.66, green: 0.52, blue: 0.28), lean: lean ? 16 : 9)
         }
         .contactShadow(width: 34)
         .onTapGesture {
@@ -259,7 +268,7 @@ struct BookStackKnickknack: View {
         UnevenRoundedRectangle(topLeadingRadius: 1.5, bottomLeadingRadius: 0.5,
                                bottomTrailingRadius: 0.5, topTrailingRadius: 1.5)
             .fill(LinearGradient(colors: [c, c.opacity(0.7)], startPoint: .leading, endPoint: .trailing))
-            .frame(width: 11, height: h)
+            .frame(width: 14, height: h)
             .overlay(alignment: .top) {
                 Rectangle().fill(.white.opacity(0.25)).frame(height: 1.6).padding(.horizontal, 1)
                     .offset(y: 3)
@@ -268,8 +277,11 @@ struct BookStackKnickknack: View {
     }
 }
 
-/// Warm bulbs strung across the top of the shelf wall.
+/// Warm bulbs strung across the top of the shelf wall. Tap one and it
+/// flickers like a loose filament for a moment.
 struct StringLights: View {
+    @State private var flickering: Set<Int> = []
+
     var body: some View {
         GeometryReader { geo in
             let w = geo.size.width
@@ -284,16 +296,40 @@ struct StringLights: View {
                 ForEach(0..<6, id: \.self) { i in
                     let t = CGFloat(i + 1) / 7.0
                     let y = 6 + sin(t * .pi) * 18
-                    Circle()
-                        .fill(Color(red: 1.0, green: 0.82, blue: 0.5))
-                        .frame(width: 6, height: 6)
-                        .shadow(color: Color(red: 1.0, green: 0.75, blue: 0.4).opacity(0.9), radius: 5)
+                    Bulb(isFlickering: flickering.contains(i))
                         .position(x: t * w, y: y + 5)
+                        .onTapGesture {
+                            guard !flickering.contains(i) else { return }
+                            SoundEngine.shared.play(.clink, volume: 0.35)
+                            Haptics.detent()
+                            flickering.insert(i)
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 2.2) {
+                                _ = flickering.remove(i)
+                            }
+                        }
                 }
             }
         }
         .frame(height: 36)
-        .allowsHitTesting(false)
+    }
+
+    private struct Bulb: View {
+        let isFlickering: Bool
+
+        var body: some View {
+            TimelineView(.animation(minimumInterval: 1.0 / 20.0, paused: !isFlickering)) { timeline in
+                let t = timeline.date.timeIntervalSinceReferenceDate
+                let on = !isFlickering
+                    || (sin(t * 31) + sin(t * 47) + Double((Int(t * 1000) % 7)) / 7) > 0.6
+                Circle()
+                    .fill(Color(red: 1.0, green: 0.82, blue: 0.5)
+                        .opacity(on ? 1 : 0.18))
+                    .frame(width: 6, height: 6)
+                    .shadow(color: Color(red: 1.0, green: 0.75, blue: 0.4)
+                        .opacity(on ? 0.9 : 0), radius: 5)
+                    .contentShape(Circle().inset(by: -10))
+            }
+        }
     }
 }
 
@@ -511,9 +547,6 @@ struct RoamingDog: View {
                 target = max(target, width * 0.62)
             }
             await walk(to: target, speed: 42)
-            if Double.random(in: 0...1) < 0.35 {
-                SoundEngine.shared.play(.dogJingle, volume: 0.35)
-            }
         }
     }
 
@@ -535,7 +568,6 @@ struct RoamingDog: View {
             withAnimation(.spring(duration: 0.3)) { sitting = false }
             try? await Task.sleep(for: .seconds(0.2))
             await walk(to: width * 0.76, speed: 72)
-            SoundEngine.shared.play(.dogJingle, volume: 0.3)
             fleeing = false
         }
     }
@@ -734,27 +766,31 @@ private struct CatFigure: View {
 
             ZStack {
                 if sitting {
-                    // The loaf: haunches down, chest up, tail wrapped
-                    // around the front paws.
+                    // The classic cat sit: tall haunch, upright chest, tail
+                    // wrapped around the front paws on the floor.
+                    Capsule()
+                        .fill(furDark)
+                        .frame(width: 22, height: 5)
+                        .rotationEffect(.degrees(tailSway * 0.2), anchor: .leading)
+                        .offset(x: -4, y: 11)
+                    farLeg(swing: 0, x: 9, y: 8)
                     Ellipse()
                         .fill(LinearGradient(colors: [fur, furDark],
                                              startPoint: .top, endPoint: .bottom))
-                        .frame(width: 32, height: 30)
+                        .frame(width: 30, height: 32)
                         .overlay { markings }
                         .clipShape(Ellipse())
-                        .offset(x: -2, y: -6)
-                    // Front paws
-                    Capsule().fill(fur).frame(width: 5.5, height: 10)
-                        .offset(x: 4, y: 4)
-                    Capsule().fill(furDark).frame(width: 5.5, height: 10)
-                        .offset(x: 10, y: 4)
-                    // Tail curled around the base, resting on the ground
+                        .offset(x: -5, y: -3)
+                    // Chest column up to the head
                     Capsule()
-                        .fill(furDark)
-                        .frame(width: 26, height: 5)
-                        .rotationEffect(.degrees(tailSway * 0.25), anchor: .leading)
-                        .offset(x: -8, y: 8)
-                    head(bob: 0, x: 8, y: -24)
+                        .fill(LinearGradient(colors: [fur, furDark],
+                                             startPoint: .top, endPoint: .bottom))
+                        .frame(width: 17, height: 32)
+                        .rotationEffect(.degrees(-6))
+                        .offset(x: 6, y: -12)
+                    nearLeg(swing: 0, x: 4, y: 9)
+                    nearLeg(swing: 0, x: 11, y: 9)
+                    head(bob: 0, x: 9, y: -32)
                 } else {
                     // On the move
                     Capsule()
@@ -766,7 +802,8 @@ private struct CatFigure: View {
                         .fill(furDark)
                         .frame(width: 8, height: 8)
                         .offset(x: -16, y: bob)
-                    legPair(swing: -legSwing, xOffset: -14)
+                    farLeg(swing: legSwing, x: -11, y: 8)
+                    farLeg(swing: -legSwing, x: 14, y: 8)
                     Capsule()
                         .fill(LinearGradient(colors: [fur, furDark],
                                              startPoint: .top, endPoint: .bottom))
@@ -774,7 +811,8 @@ private struct CatFigure: View {
                         .overlay { markings }
                         .clipShape(Capsule())
                         .offset(y: bob)
-                    legPair(swing: legSwing, xOffset: 12)
+                    nearLeg(swing: -legSwing, x: -15, y: 11)
+                    nearLeg(swing: legSwing, x: 10, y: 11)
                     head(bob: bob, x: 22, y: -16)
                 }
             }
@@ -825,28 +863,36 @@ private struct CatFigure: View {
                 .frame(width: 3.4, height: 2.6)
                 .rotationEffect(.degrees(180))
                 .offset(x: 4.5, y: 2)
-            // Collar: a band around the neck, bell at the throat
-            Capsule()
-                .fill(Theme.stopBath)
-                .frame(width: 11.5, height: 3.8)
-                .rotationEffect(.degrees(-52))
-                .offset(x: -3, y: 7.5)
+            // Collar: an elliptical arc wrapping the neck, bell at the throat
+            Ellipse()
+                .trim(from: 0.0, to: 0.5)
+                .stroke(Theme.stopBath, style: StrokeStyle(lineWidth: 3.6, lineCap: .round))
+                .frame(width: 16, height: 9)
+                .rotationEffect(.degrees(-20))
+                .offset(x: -1.5, y: 7.5)
             Circle()
                 .fill(Color(red: 0.95, green: 0.8, blue: 0.4))
                 .frame(width: 3.8, height: 3.8)
-                .offset(x: -0.5, y: 11)
+                .offset(x: -1.5, y: 11.5)
         }
         .offset(x: x, y: y + bob * 0.7)
     }
 
-    @ViewBuilder
-    private func legPair(swing: Double, xOffset: CGFloat) -> some View {
-        Capsule().fill(furDark).frame(width: 5, height: 15)
+    private func farLeg(swing: Double, x: CGFloat, y: CGFloat) -> some View {
+        Capsule()
+            .fill(furDark.opacity(0.75))
+            .frame(width: 4.6, height: 13)
             .rotationEffect(.degrees(swing), anchor: .top)
-            .offset(x: xOffset - 3, y: 11)
-        Capsule().fill(fur).frame(width: 5, height: 15)
-            .rotationEffect(.degrees(-swing), anchor: .top)
-            .offset(x: xOffset + 3, y: 11)
+            .offset(x: x, y: y)
+    }
+
+    private func nearLeg(swing: Double, x: CGFloat, y: CGFloat) -> some View {
+        Capsule()
+            .fill(LinearGradient(colors: [fur, furDark],
+                                 startPoint: .top, endPoint: .bottom))
+            .frame(width: 5, height: 15)
+            .rotationEffect(.degrees(swing), anchor: .top)
+            .offset(x: x, y: y)
     }
 }
 
@@ -929,31 +975,37 @@ private struct DogFigure: View {
 
             ZStack {
                 if sitting {
-                    // Haunches down, chest up, tail sweeping the floor.
+                    // A dog sitting: broad haunch on the floor, thigh over
+                    // it, chest rising to a high head, front legs planted.
                     tail(wag: wag, grounded: true)
+                    farLeg(swing: 0, x: 12, y: 9)
                     Ellipse()
                         .fill(LinearGradient(colors: [fur, furDark],
                                              startPoint: .top, endPoint: .bottom))
-                        .frame(width: 34, height: 32)
+                        .frame(width: 40, height: 36)
                         .overlay { bodyMarkings }
                         .clipShape(Ellipse())
-                        .offset(x: -8, y: -6)
-                    // Chest rising to the head
+                        .offset(x: -8, y: -2)
+                    // Thigh reads over the haunch
+                    Ellipse()
+                        .fill(fur.opacity(0.85))
+                        .frame(width: 20, height: 26)
+                        .offset(x: -4, y: 5)
+                    // Chest rising
                     Capsule()
                         .fill(LinearGradient(colors: [fur, furDark],
                                              startPoint: .top, endPoint: .bottom))
-                        .frame(width: 22, height: 34)
-                        .rotationEffect(.degrees(-12))
-                        .offset(x: 8, y: -12)
-                    // Front legs planted
-                    Capsule().fill(furDark).frame(width: 6, height: 18)
-                        .offset(x: 8, y: 10)
-                    Capsule().fill(fur).frame(width: 6, height: 18)
-                        .offset(x: 16, y: 10)
-                    head(x: 18, y: -34, bob: 0)
+                        .frame(width: 23, height: 44)
+                        .rotationEffect(.degrees(-10))
+                        .offset(x: 10, y: -14)
+                    nearLeg(swing: 0, x: 8, y: 11)
+                    nearLeg(swing: 0, x: 17, y: 11)
+                    head(x: 20, y: -40, bob: 0)
                 } else {
                     tail(wag: wag, grounded: false)
-                    legPair(swing: -legSwing, xOffset: -18)
+                    // Far-side legs: darker, tucked higher, behind the body
+                    farLeg(swing: legSwing, x: -14, y: 10)
+                    farLeg(swing: -legSwing, x: 16, y: 10)
                     Capsule()
                         .fill(LinearGradient(colors: [fur, furDark],
                                              startPoint: .top, endPoint: .bottom))
@@ -961,7 +1013,9 @@ private struct DogFigure: View {
                         .overlay { bodyMarkings }
                         .clipShape(Capsule())
                         .offset(y: bob)
-                    legPair(swing: legSwing, xOffset: 14)
+                    // Near-side legs: lighter, lower, in front
+                    nearLeg(swing: -legSwing, x: -18, y: 13)
+                    nearLeg(swing: legSwing, x: 12, y: 13)
                     head(x: 26, y: -18, bob: bob * 0.7)
                 }
             }
@@ -1053,28 +1107,36 @@ private struct DogFigure: View {
                     .rotationEffect(.degrees(24), anchor: .top)
                     .offset(x: -4, y: -8)
             }
-            // Collar: a band AROUND the neck reads perpendicular to it
-            Capsule()
-                .fill(Theme.stopBath)
-                .frame(width: 14, height: 4.6)
-                .rotationEffect(.degrees(-56))
-                .offset(x: -4, y: 8.5)
+            // Collar: an elliptical arc WRAPPING the neck, tag at the low point
+            Ellipse()
+                .trim(from: 0.0, to: 0.5)
+                .stroke(Theme.stopBath, style: StrokeStyle(lineWidth: 4.2, lineCap: .round))
+                .frame(width: 19, height: 11)
+                .rotationEffect(.degrees(-24))
+                .offset(x: -2, y: 9)
             Circle()
                 .fill(Color(red: 0.95, green: 0.8, blue: 0.4))
                 .frame(width: 4.4, height: 4.4)
-                .offset(x: -1, y: 13)
+                .offset(x: -2, y: 14)
         }
         .offset(x: x, y: y + bob)
     }
 
-    @ViewBuilder
-    private func legPair(swing: Double, xOffset: CGFloat) -> some View {
-        Capsule().fill(furDark).frame(width: 6, height: 18)
+    private func farLeg(swing: Double, x: CGFloat, y: CGFloat) -> some View {
+        Capsule()
+            .fill(furDark.opacity(0.75))
+            .frame(width: 5.5, height: 16)
             .rotationEffect(.degrees(swing), anchor: .top)
-            .offset(x: xOffset - 4, y: 12)
-        Capsule().fill(fur).frame(width: 6, height: 18)
-            .rotationEffect(.degrees(-swing), anchor: .top)
-            .offset(x: xOffset + 4, y: 12)
+            .offset(x: x, y: y)
+    }
+
+    private func nearLeg(swing: Double, x: CGFloat, y: CGFloat) -> some View {
+        Capsule()
+            .fill(LinearGradient(colors: [fur, furDark],
+                                 startPoint: .top, endPoint: .bottom))
+            .frame(width: 6, height: 18)
+            .rotationEffect(.degrees(swing), anchor: .top)
+            .offset(x: x, y: y)
     }
 }
 

@@ -130,7 +130,7 @@ final class CameraController: NSObject, ObservableObject {
     /// Start recording a scene. Cine runs at 18 fps, everything else at 24 —
     /// movies on film were never 30. Mic input is attached only when the roll
     /// wants sound.
-    func startRecording(fps: Int32, withAudio: Bool) {
+    func startRecording(fps: Int32, withAudio: Bool, maxSeconds: Double = 30) {
         sessionQueue.async { [self] in
             guard !movieOutput.isRecording else { return }
 
@@ -163,7 +163,7 @@ final class CameraController: NSObject, ObservableObject {
                connection.isVideoRotationAngleSupported(angle) {
                 connection.videoRotationAngle = angle
             }
-            movieOutput.maxRecordedDuration = CMTime(seconds: 30, preferredTimescale: 600)
+            movieOutput.maxRecordedDuration = CMTime(seconds: maxSeconds, preferredTimescale: 600)
             movieOutput.startRecording(to: url, recordingDelegate: makeMovieDelegate())
             DispatchQueue.main.async { self.isRecording = true }
         }

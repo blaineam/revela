@@ -258,7 +258,8 @@ private struct FridgeFloor: View {
                 Group {
                     if let wall = wallPhoto {
                         FramedUserPhoto(roll: wall.roll, frame: wall.frame, maxSide: 66) {
-                            PickupRouter.shared.selection = MagnetSelection(roll: wall.roll, frame: wall.frame)
+                            PickupRouter.shared.selection = MagnetSelection(
+                                roll: wall.roll, frame: wall.frame, framed: true)
                         }
                     } else {
                         FramedMiniPrint()
@@ -267,7 +268,8 @@ private struct FridgeFloor: View {
                 .position(x: geo.size.width * 0.14, y: geo.size.height * 0.22)
                 if let second = wallPhoto2 {
                     FramedUserPhoto(roll: second.roll, frame: second.frame, maxSide: 52) {
-                        PickupRouter.shared.selection = MagnetSelection(roll: second.roll, frame: second.frame)
+                        PickupRouter.shared.selection = MagnetSelection(
+                            roll: second.roll, frame: second.frame, framed: true)
                     }
                     .rotationEffect(.degrees(-2))
                     .position(x: geo.size.width * 0.31, y: geo.size.height * 0.145)
@@ -292,6 +294,7 @@ private struct FridgeFloor: View {
                         .parallax(13)
                     FridgeBody(doorAngle: $doorAngle, selected: $selected,
                                magnets: magnets, onManual: { showManual = true })
+                        .zIndex(2)   // the door always swings over the flora
                         .parallax(9)
                     FloraColumn(stage: growthStage, leading: false)
                         .padding(.bottom, 4)
@@ -438,9 +441,11 @@ private struct FloraColumn: View {
         if leading || stage >= 2 {
             ZStack(alignment: .bottom) {
                 if stage >= 1 {
-                    ClimbingVine(height: min(120 + CGFloat(stage) * 70, 380),
-                                 leaning: leading ? 1 : -1)
-                        .offset(x: leading ? 14 : -14)
+                    // The vine grows out of the pot: it starts at the rim
+                    // and leans AWAY from the fridge so the door stays clear.
+                    ClimbingVine(height: min(110 + CGFloat(stage) * 64, 350),
+                                 leaning: leading ? -1 : 1)
+                        .offset(x: leading ? -10 : 10, y: -30)
                 }
                 PottedPlant(stage: min(stage, 2))
             }
@@ -461,7 +466,7 @@ private struct ClimbingVine: View {
             Capsule()
                 .fill(Color(red: 0.20, green: 0.32, blue: 0.17))
                 .frame(width: 3, height: height)
-            // Leaves alternating up the stem
+            // Leaves alternating up the stem, finishing in a leaf tip
             ForEach(0..<Int(height / 26), id: \.self) { i in
                 Ellipse()
                     .fill(LinearGradient(colors: [Color(red: 0.26, green: 0.42, blue: 0.22),
@@ -472,6 +477,13 @@ private struct ClimbingVine: View {
                     .offset(x: CGFloat(i % 2 == 0 ? 9 : -9) * leaning,
                             y: -CGFloat(i) * 24 - 12)
             }
+            // Terminal leaf caps the stem — vines don't end in bare stick
+            Ellipse()
+                .fill(LinearGradient(colors: [Color(red: 0.30, green: 0.46, blue: 0.25),
+                                              Color(red: 0.17, green: 0.30, blue: 0.15)],
+                                     startPoint: .top, endPoint: .bottom))
+                .frame(width: 14, height: 19)
+                .offset(y: -height - 4)
         }
         .ruffleable()
         .shadow(color: .black.opacity(0.35), radius: 3, y: 2)
@@ -481,6 +493,7 @@ private struct ClimbingVine: View {
 struct MagnetSelection: Identifiable {
     let roll: Roll
     let frame: Frame
+    var framed: Bool = false
     var id: UUID { frame.id }
 }
 
@@ -510,17 +523,21 @@ private struct FridgeBody: View {
         .frame(maxWidth: 316)
     }
 
-    /// The cabinet is a box, not a poster: the back shell is a rounded copy
-    /// offset up-right, so the depth follows the retro corners with no gaps.
+    /// The cabinet is a box, not a poster: the depth is a stack of
+    /// interpolated shells between front and back, so the extrusion hugs
+    /// the rounded corners with no crevice gaps (the Tilebreak trick).
     private func cabinetDepth(size: CGSize) -> some View {
-        RoundedRectangle(cornerRadius: 22)
-            .fill(
-                LinearGradient(colors: [Color(red: 0.86, green: 0.93, blue: 0.88),
-                                        mintDark.opacity(0.85),
-                                        Color(red: 0.30, green: 0.40, blue: 0.34)],
-                               startPoint: .top, endPoint: .bottomTrailing)
-            )
-            .offset(x: 13, y: -11)
+        ForEach(1...10, id: \.self) { layer in
+            let t = CGFloat(layer) / 10
+            RoundedRectangle(cornerRadius: 22)
+                .fill(
+                    LinearGradient(colors: [Color(red: 0.86, green: 0.93, blue: 0.88),
+                                            mintDark.opacity(0.9),
+                                            Color(red: 0.30, green: 0.40, blue: 0.34)],
+                                   startPoint: .top, endPoint: .bottomTrailing)
+                )
+                .offset(x: 13 * t, y: -11 * t)
+        }
     }
 
     private func interior(size: CGSize) -> some View {
@@ -573,7 +590,7 @@ private struct FridgeBody: View {
                                         }
                                 }
                             }
-                            .padding(.bottom, 9)
+                            .padding(.bottom, 15)
                         }
                         .frame(maxHeight: .infinity, alignment: .bottom)
                     }
@@ -745,7 +762,7 @@ private struct FridgeBody: View {
             CGSize(width: -size.width * 0.22, height: -size.height * 0.13),
             CGSize(width: size.width * 0.16, height: -size.height * 0.02),
             CGSize(width: -size.width * 0.12, height: size.height * 0.20),
-            CGSize(width: size.width * 0.14, height: -size.height * 0.24),
+            CGSize(width: size.width * 0.14, height: size.height * 0.06),
         ]
         return spots[i % spots.count]
     }
@@ -973,12 +990,15 @@ struct FilmBoxView: View {
 
     var body: some View {
         ZStack(alignment: .bottomLeading) {
-            RoundedRectangle(cornerRadius: 3)
-                .fill(LinearGradient(colors: [Color(red: 0.98, green: 0.95, blue: 0.88),
-                                              Color(red: 0.45, green: 0.42, blue: 0.34)],
-                                     startPoint: .top, endPoint: .bottomTrailing))
-                .frame(width: 70, height: 62)
-                .offset(x: d, y: -d)
+            ForEach(1...6, id: \.self) { layer in
+                let t = CGFloat(layer) / 6
+                RoundedRectangle(cornerRadius: 3)
+                    .fill(LinearGradient(colors: [Color(red: 0.98, green: 0.95, blue: 0.88),
+                                                  Color(red: 0.45, green: 0.42, blue: 0.34)],
+                                         startPoint: .top, endPoint: .bottomTrailing))
+                    .frame(width: 70, height: 62)
+                    .offset(x: d * t, y: -d * t)
+            }
             frontFace
         }
         .frame(width: 70 + d, height: 62 + d)
@@ -1042,16 +1062,21 @@ struct StockDetailView: View {
     @State private var honest = true
     @State private var audioMode: AudioMode = .silent
     @State private var service: LabService = .rush
+    @State private var reelChoice: Double = 60
     @State private var loading = false
 
     private var cameraOccupied: Bool { store.currentRoll != nil }
+    private var isReelStock: Bool { stock.kind == .cine }
 
     var body: some View {
         ZStack {
             if loading {
                 LoadRitualView(stock: stock) {
-                    store.loadRoll(stock: stock, capacity: capacity, honest: honest,
-                                   audioMode: audioMode, service: service)
+                    store.loadRoll(stock: stock,
+                                   capacity: isReelStock ? 999 : capacity,
+                                   honest: honest,
+                                   audioMode: audioMode, service: service,
+                                   reelSeconds: isReelStock ? reelChoice : nil)
                     dismiss()
                 }
                 .transition(.opacity)
@@ -1106,12 +1131,26 @@ struct StockDetailView: View {
                     }
                     .padding(.vertical, 12)
                 } else {
-                    Picker("Exposures", selection: $capacity) {
-                        Text("12").tag(12)
-                        Text("24").tag(24)
-                        Text("36").tag(36)
+                    if isReelStock {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("Reel length — hold the shutter to film until it runs out")
+                                .font(Theme.edge(11))
+                                .foregroundStyle(Theme.silver)
+                            Picker("Reel", selection: $reelChoice) {
+                                Text("30 sec").tag(30.0)
+                                Text("1 min").tag(60.0)
+                                Text("3 min").tag(180.0)
+                            }
+                            .pickerStyle(.segmented)
+                        }
+                    } else {
+                        Picker("Exposures", selection: $capacity) {
+                            Text("12").tag(12)
+                            Text("24").tag(24)
+                            Text("36").tag(36)
+                        }
+                        .pickerStyle(.segmented)
                     }
-                    .pickerStyle(.segmented)
 
                     Toggle(isOn: $honest) {
                         VStack(alignment: .leading, spacing: 2) {
@@ -1622,52 +1661,38 @@ private struct ShelfFloor: View {
 
     var body: some View {
         ZStack {
-            RoomBackground(lampGlow: true, corridor: true)
+            Theme.darkroom.ignoresSafeArea()
 
-            VStack(spacing: 0) {
-                StringLights()
-                    .padding(.top, 54)
-                    .parallax(4)
-
-                Text("THE SHELF")
-                    .font(Theme.display(22))
-                    .foregroundStyle(Theme.paper)
-                    .padding(.top, 2)
-
-                if pages.count > 1 {
-                    Text("floor \(floorIndex + 1) of \(pages.count) · swipe sideways")
-                        .font(Theme.edge(9))
-                        .foregroundStyle(Theme.silver.opacity(0.6))
-                        .padding(.top, 2)
+            // Paging slides the WHOLE corridor bay — wall, floor, lights,
+            // title and all — so each swipe walks you down the hall.
+            TabView(selection: $floorIndex) {
+                ForEach(Array(pages.enumerated()), id: \.offset) { idx, page in
+                    ShelfFloorPage(
+                        index: idx,
+                        count: pages.count,
+                        page: page,
+                        growth: min(10, developedRolls),
+                        onOpenRoll: { open($0) },
+                        onZoomPhoto: { PickupRouter.shared.selection = $0 }
+                    )
+                    .tag(idx)
                 }
-
-                // Floors rotate sideways like a carousel of rooms — the
-                // shelf never spills into the floor below.
-                TabView(selection: $floorIndex) {
-                    ForEach(Array(pages.enumerated()), id: \.offset) { idx, page in
-                        ShelfFloorPage(
-                            index: idx,
-                            page: page,
-                            growth: min(10, developedRolls),
-                            onOpenRoll: { open($0) },
-                            onZoomPhoto: { PickupRouter.shared.selection = $0 }
-                        )
-                        .tag(idx)
-                    }
+            }
+            .tabViewStyle(.page(indexDisplayMode: .never))
+            .ignoresSafeArea()
+            .overlay {
+                if shelfRolls.isEmpty {
+                    Text("Nothing of yours up here yet.\nFinish a roll and it lands on the shelf.")
+                        .multilineTextAlignment(.center)
+                        .font(Theme.edge(13))
+                        .foregroundStyle(Theme.silver)
+                        .offset(y: -30)
+                        .allowsHitTesting(false)
                 }
-                .tabViewStyle(.page(indexDisplayMode: .never))
-                .frame(maxHeight: .infinity)
-                .overlay {
-                    if shelfRolls.isEmpty {
-                        Text("Nothing of yours up here yet.\nFinish a roll and it lands on the shelf.")
-                            .multilineTextAlignment(.center)
-                            .font(Theme.edge(13))
-                            .foregroundStyle(Theme.silver)
-                            .offset(y: -30)
-                            .allowsHitTesting(false)
-                    }
-                }
+            }
 
+            VStack {
+                Spacer()
                 FloorHint(label: "SWIPE DOWN · THE FRIDGE", up: false, action: onNavigateDown)
                     .padding(.bottom, 38)
             }
@@ -1744,6 +1769,7 @@ private struct ShelfFloorPage: View {
     @EnvironmentObject private var store: RollStore
     @ObservedObject private var household = PetHousehold.shared
     let index: Int
+    let count: Int
     let page: [ShelfSlot]
     let growth: Int
     let onOpenRoll: (Roll) -> Void
@@ -1751,39 +1777,60 @@ private struct ShelfFloorPage: View {
 
     var body: some View {
         ZStack {
-            VStack(spacing: 0) {
-                ForEach(Array(stride(from: 0, to: page.count, by: 3)), id: \.self) { row in
-                    HStack(alignment: .bottom, spacing: 8) {
-                        ForEach(page[row..<min(row + 3, page.count)]) { slot in
-                            slotView(slot)
-                                .frame(maxWidth: .infinity)
-                        }
-                        // Keep partial rows on the same grid
-                        ForEach(0..<(3 - min(3, page.count - row)), id: \.self) { _ in
-                            Color.clear.frame(maxWidth: .infinity, maxHeight: 1)
-                        }
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding(.bottom, 6)
-                    WoodPlank()
-                }
-                Spacer(minLength: 0)
-            }
-            .padding(.horizontal, 14)
-            .padding(.top, 14)
-            .parallax(8)
+            RoomBackground(lampGlow: true, corridor: true)
 
-            // This floor's greenery
+            VStack(spacing: 0) {
+                StringLights()
+                    .padding(.top, 54)
+                    .parallax(4)
+
+                Text("THE SHELF")
+                    .font(Theme.display(22))
+                    .foregroundStyle(Theme.paper)
+                    .padding(.top, 2)
+
+                if count > 1 {
+                    Text("corridor \(index + 1) of \(count) · swipe sideways")
+                        .font(Theme.edge(9))
+                        .foregroundStyle(Theme.silver.opacity(0.6))
+                        .padding(.top, 2)
+                }
+
+                VStack(spacing: 0) {
+                    ForEach(Array(stride(from: 0, to: page.count, by: 3)), id: \.self) { row in
+                        HStack(alignment: .bottom, spacing: 8) {
+                            ForEach(page[row..<min(row + 3, page.count)]) { slot in
+                                slotView(slot)
+                                    .frame(maxWidth: .infinity)
+                            }
+                            ForEach(0..<(3 - min(3, page.count - row)), id: \.self) { _ in
+                                Color.clear.frame(maxWidth: .infinity, maxHeight: 1)
+                            }
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.bottom, -5)
+                        WoodPlank()
+                    }
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, 14)
+                .padding(.top, 14)
+                .parallax(8)
+            }
+
+            // This bay's greenery — short trailers up by the lights, never
+            // over the boxes
             if growth >= 2, index % 2 == 0 {
                 GeometryReader { geo in
-                    HangingPlant(stage: growth)
-                        .position(x: geo.size.width * (index % 4 == 0 ? 0.88 : 0.12), y: 84)
+                    HangingPlant(stage: min(growth, 4))
+                        .scaleEffect(0.7)
+                        .position(x: geo.size.width * (index % 4 == 0 ? 0.93 : 0.07), y: 88)
                 }
                 .parallax(5)
                 .allowsHitTesting(false)
             }
 
-            // This floor's resident(s), kept clear of the captions below
+            // This bay's resident(s), kept clear of the captions below
             floorPets
                 .padding(.bottom, 64)
         }
@@ -1842,7 +1889,7 @@ private struct ShelfFloorPage: View {
             }
         case .framed(let roll, let frame, _):
             FramedUserPhoto(roll: roll, frame: frame, maxSide: 68) {
-                onZoomPhoto(MagnetSelection(roll: roll, frame: frame))
+                onZoomPhoto(MagnetSelection(roll: roll, frame: frame, framed: true))
             }
         }
     }
@@ -1944,13 +1991,16 @@ private struct ShelfItemView: View {
 
     private var photoBox: some View {
         ZStack(alignment: .bottomLeading) {
-            // The back of the box: a rounded copy offset up-right, lid and
-            // all, so the depth has no seams.
-            boxSilhouette(fill: LinearGradient(
-                colors: [Color(red: 0.93, green: 0.89, blue: 0.78),
-                         Color(red: 0.50, green: 0.45, blue: 0.35)],
-                startPoint: .top, endPoint: .bottomTrailing))
-                .offset(x: 6, y: -6)
+            // The whole lid+box silhouette (all eight corners) extruded as a
+            // stack of interpolated shells — corner-to-corner, no seams.
+            ForEach(1...6, id: \.self) { layer in
+                let t = CGFloat(layer) / 6
+                boxSilhouette(fill: LinearGradient(
+                    colors: [Color(red: 0.93, green: 0.89, blue: 0.78),
+                             Color(red: 0.50, green: 0.45, blue: 0.35)],
+                    startPoint: .top, endPoint: .bottomTrailing))
+                    .offset(x: 6 * t, y: -6 * t)
+            }
             boxFront
         }
         .frame(width: 102, height: 76)

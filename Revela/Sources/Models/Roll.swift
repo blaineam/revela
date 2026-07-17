@@ -29,13 +29,16 @@ struct Frame: Codable, Identifiable {
     let capturedAt: Date
     var isRaw: Bool = false   // latent is a DNG rather than HEIF
     var isVideo: Bool = false // latent is a movie scene
+    var duration: Double?     // scene length in seconds, for reels
 
-    init(id: UUID, index: Int, capturedAt: Date, isRaw: Bool, isVideo: Bool = false) {
+    init(id: UUID, index: Int, capturedAt: Date, isRaw: Bool,
+         isVideo: Bool = false, duration: Double? = nil) {
         self.id = id
         self.index = index
         self.capturedAt = capturedAt
         self.isRaw = isRaw
         self.isVideo = isVideo
+        self.duration = duration
     }
 
     init(from decoder: Decoder) throws {
@@ -45,6 +48,7 @@ struct Frame: Codable, Identifiable {
         capturedAt = try c.decode(Date.self, forKey: .capturedAt)
         isRaw = try c.decodeIfPresent(Bool.self, forKey: .isRaw) ?? false
         isVideo = try c.decodeIfPresent(Bool.self, forKey: .isVideo) ?? false
+        duration = try c.decodeIfPresent(Double.self, forKey: .duration)
     }
 }
 
@@ -80,15 +84,20 @@ struct Roll: Codable, Identifiable {
     var status: Status
     var frames: [Frame]
 
+    /// Non-nil = a motion reel: fixed run time instead of exposures.
+    var reelSeconds: Double?
+
     enum CodingKeys: String, CodingKey {
-        case id, stockID, capacity, honest, audioMode, service, loadedAt, status, frames
+        case id, stockID, capacity, honest, audioMode, service, loadedAt, status, frames, reelSeconds
     }
 
     init(id: UUID, stockID: String, capacity: Int, honest: Bool, audioMode: AudioMode,
-         service: LabService, loadedAt: Date, status: Status, frames: [Frame]) {
+         service: LabService, loadedAt: Date, status: Status, frames: [Frame],
+         reelSeconds: Double? = nil) {
         self.id = id; self.stockID = stockID; self.capacity = capacity
         self.honest = honest; self.audioMode = audioMode; self.service = service
         self.loadedAt = loadedAt; self.status = status; self.frames = frames
+        self.reelSeconds = reelSeconds
     }
 
     init(from decoder: Decoder) throws {
@@ -102,12 +111,18 @@ struct Roll: Codable, Identifiable {
         loadedAt = try c.decode(Date.self, forKey: .loadedAt)
         status = try c.decode(Status.self, forKey: .status)
         frames = try c.decode([Frame].self, forKey: .frames)
+        reelSeconds = try c.decodeIfPresent(Double.self, forKey: .reelSeconds)
     }
 
     var stock: FilmStock { FilmStock.stock(for: stockID) }
     var shotsUsed: Int { frames.count }
     var shotsLeft: Int { capacity - frames.count }
-    var isFull: Bool { shotsLeft <= 0 }
+    var usedSeconds: Double { frames.compactMap(\.duration).reduce(0, +) }
+    var remainingSeconds: Double { max(0, (reelSeconds ?? 0) - usedSeconds) }
+    var isFull: Bool {
+        if reelSeconds != nil { return remainingSeconds < 1 }
+        return shotsLeft <= 0
+    }
 
     var isReadyToReveal: Bool {
         if case .atLab(let ready) = status { return Date() >= ready }
@@ -115,9 +130,10 @@ struct Roll: Codable, Identifiable {
     }
 
     static func new(stock: FilmStock, capacity: Int, honest: Bool,
-                    audioMode: AudioMode, service: LabService) -> Roll {
+                    audioMode: AudioMode, service: LabService,
+                    reelSeconds: Double? = nil) -> Roll {
         Roll(id: UUID(), stockID: stock.id, capacity: capacity, honest: honest,
              audioMode: audioMode, service: service, loadedAt: Date(),
-             status: .loaded, frames: [])
+             status: .loaded, frames: [], reelSeconds: reelSeconds)
     }
 }

@@ -74,10 +74,12 @@ final class RollStore: ObservableObject {
 
     /// Load a fresh roll into the camera. One roll at a time — always.
     func loadRoll(stock: FilmStock, capacity: Int, honest: Bool,
-                  audioMode: AudioMode = .silent, service: LabService) {
+                  audioMode: AudioMode = .silent, service: LabService,
+                  reelSeconds: Double? = nil) {
         guard currentRoll == nil else { return }
         let roll = Roll.new(stock: stock, capacity: capacity, honest: honest,
-                            audioMode: audioMode, service: service)
+                            audioMode: audioMode, service: service,
+                            reelSeconds: reelSeconds)
         try? fm.createDirectory(at: rollDir(roll.id), withIntermediateDirectories: true)
         update(roll)
     }
@@ -86,7 +88,8 @@ final class RollStore: ObservableObject {
     /// if there is no roll or it is already full.
     @discardableResult
     func recordCapture(_ capture: Capture) -> Roll? {
-        guard var roll = currentRoll, !roll.isFull else { return nil }
+        guard var roll = currentRoll, !roll.isFull,
+              roll.reelSeconds == nil else { return nil }   // reels are motion-only
         let frame = Frame(id: UUID(), index: roll.shotsUsed + 1,
                           capturedAt: Date(), isRaw: capture.isRaw)
         do {
@@ -105,10 +108,11 @@ final class RollStore: ObservableObject {
     /// Store a recorded scene on the current roll — one exposure, like a
     /// wind-on of the motion camera.
     @discardableResult
-    func recordVideo(from tempURL: URL) -> Roll? {
+    func recordVideo(from tempURL: URL, duration: Double) -> Roll? {
         guard var roll = currentRoll, !roll.isFull else { return nil }
         let frame = Frame(id: UUID(), index: roll.shotsUsed + 1,
-                          capturedAt: Date(), isRaw: false, isVideo: true)
+                          capturedAt: Date(), isRaw: false, isVideo: true,
+                          duration: duration)
         do {
             try fm.moveItem(at: tempURL, to: latentURL(roll, frame: frame))
         } catch {

@@ -428,36 +428,51 @@ def make_rustle():
     return out
 
 
-def _bark(f0, dur, strength):
-    """One woof, built like a throat: a glottal pulse train with per-cycle
-    pitch jitter (the roughness that separates animals from oscillators),
-    drowned in breath noise and shaped through chest/mouth formants."""
+def _bark(f_start, f_end, dur, strength):
+    """A bark is a burst of turbulence shaped by a throat, not a note:
+    wideband noise through formants that sweep DOWN fast, over a chest
+    thump, stopping almost dead. No oscillators anywhere."""
     n = int(SR * dur)
-    source = [0.0] * n
-    i = 0
-    while i < n:
-        p2 = i / n
-        f = f0 * (1.0 - 0.35 * p2)
-        period = max(8, int(SR / f * (1 + random.uniform(-0.10, 0.10))))
-        for j in range(min(period, n - i)):
-            source[i + j] += math.exp(-j / (period * 0.22))
-        i += period
-    f1 = bandpass([source[i] * 0.9 + random.uniform(-1, 1) * 0.95 for i in range(n)], 320, 900)
-    f2 = bandpass(source, 950, 1900)
-    out = []
+    segs = 8
+    seg_len = n // segs
+    out = [0.0] * n
+    for s in range(segs):
+        p2 = s / (segs - 1)
+        f1c = f_start * (1 - p2) + f_end * p2              # F1 sweep
+        f2c = f1c * 2.1
+        raw = noise(dur)
+        band1 = bandpass(raw, f1c * 0.62, f1c * 1.45)
+        band2 = bandpass(raw, f2c * 0.7, f2c * 1.35)
+        lo = s * seg_len
+        hi = min(n, lo + seg_len * 2)                      # overlap for crossfade
+        for i in range(lo, hi):
+            w = 1.0 - abs((i - lo) / max(1, seg_len) - 0.5)  # triangular window
+            out[i] += (band1[i] * 1.25 + band2[i] * 0.5) * max(0, w)
+    # Chest thump at the onset
+    thump = gain(ping(105, 0.07, 0.022), 1.4)
+    # Envelope: snap on, gruff body, stop nearly dead
+    final = []
     for i in range(n):
         p2 = i / n
-        env = min(1.0, i / (SR * 0.006)) * math.exp(-p2 * 4.6)
-        out.append((f1[i] * 1.3 + f2[i] * 0.55) * env * strength)
-    return out
+        attack = min(1.0, i / (SR * 0.004))
+        if p2 < 0.75:
+            env = attack * (1.0 - p2 * 0.5)
+        else:
+            env = attack * 0.62 * math.exp(-(p2 - 0.75) * 26)
+        rough = 0.8 + 0.2 * random.uniform(-1, 1)
+        final.append(out[i] * env * rough * strength)
+    s2 = final
+    for i, v in enumerate(thump):
+        if i < len(s2):
+            s2[i] += v * strength
+    return s2
 
 
 def make_dog_yip():
-    """A friendly double woof."""
-    s = silence(0.55)
-    mix(s, gain(burst(0.05, 250, 1000, 0.014), 0.45), 0.0)
-    mix(s, _bark(300, 0.18, 1.0), 0.02)
-    mix(s, _bark(330, 0.15, 0.6), 0.27)
+    """Ruff, ruff."""
+    s = silence(0.6)
+    mix(s, _bark(850, 420, 0.15, 1.0), 0.02)
+    mix(s, _bark(900, 460, 0.13, 0.62), 0.30)
     return s
 
 
@@ -515,7 +530,8 @@ def make_cat_meow():
         f *= 1 + 0.02 * math.sin(2 * math.pi * 26 * p2 * dur)
         env = math.sin(math.pi * min(1, p2 * 1.12)) ** 1.2
         ph = 2 * math.pi * f * i / SR
-        v = math.sin(ph) + 0.55 * math.sin(ph * 2) + 0.2 * math.sin(ph * 3.1)
+        v = math.sin(ph) + 0.28 * math.sin(ph * 2) + 0.08 * math.sin(ph * 3.1)
+        v += random.uniform(-1, 1) * 0.18                   # breath
         out.append(v * env)
     return out
 
@@ -544,7 +560,7 @@ def main():
     write_wav(f"{out}/dog_yip.wav", make_dog_yip(), peak=0.5)
     write_wav(f"{out}/dog_jingle.wav", make_dog_jingle(), peak=0.3)
     write_wav(f"{out}/gears.wav", make_gears(), peak=0.4)
-    write_wav(f"{out}/cat_meow.wav", make_cat_meow(), peak=0.42)
+    write_wav(f"{out}/cat_meow.wav", make_cat_meow(), peak=0.34)
     write_wav(f"{out}/fridge_open.wav", make_fridge_open(), peak=0.55)
     write_wav(f"{out}/fridge_close.wav", make_fridge_close(), peak=0.6)
     write_wav(f"{out}/photo_flip.wav", make_photo_flip(), peak=0.2)

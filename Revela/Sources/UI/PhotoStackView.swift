@@ -1,8 +1,10 @@
 import SwiftUI
 import AVKit
+import UIKit
 
 /// A box of prints on the table. Flick the top print and it slides off and
-/// tucks in at the back of the stack; tap it to hold it close and zoom.
+/// tucks in at the back of the stack (looped); pinch the top print to zoom
+/// and pan; the button in the top corner boxes everything back up.
 struct PhotoStackView: View {
     @EnvironmentObject private var store: RollStore
     @Environment(\.dismiss) private var dismiss
@@ -11,56 +13,63 @@ struct PhotoStackView: View {
     @State private var order: [Frame] = []
     @State private var flipped = 0
     @State private var dragOffset: CGSize = .zero
-    @State private var flying: Frame?
-    @State private var zoomFrame: Frame?
     @State private var showProjector = false
+    @State private var boxingUp = false
+
+    // Inline zoom on the top print
+    @State private var zoomScale: CGFloat = 1
+    @State private var lastZoom: CGFloat = 1
+    @State private var pan: CGSize = .zero
+    @State private var lastPan: CGSize = .zero
 
     var body: some View {
-        ZStack {
-            // The tabletop: dark green felt
-            RadialGradient(colors: [Color(red: 0.13, green: 0.20, blue: 0.15),
-                                    Color(red: 0.06, green: 0.10, blue: 0.07)],
-                           center: .center, startRadius: 60, endRadius: 500)
-                .ignoresSafeArea()
+        GeometryReader { geo in
+            ZStack {
+                // The tabletop: dark green felt
+                RadialGradient(colors: [Color(red: 0.13, green: 0.20, blue: 0.15),
+                                        Color(red: 0.06, green: 0.10, blue: 0.07)],
+                               center: .center, startRadius: 60, endRadius: 500)
+                    .ignoresSafeArea()
 
-            VStack(spacing: 18) {
-                header
+                VStack(spacing: 18) {
+                    header
 
-                ZStack {
-                    let visible = Array(order.suffix(5).enumerated())
-                    ForEach(visible, id: \.element.id) { pair in
-                        let (i, frame) = pair
-                        let isTop = frame.id == order.last?.id
-                        PrintView(roll: roll, frame: frame, isTop: isTop)
-                            .rotationEffect(.degrees(jitter(frame)))
-                            .offset(y: CGFloat(visible.count - 1 - i) * -3)
-                            .offset(isTop ? dragOffset : .zero)
-                            .rotationEffect(isTop ? .degrees(Double(dragOffset.width) / 26) : .zero)
-                            .zIndex(Double(i))
-                            .shadow(color: .black.opacity(0.5), radius: 10, y: 6)
-                            .gesture(isTop ? dragGesture(frame) : nil)
-                            .onTapGesture {
-                                if isTop, abs(dragOffset.width) < 4 {
-                                    Haptics.detent()
-                                    zoomFrame = frame
-                                }
-                            }
+                    ZStack {
+                        let visible = Array(order.suffix(5).enumerated())
+                        ForEach(visible, id: \.element.id) { pair in
+                            let (i, frame) = pair
+                            let isTop = frame.id == order.last?.id
+                            PrintView(roll: roll, frame: frame, isTop: isTop)
+                                .rotationEffect(.degrees(jitter(frame)))
+                                .offset(y: CGFloat(visible.count - 1 - i) * -3)
+                                .scaleEffect(isTop ? zoomScale : 1)
+                                .offset(isTop ? pan : .zero)
+                                .offset(isTop ? dragOffset : .zero)
+                                .rotationEffect(isTop && zoomScale <= 1.02
+                                                ? .degrees(Double(dragOffset.width) / 26) : .zero)
+                                .zIndex(Double(i))
+                                .shadow(color: .black.opacity(0.5), radius: 10, y: 6)
+                                .gesture(isTop ? topPrintGestures(frame) : nil)
+                        }
                     }
-                }
-                .frame(maxHeight: .infinity)
+                    .frame(maxHeight: .infinity)
+                    // Boxing up: the whole stack drops back into its box
+                    .scaleEffect(boxingUp ? 0.1 : 1)
+                    .offset(y: boxingUp ? geo.size.height * 0.42 : 0)
+                    .opacity(boxingUp ? 0 : 1)
 
-                Text("flick the top print · tap to look closer")
-                    .font(Theme.edge(11))
-                    .foregroundStyle(Theme.silver.opacity(0.55))
-                    .padding(.bottom, 22)
+                    Text(zoomScale > 1.02
+                         ? "drag to pan · pinch out to set it down"
+                         : "flick to the next print · pinch to look closer")
+                        .font(Theme.edge(11))
+                        .foregroundStyle(Theme.silver.opacity(0.55))
+                        .padding(.bottom, 22)
+                }
             }
         }
         .onAppear {
             order = roll.frames
             SoundEngine.shared.play(.boxOpen)
-        }
-        .fullScreenCover(item: $zoomFrame) { frame in
-            PhotoZoomView(roll: roll, frame: frame)
         }
         .fullScreenCover(isPresented: $showProjector) {
             ProjectorView(roll: roll)
@@ -71,16 +80,17 @@ struct PhotoStackView: View {
 
     private var header: some View {
         HStack {
+            // Box them back up
             Button {
-                SoundEngine.shared.play(.fridgeClose, volume: 0.5)
-                dismiss()
+                boxUp()
             } label: {
-                Image(systemName: "xmark")
-                    .font(.system(size: 17, weight: .semibold))
+                Image(systemName: "archivebox")
+                    .font(.system(size: 16, weight: .semibold))
                     .foregroundStyle(Theme.silver)
                     .padding(10)
                     .background(.black.opacity(0.35), in: Circle())
             }
+            .accessibilityLabel("Box the prints up")
             Spacer()
             VStack(spacing: 2) {
                 Text(roll.stock.name.uppercased())
@@ -108,18 +118,50 @@ struct PhotoStackView: View {
         .padding(.top, 18)
     }
 
+    private func boxUp() {
+        SoundEngine.shared.play(.fridgeClose, volume: 0.6)
+        Haptics.advance()
+        withAnimation(.easeIn(duration: 0.38)) { boxingUp = true }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { dismiss() }
+    }
+
     private func jitter(_ frame: Frame) -> Double {
         let h = abs(frame.id.hashValue % 100)
         return (Double(h) / 100.0 - 0.5) * 5.0
     }
 
-    private func dragGesture(_ frame: Frame) -> some Gesture {
-        DragGesture(coordinateSpace: .global)
+    // MARK: Top print: pinch to zoom, pan while zoomed, flick otherwise
+
+    private func topPrintGestures(_ frame: Frame) -> some Gesture {
+        let magnify = MagnificationGesture()
             .onChanged { value in
-                dragOffset = value.translation
+                zoomScale = min(5, max(0.85, lastZoom * value))
+            }
+            .onEnded { _ in
+                if zoomScale < 1.08 {
+                    withAnimation(.spring(duration: 0.3)) {
+                        zoomScale = 1; pan = .zero
+                    }
+                    lastZoom = 1; lastPan = .zero
+                } else {
+                    lastZoom = zoomScale
+                }
+            }
+
+        let drag = DragGesture(coordinateSpace: .global)
+            .onChanged { value in
+                if zoomScale > 1.02 {
+                    pan = CGSize(width: lastPan.width + value.translation.width,
+                                 height: lastPan.height + value.translation.height)
+                } else {
+                    dragOffset = value.translation
+                }
             }
             .onEnded { value in
-                if abs(value.translation.width) > 110 || abs(value.predictedEndTranslation.width) > 260 {
+                if zoomScale > 1.02 {
+                    lastPan = pan
+                } else if abs(value.translation.width) > 110
+                            || abs(value.predictedEndTranslation.width) > 260 {
                     sendToBack(frame, direction: value.translation.width >= 0 ? 1 : -1)
                 } else {
                     withAnimation(.spring(duration: 0.35, bounce: 0.4)) {
@@ -127,17 +169,17 @@ struct PhotoStackView: View {
                     }
                 }
             }
+
+        return magnify.simultaneously(with: drag)
     }
 
     private func sendToBack(_ frame: Frame, direction: CGFloat) {
         SoundEngine.shared.play(.photoFlip)
         Haptics.advance()
-        // Fly out…
         withAnimation(.easeIn(duration: 0.16)) {
             dragOffset = CGSize(width: direction * 560, height: dragOffset.height * 1.4)
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.17) {
-            // …and land at the bottom of the stack.
             if let idx = order.lastIndex(where: { $0.id == frame.id }) {
                 let f = order.remove(at: idx)
                 order.insert(f, at: 0)
@@ -172,7 +214,6 @@ struct PrintView: View {
                 Rectangle().fill(Color(white: 0.12))
                 if let image {
                     if isPortrait {
-                        // Portrait shot on landscape paper: lying on its side.
                         Image(uiImage: image)
                             .resizable()
                             .scaledToFill()
@@ -192,7 +233,6 @@ struct PrintView: View {
             .clipped()
             .overlay {
                 if frame.isVideo {
-                    // A movie scene in the box: sprocket edges + play badge
                     VStack {
                         SprocketStrip()
                         Spacer()
@@ -253,124 +293,8 @@ struct SprocketStrip: View {
     }
 }
 
-/// Holding a print up close: pinch to zoom, drag to pan, double-tap to flip
-/// between fit and close.
-struct PhotoZoomView: View {
-    @EnvironmentObject private var store: RollStore
-    @Environment(\.dismiss) private var dismiss
-    let roll: Roll
-    let frame: Frame
+// MARK: - Picking a print up off the fridge or a frame
 
-    @State private var image: UIImage?
-    @State private var scale: CGFloat = 1
-    @State private var lastScale: CGFloat = 1
-    @State private var offset: CGSize = .zero
-    @State private var lastOffset: CGSize = .zero
-    @State private var player: AVPlayer?
-
-    var body: some View {
-        ZStack {
-            Color.black.ignoresSafeArea()
-
-            if frame.isVideo {
-                if let player {
-                    VideoPlayer(player: player)
-                        .ignoresSafeArea()
-                }
-            } else if let image {
-                Image(uiImage: image)
-                    .resizable()
-                    .scaledToFit()
-                    .scaleEffect(scale)
-                    .offset(offset)
-                    .gesture(zoomAndPan)
-                    .onTapGesture(count: 2) {
-                        withAnimation(.spring(duration: 0.35)) {
-                            if scale > 1.05 {
-                                scale = 1; offset = .zero
-                            } else {
-                                scale = 2.6
-                            }
-                            lastScale = scale
-                            lastOffset = offset
-                        }
-                    }
-            } else {
-                ProgressView().tint(Theme.amber)
-            }
-
-            VStack {
-                HStack {
-                    Button {
-                        dismiss()
-                    } label: {
-                        Image(systemName: "chevron.down")
-                            .font(.system(size: 17, weight: .semibold))
-                            .foregroundStyle(Theme.silver)
-                            .padding(10)
-                            .background(.black.opacity(0.4), in: Circle())
-                    }
-                    Spacer()
-                    ShareLink(item: store.developedURL(roll, frame: frame),
-                              preview: SharePreview("\(roll.stock.name) · frame \(frame.index)")) {
-                        Image(systemName: "square.and.arrow.up")
-                            .font(.system(size: 17, weight: .semibold))
-                            .foregroundStyle(Theme.silver)
-                            .padding(10)
-                            .background(.black.opacity(0.4), in: Circle())
-                    }
-                }
-                .padding(.horizontal, 20)
-                .padding(.top, 12)
-                Spacer()
-            }
-        }
-        .task {
-            if frame.isVideo {
-                let p = AVPlayer(url: store.videoURL(roll, index: frame.index))
-                p.play()
-                player = p
-            } else {
-                let url = store.frameURL(roll, index: frame.index)
-                image = await Task.detached {
-                    ImageLoading.downsampled(url: url, maxDimension: 1600)
-                }.value
-            }
-        }
-        .onDisappear { player?.pause() }
-        .statusBarHidden()
-    }
-
-    private var zoomAndPan: some Gesture {
-        SimultaneousGesture(
-            MagnificationGesture()
-                .onChanged { value in
-                    scale = min(6, max(1, lastScale * value))
-                }
-                .onEnded { _ in
-                    lastScale = scale
-                    if scale <= 1.02 {
-                        withAnimation(.spring(duration: 0.3)) { offset = .zero }
-                        lastOffset = .zero
-                    }
-                },
-            DragGesture()
-                .onChanged { value in
-                    guard scale > 1.02 else { return }
-                    offset = CGSize(width: lastOffset.width + value.translation.width,
-                                    height: lastOffset.height + value.translation.height)
-                }
-                .onEnded { _ in
-                    lastOffset = offset
-                }
-        )
-    }
-}
-
-
-/// Picking a print up off the fridge or a frame: the room softly blurs and
-/// the bordered print zooms into your hand. Tap it to lean all the way in;
-/// tap the room to set it back down.
 @MainActor
 final class PickupRouter: ObservableObject {
     static let shared = PickupRouter()
@@ -378,56 +302,139 @@ final class PickupRouter: ObservableObject {
     private init() {}
 }
 
+/// The room softly blurs and the print zooms into your hand. Pinch to look
+/// closer, pan while zoomed, pinch back out to arm's length — and drag the
+/// print to flick it back into the scene, the blur lifting as it goes.
 struct PrintPickupOverlay: View {
     @EnvironmentObject private var store: RollStore
     @ObservedObject private var router = PickupRouter.shared
     let selection: MagnetSelection
 
     @State private var held = false
-    @State private var zooming = false
+    @State private var dragOffset: CGSize = .zero
+    @State private var showShare = false
+
+    @State private var zoomScale: CGFloat = 1
+    @State private var lastZoom: CGFloat = 1
+    @State private var pan: CGSize = .zero
+    @State private var lastPan: CGSize = .zero
+
+    private var dragDistance: CGFloat {
+        hypot(dragOffset.width, dragOffset.height)
+    }
+    private var dragProgress: CGFloat {
+        min(1, dragDistance / 380)
+    }
 
     var body: some View {
         ZStack {
-            // The room falls out of focus behind the print
+            // The room out of focus — sharpening again as the print travels
             Rectangle()
                 .fill(.ultraThinMaterial)
                 .ignoresSafeArea()
-                .opacity(held ? 1 : 0)
+                .opacity(held ? Double(1 - dragProgress) : 0)
                 .onTapGesture { putDown() }
 
-            VStack(spacing: 18) {
-                PrintView(roll: selection.roll, frame: selection.frame, isTop: true)
-                    .shadow(color: .black.opacity(0.55), radius: 16, y: 10)
-                    .scaleEffect(held ? 1 : 0.22)
-                    .opacity(held ? 1 : 0)
-                    .onTapGesture {
-                        Haptics.detent()
-                        zooming = true
-                    }
-
-                HStack(spacing: 22) {
-                    ShareLink(item: store.developedURL(selection.roll, frame: selection.frame),
-                              preview: SharePreview("\(selection.roll.stock.name) · frame \(selection.frame.index)")) {
-                        Label("Share", systemImage: "square.and.arrow.up")
-                            .font(Theme.edge(12))
-                            .foregroundStyle(Theme.paper)
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 9)
-                            .background(.black.opacity(0.45), in: Capsule())
-                    }
-                    Text("tap the print to look closer")
-                        .font(Theme.edge(10))
-                        .foregroundStyle(Theme.paper.opacity(0.75))
-                }
+            content
+                .scaleEffect((held ? 1 : 0.22)
+                             * (1 - 0.28 * dragProgress)
+                             * zoomScale)
+                .offset(x: dragOffset.width + pan.width,
+                        y: dragOffset.height + pan.height)
                 .opacity(held ? 1 : 0)
+                .shadow(color: .black.opacity(0.55), radius: 16, y: 10)
+                .gesture(pickupGestures)
+
+            // Share, out of the way in the corner
+            VStack {
+                HStack {
+                    Spacer()
+                    Button {
+                        showShare = true
+                    } label: {
+                        Image(systemName: "square.and.arrow.up")
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundStyle(Theme.paper)
+                            .padding(10)
+                            .background(.black.opacity(0.45), in: Circle())
+                    }
+                    .accessibilityLabel("Share photo")
+                }
+                Spacer()
             }
+            .padding(.horizontal, 20)
+            .padding(.top, 16)
+            .opacity(held ? Double(1 - dragProgress) : 0)
         }
         .onAppear {
             SoundEngine.shared.play(.photoFlip, volume: 0.6)
             withAnimation(.spring(duration: 0.45, bounce: 0.3)) { held = true }
         }
-        .fullScreenCover(isPresented: $zooming) {
-            PhotoZoomView(roll: selection.roll, frame: selection.frame)
+        .sheet(isPresented: $showShare) {
+            ActivityShareSheet(items: [store.developedURL(selection.roll, frame: selection.frame)])
+        }
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        if selection.framed {
+            FramedPickupView(roll: selection.roll, frame: selection.frame)
+        } else {
+            PrintView(roll: selection.roll, frame: selection.frame, isTop: true)
+        }
+    }
+
+    private var pickupGestures: some Gesture {
+        let magnify = MagnificationGesture()
+            .onChanged { value in
+                zoomScale = min(5, max(0.85, lastZoom * value))
+            }
+            .onEnded { _ in
+                if zoomScale < 1.08 {
+                    withAnimation(.spring(duration: 0.3)) { zoomScale = 1; pan = .zero }
+                    lastZoom = 1; lastPan = .zero
+                } else {
+                    lastZoom = zoomScale
+                }
+            }
+
+        let drag = DragGesture(coordinateSpace: .global)
+            .onChanged { value in
+                if zoomScale > 1.02 {
+                    pan = CGSize(width: lastPan.width + value.translation.width,
+                                 height: lastPan.height + value.translation.height)
+                } else {
+                    dragOffset = value.translation
+                }
+            }
+            .onEnded { value in
+                if zoomScale > 1.02 {
+                    lastPan = pan
+                } else if dragDistance > 150 || hypot(value.predictedEndTranslation.width,
+                                                      value.predictedEndTranslation.height) > 420 {
+                    flickAway(velocity: value.predictedEndTranslation)
+                } else {
+                    withAnimation(.spring(duration: 0.35, bounce: 0.45)) {
+                        dragOffset = .zero
+                    }
+                }
+            }
+
+        return magnify.simultaneously(with: drag)
+    }
+
+    /// Flicked back into the scene: it shrinks along the throw as the room
+    /// sharpens, then it's gone.
+    private func flickAway(velocity: CGSize) {
+        SoundEngine.shared.play(.photoFlip, volume: 0.45)
+        Haptics.advance()
+        withAnimation(.easeIn(duration: 0.22)) {
+            dragOffset = CGSize(width: dragOffset.width + velocity.width * 0.6,
+                                height: dragOffset.height + velocity.height * 0.6)
+            held = false
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.24) {
+            router.selection = nil
         }
     }
 
@@ -438,4 +445,56 @@ struct PrintPickupOverlay: View {
             router.selection = nil
         }
     }
+}
+
+/// A photo that lives in a frame arrives IN its frame.
+struct FramedPickupView: View {
+    @EnvironmentObject private var store: RollStore
+    let roll: Roll
+    let frame: Frame
+    @State private var image: UIImage?
+    @State private var isPortrait = false
+
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 6)
+                .fill(LinearGradient(colors: [Color(red: 0.48, green: 0.36, blue: 0.22),
+                                              Color(red: 0.32, green: 0.23, blue: 0.14)],
+                                     startPoint: .topLeading, endPoint: .bottomTrailing))
+            ZStack {
+                Color(white: 0.15)
+                if let image {
+                    Image(uiImage: image).resizable().scaledToFill()
+                } else {
+                    ProgressView().tint(Theme.amber)
+                }
+            }
+            .padding(16)
+            .clipped()
+        }
+        .frame(width: isPortrait ? 250 : 330,
+               height: isPortrait ? 330 : 250)
+        .task {
+            guard image == nil else { return }
+            let url = store.frameURL(roll, index: frame.index)
+            let loaded = await Task.detached {
+                ImageLoading.downsampled(url: url, maxDimension: 900)
+            }.value
+            if let loaded {
+                image = loaded
+                isPortrait = loaded.size.height > loaded.size.width
+            }
+        }
+    }
+}
+
+/// The system share sheet, fed the actual file so the photo itself travels.
+struct ActivityShareSheet: UIViewControllerRepresentable {
+    let items: [Any]
+
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        UIActivityViewController(activityItems: items, applicationActivities: nil)
+    }
+
+    func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
 }

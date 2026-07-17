@@ -1,6 +1,25 @@
 # Changelog
 
 ## 0.3.0 — unreleased · "the lived-in pass"
+- QA gauntlet round: bark rebuilt as pure formant-swept noise (no
+  oscillators — no more rubber band), ambient collar-jingle chirps removed,
+  meow softened; extrusions rebuilt as interpolated shell stacks so every
+  rounded/8-cornered shape connects corner to corner (fridge, film boxes,
+  shoeboxes); pets got layered near/far legs, honest sitting silhouettes,
+  and collars that wrap the neck as elliptical arcs; magnets keep below the
+  chrome trim; vines start at the pot rim, end in a leaf, and lean away
+  from the door (which also draws over the flora now); shelf items obey
+  gravity; mugs are cylinders with half-ring handles; books grew; string
+  light bulbs flicker when tapped; the shelf hall pages as whole corridor
+  bays ("corridor n of n") with hanging plants shrunk clear of the boxes;
+  print pickup drags with your finger (shrinking as the room sharpens) and
+  flicks away, pinch zooms/pans in place, frame-sourced photos arrive in
+  their frames, share is a corner icon feeding the actual file to the
+  system sheet; the photo stack pinch-zooms its top print and boxes up via
+  the corner button; projector slides stay inside their mounts and an
+  AirPlay picker joined the controls; cine stocks now load as fixed-length
+  reels (30s/1m/3m) with a countdown clock — hold the shutter until the
+  reel runs out.
 - Depth done right: all extrusions (fridge cabinet, photo boxes, film
   boxes) now use rounded back-copy shells that follow the retro corners —
   no more parallelogram gaps; the fridge's back is rounded like its front.

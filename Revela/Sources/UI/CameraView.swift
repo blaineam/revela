@@ -1,4 +1,5 @@
 import SwiftUI
+import AVFoundation
 
 /// The camera body: metal top plate, leatherette skin, an inset finder —
 /// an object you hold, not an app you use.
@@ -12,6 +13,11 @@ struct CameraView: View {
     @State private var shutterFlash = false
     @State private var advanceNeeded = false
     @State private var recPulse = false
+
+    private var reelClock: String {
+        let remaining = Int(roll.remainingSeconds.rounded())
+        return String(format: "%d:%02d", remaining / 60, remaining % 60)
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -88,15 +94,25 @@ struct CameraView: View {
 
             Spacer()
 
-            // Frame counter window
+            // Frame counter window (reels count seconds instead)
             VStack(spacing: 1) {
-                Text(String(format: "%02d", min(roll.shotsUsed + 1, roll.capacity)))
-                    .font(Theme.edge(19))
-                    .foregroundStyle(Theme.amber)
-                    .contentTransition(.numericText())
-                Text("of \(roll.capacity)")
-                    .font(Theme.edge(8))
-                    .foregroundStyle(Theme.amber.opacity(0.6))
+                if roll.reelSeconds != nil {
+                    Text(reelClock)
+                        .font(Theme.edge(15))
+                        .foregroundStyle(Theme.amber)
+                        .contentTransition(.numericText())
+                    Text("left")
+                        .font(Theme.edge(8))
+                        .foregroundStyle(Theme.amber.opacity(0.6))
+                } else {
+                    Text(String(format: "%02d", min(roll.shotsUsed + 1, roll.capacity)))
+                        .font(Theme.edge(19))
+                        .foregroundStyle(Theme.amber)
+                        .contentTransition(.numericText())
+                    Text("of \(roll.capacity)")
+                        .font(Theme.edge(8))
+                        .foregroundStyle(Theme.amber.opacity(0.6))
+                }
             }
             .tiltRotated()
             .frame(width: 52, height: 42)
@@ -206,7 +222,7 @@ struct CameraView: View {
                     .tiltRotated()
                 }
                 Spacer()
-                Text(roll.isFull ? "ROLL COMPLETE" : (advanceNeeded ? "WIND TO COCK THE SHUTTER" : "READY"))
+                Text(statusLine)
                     .font(Theme.edge(9))
                     .foregroundStyle(Color(white: 0.42))
                 Spacer()
@@ -255,7 +271,10 @@ struct CameraView: View {
     private func startScene() {
         guard !advanceNeeded, !roll.isFull, camera.isRunning, !camera.isRecording else { return }
         let fps: Int32 = roll.stock.id == "motion8" ? 18 : 24
-        camera.startRecording(fps: fps, withAudio: roll.audioMode == .vinyl)
+        let maxSeconds = roll.reelSeconds != nil
+            ? max(1, roll.remainingSeconds) : 30
+        camera.startRecording(fps: fps, withAudio: roll.audioMode == .vinyl,
+                              maxSeconds: maxSeconds)
         SoundEngine.shared.startLoop(.cineRun, volume: 0.55)
         Haptics.shutter()
         recPulse = false
@@ -268,20 +287,38 @@ struct CameraView: View {
         SoundEngine.shared.stopLoop(.cineRun)
         camera.stopRecording { url in
             guard let url else { return }
-            if let updated = store.recordVideo(from: url) {
-                if updated.isFull {
-                    if !updated.honest {
-                        SoundEngine.shared.playRewind(frames: updated.shotsUsed)
+            Task { @MainActor in
+                let asset = AVURLAsset(url: url)
+                let duration = (try? await asset.load(.duration).seconds) ?? 0
+                if let updated = store.recordVideo(from: url, duration: duration) {
+                    if updated.isFull {
+                        if !updated.honest {
+                            SoundEngine.shared.playRewind(frames: updated.shotsUsed)
+                        }
+                    } else if updated.honest, updated.reelSeconds == nil {
+                        // Reels motor-advance; only still rolls wind by hand
+                        withAnimation(.snappy) { advanceNeeded = true }
                     }
-                } else if updated.honest {
-                    withAnimation(.snappy) { advanceNeeded = true }
                 }
             }
         }
         Haptics.advance()
     }
 
+    private var statusLine: String {
+        if roll.isFull { return roll.reelSeconds != nil ? "REEL COMPLETE" : "ROLL COMPLETE" }
+        if camera.isRecording { return "FILMING" }
+        if roll.reelSeconds != nil { return "HOLD THE SHUTTER TO FILM" }
+        if advanceNeeded { return "WIND TO COCK THE SHUTTER" }
+        return "READY"
+    }
+
     private func fire() {
+        // A motion reel has no stills in it — the shutter is a trigger.
+        guard roll.reelSeconds == nil else {
+            Haptics.detent()
+            return
+        }
         SoundEngine.shared.play(.shutter)
         Haptics.shutter()
         withAnimation(.linear(duration: 0.05)) { shutterFlash = true }
