@@ -265,8 +265,7 @@ private struct FridgeFloor: View {
     @State private var showCalendar = false
     @State private var magnetSpots: [CGSize] = []
     @State private var magnetAngles: [Double] = []
-    @State private var magnetsFallen = false   // mounted on the floor layer?
-    @State private var magnetsLanded = false   // animated: false = up at the door, true = on the floor
+    @State private var magnetsFallen = false   // spilled on the floor?
     @State private var flyingBack = false
 
     @ObservedObject private var household = PetHousehold.shared
@@ -313,14 +312,18 @@ private struct FridgeFloor: View {
         .onChange(of: labUnlocked) { _, unlocked in
             if unlocked { UserDefaults.standard.set(true, forKey: "labUnlockedOnce") }
         }
+        .onChange(of: store.rolls.reduce(0) { $0 + $1.frames.count }) { _, _ in
+            // A deleted photo must not leave an empty frame or magnet —
+            // re-deal just the stale slots with surviving photos.
+            refreshFridgeIfStale()
+        }
         .onChange(of: doorAngle) { _, angle in
             // Photos climbing home abort if the door starts moving — back
             // to the floor, and they'll try again once it's shut.
             if angle < -8, flyingBack {
                 flyingBack = false
                 // Caught mid-climb — drop back to the floor and retry later.
-                if !magnetsFallen { magnetsFallen = true }
-                withAnimation(.spring(duration: 0.4, bounce: 0.2)) { magnetsLanded = true }
+                magnetsFallen = true
                 scheduleMagnetRecovery(after: 4)
             }
         }
@@ -507,53 +510,49 @@ private struct FridgeFloor: View {
     /// the fly-back are a transition, so nothing ever teleports.
     private var magnetLayer: some View {
         GeometryReader { geo in
-            if magnetsFallen {
-                Group {
-                    if magnets.isEmpty {
-                        PolaroidMagnet()
-                            .rotationEffect(.degrees(28))
-                            .rotation3DEffect(.degrees(62), axis: (x: 1, y: 0, z: 0),
-                                              perspective: 0.55)
-                            .position(x: geo.size.width * 0.36, y: geo.size.height * 0.85)
-                    }
-                    ForEach(Array(magnets.enumerated()), id: \.element.frame.id) { i, item in
-                        MagnetPhoto(roll: item.roll, frame: item.frame)
-                            .rotationEffect(.degrees([24.0, -38, 51, -19][i % 4]))
-                            .rotation3DEffect(.degrees(62), axis: (x: 1, y: 0, z: 0),
-                                              perspective: 0.55)
-                            .position(x: geo.size.width * (0.30 + 0.14 * CGFloat(i)),
-                                      y: geo.size.height * 0.845 + CGFloat(i % 3) * 8)
-                            .onTapGesture {
-                                SoundEngine.shared.play(.photoFlip, volume: 0.6)
-                                Haptics.detent()
-                                PickupRouter.shared.selection = MagnetSelection(roll: item.roll, frame: item.frame)
-                            }
-                    }
-                    FridgeNote()
-                        .rotationEffect(.degrees(-31))
+            // ALWAYS mounted (when there are photos) so offset + opacity can
+            // tween. Parked invisibly up at the door until they spill; the
+            // `.animation(value:)` guarantees the move animates instead of
+            // snapping — a mount-then-set gets batched and teleports.
+            Group {
+                if magnets.isEmpty {
+                    PolaroidMagnet()
+                        .rotationEffect(.degrees(28))
                         .rotation3DEffect(.degrees(62), axis: (x: 1, y: 0, z: 0),
                                           perspective: 0.55)
-                        .position(x: geo.size.width * 0.62, y: geo.size.height * 0.875)
+                        .position(x: geo.size.width * 0.36, y: geo.size.height * 0.85)
                 }
-                // The whole spill mounts UP at the door (offset, faded) and
-                // the animated `magnetsLanded` flag tweens it down onto the
-                // floor — an explicit fall, not a transition that can skip.
-                .offset(y: magnetsLanded ? 0 : -geo.size.height * 0.42)
-                .opacity(magnetsLanded ? 1 : 0)
+                ForEach(Array(magnets.enumerated()), id: \.element.frame.id) { i, item in
+                    MagnetPhoto(roll: item.roll, frame: item.frame)
+                        .rotationEffect(.degrees([24.0, -38, 51, -19][i % 4]))
+                        .rotation3DEffect(.degrees(62), axis: (x: 1, y: 0, z: 0),
+                                          perspective: 0.55)
+                        .position(x: geo.size.width * (0.30 + 0.14 * CGFloat(i)),
+                                  y: geo.size.height * 0.845 + CGFloat(i % 3) * 8)
+                        .onTapGesture {
+                            SoundEngine.shared.play(.photoFlip, volume: 0.6)
+                            Haptics.detent()
+                            PickupRouter.shared.selection = MagnetSelection(roll: item.roll, frame: item.frame)
+                        }
+                }
+                FridgeNote()
+                    .rotationEffect(.degrees(-31))
+                    .rotation3DEffect(.degrees(62), axis: (x: 1, y: 0, z: 0),
+                                      perspective: 0.55)
+                    .position(x: geo.size.width * 0.62, y: geo.size.height * 0.875)
             }
+            .offset(y: magnetsFallen ? 0 : -geo.size.height * 0.42)
+            .opacity(magnetsFallen ? 1 : 0)
+            .allowsHitTesting(magnetsFallen)
+            .animation(.spring(duration: 0.6, bounce: 0.24), value: magnetsFallen)
         }
     }
 
     /// Everything drops; recovery keeps RETRYING until the photos actually
-    /// make it home to a closed door.
+    /// make it home to a closed door. The layer's own `.animation(value:)`
+    /// tweens the offset/opacity — no juggling here.
     private func fallMagnets() {
-        // Mount UP at the door (no animation), then on the next runloop let
-        // it tween DOWN to the floor — that guarantees a visible fall.
         magnetsFallen = true
-        magnetsLanded = false
-        DispatchQueue.main.async {
-            withAnimation(.spring(duration: 0.6, bounce: 0.28)) { magnetsLanded = true }
-        }
         scheduleMagnetRecovery(after: 6)
     }
 
@@ -565,12 +564,35 @@ private struct FridgeFloor: View {
                 return
             }
             flyingBack = true
-            // Fly back UP to the door, THEN unmount once it's home.
-            withAnimation(.spring(duration: 0.6, bounce: 0.15)) { magnetsLanded = false }
+            magnetsFallen = false      // flies back up to the door
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.65) {
-                magnetsFallen = false
                 flyingBack = false
             }
+        }
+    }
+
+    /// Replace only the fridge/wall slots whose photo was just deleted, so a
+    /// removed print immediately makes way for a surviving one instead of
+    /// leaving a blank frame.
+    private func refreshFridgeIfStale() {
+        let existing = Set(store.rolls.flatMap { $0.frames.map { $0.id } })
+        func isAlive(_ sel: (roll: Roll, frame: Frame)?) -> Bool {
+            guard let sel else { return true }
+            return existing.contains(sel.frame.id)
+        }
+        let staleMagnet = magnets.contains { !existing.contains($0.frame.id) }
+        guard staleMagnet || !isAlive(wallPhoto) || !isAlive(wallPhoto2) else { return }
+
+        var shown = Set(magnets.map { $0.frame.id })
+        if let w = wallPhoto { shown.insert(w.frame.id) }
+        if let w2 = wallPhoto2 { shown.insert(w2.frame.id) }
+        var pool = store.fridgeWorthyFrames.filter { !shown.contains($0.frame.id) }.shuffled()
+        func next() -> (roll: Roll, frame: Frame)? { pool.isEmpty ? nil : pool.removeFirst() }
+
+        withAnimation(.easeInOut(duration: 0.3)) {
+            magnets = magnets.compactMap { existing.contains($0.frame.id) ? $0 : next() }
+            if !isAlive(wallPhoto) { wallPhoto = next() }
+            if !isAlive(wallPhoto2) { wallPhoto2 = next() }
         }
     }
 
