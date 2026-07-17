@@ -429,36 +429,35 @@ def make_rustle():
 
 
 def _bark(f0, dur, strength):
-    """One bark: a buzzy glottal source with falling pitch, shaped through
-    two throat formants, roughened with ~95 Hz amplitude modulation, with a
-    breathy noise onset. This is what separates a dog from a laser."""
+    """One woof: a low buzzy glottal source with falling pitch, mostly
+    breath-noise, shaped through chest and mouth formants, with heavy
+    roughness. Low and airy is what reads as dog."""
     n = int(SR * dur)
     raw = []
     phase = 0.0
     for i in range(n):
         p2 = i / n
-        f = f0 * (1.0 - 0.34 * p2)              # pitch FALLS through the bark
+        f = f0 * (1.0 - 0.42 * p2)              # pitch FALLS hard
         phase += f / SR
-        saw = 2.0 * (phase % 1.0) - 1.0         # harmonically rich source
-        raw.append(saw + random.uniform(-1, 1) * 0.55)
-    # Two formants, like an open "ruh"
-    f1 = bandpass(raw, 550, 1300)
-    f2 = bandpass(raw, 1500, 2500)
+        saw = 2.0 * (phase % 1.0) - 1.0
+        raw.append(saw * 0.8 + random.uniform(-1, 1) * 1.1)   # noise-dominant
+    chest = bandpass(raw, 160, 600)              # the body of the woof
+    mouth = bandpass(raw, 700, 1500)             # the "uh" opening
     out = []
     for i in range(n):
         p2 = i / n
-        env = min(1.0, i / (SR * 0.004)) * math.exp(-p2 * 5.2)   # snap on, fall fast
-        rough = 0.72 + 0.28 * math.sin(2 * math.pi * 95 * i / SR)
-        out.append((f1[i] + 0.5 * f2[i]) * env * rough * strength)
+        env = min(1.0, i / (SR * 0.005)) * math.exp(-p2 * 4.4)
+        rough = 0.68 + 0.32 * math.sin(2 * math.pi * 62 * i / SR)
+        out.append((chest[i] * 1.2 + mouth[i] * 0.55) * env * rough * strength)
     return out
 
 
 def make_dog_yip():
-    """A happy double yip from a small dog."""
-    s = silence(0.42)
-    mix(s, gain(burst(0.03, 900, 3000, 0.008), 0.4), 0.0)     # intake of breath
-    mix(s, _bark(430, 0.16, 1.0), 0.015)
-    mix(s, _bark(485, 0.13, 0.6), 0.21)                        # second, brighter
+    """A friendly double woof."""
+    s = silence(0.52)
+    mix(s, gain(burst(0.04, 300, 1200, 0.012), 0.5), 0.0)     # breath onset
+    mix(s, _bark(235, 0.19, 1.0), 0.02)
+    mix(s, _bark(258, 0.16, 0.62), 0.27)
     return s
 
 

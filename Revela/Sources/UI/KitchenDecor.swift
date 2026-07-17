@@ -114,13 +114,13 @@ struct RadioKnickknack: View {
                 .fill(LinearGradient(colors: [Color(red: 0.76, green: 0.55, blue: 0.34),
                                               Color(red: 0.55, green: 0.37, blue: 0.22)],
                                      startPoint: .topLeading, endPoint: .bottomTrailing))
-                .frame(width: 56, height: 36)
+                .frame(width: 66, height: 42)
                 .overlay(RoundedRectangle(cornerRadius: 7)
                     .strokeBorder(.white.opacity(0.18), lineWidth: 1))
             HStack(spacing: 5) {
                 VStack(spacing: 2.5) {
                     ForEach(0..<5, id: \.self) { _ in
-                        Capsule().fill(.black.opacity(0.4)).frame(width: 22, height: 1.6)
+                        Capsule().fill(.black.opacity(0.4)).frame(width: 27, height: 1.8)
                     }
                 }
                 VStack(spacing: 4) {
@@ -139,7 +139,7 @@ struct RadioKnickknack: View {
                 .offset(x: 22, y: -26)
         }
         .rotationEffect(.degrees(wobble ? 2.5 : 0), anchor: .bottom)
-        .contactShadow(width: 52)
+        .contactShadow(width: 62)
         .onTapGesture {
             SoundEngine.shared.play(.windTick, volume: 0.7)   // the power click
             Haptics.detent()
@@ -162,20 +162,20 @@ struct MugKnickknack: View {
     var body: some View {
         ZStack {
             Circle()
-                .strokeBorder(tint.opacity(0.9), lineWidth: 3.4)
-                .frame(width: 15, height: 15)
-                .offset(x: 12)
+                .strokeBorder(tint.opacity(0.9), lineWidth: 4)
+                .frame(width: 19, height: 19)
+                .offset(x: 15)
             UnevenRoundedRectangle(topLeadingRadius: 2, bottomLeadingRadius: 6,
                                    bottomTrailingRadius: 6, topTrailingRadius: 2)
                 .fill(LinearGradient(colors: [tint, tint.opacity(0.75)],
                                      startPoint: .topLeading, endPoint: .bottom))
-                .frame(width: 20, height: 24)
+                .frame(width: 26, height: 31)
                 .overlay(alignment: .top) {
-                    Ellipse().fill(.black.opacity(0.3)).frame(width: 16, height: 4).offset(y: 1.5)
+                    Ellipse().fill(.black.opacity(0.3)).frame(width: 21, height: 5).offset(y: 2)
                 }
         }
         .rotationEffect(.degrees(jiggle ? 7 : 0), anchor: .bottom)
-        .contactShadow(width: 24)
+        .contactShadow(width: 31)
         .onTapGesture {
             SoundEngine.shared.play(.clink)
             Haptics.detent()
@@ -199,7 +199,7 @@ struct CookieJarKnickknack: View {
                     .fill(LinearGradient(colors: [Color(red: 0.90, green: 0.85, blue: 0.72),
                                                   Color(red: 0.74, green: 0.69, blue: 0.56)],
                                          startPoint: .top, endPoint: .bottom))
-                    .frame(width: 32, height: 10)
+                    .frame(width: 40, height: 12)
             }
             .offset(y: lidHop ? -7 : 0)
             .rotationEffect(.degrees(lidHop ? -6 : 0))
@@ -209,15 +209,15 @@ struct CookieJarKnickknack: View {
                 .fill(LinearGradient(colors: [Color(red: 0.92, green: 0.87, blue: 0.75),
                                               Color(red: 0.70, green: 0.65, blue: 0.52)],
                                      startPoint: .topLeading, endPoint: .bottom))
-                .frame(width: 36, height: 30)
+                .frame(width: 45, height: 37)
                 .overlay {
                     Text("COOKIES")
-                        .font(.system(size: 4.5, weight: .bold))
+                        .font(.system(size: 5.5, weight: .bold))
                         .kerning(0.5)
                         .foregroundStyle(Color(red: 0.45, green: 0.35, blue: 0.24))
                 }
         }
-        .contactShadow(width: 34)
+        .contactShadow(width: 42)
         .onTapGesture {
             SoundEngine.shared.play(.jarRattle)
             Haptics.detent()
@@ -235,9 +235,9 @@ struct BookStackKnickknack: View {
 
     var body: some View {
         HStack(alignment: .bottom, spacing: 1.5) {
-            book(h: 34, c: Color(red: 0.52, green: 0.30, blue: 0.22))
-            book(h: 40, c: Color(red: 0.30, green: 0.38, blue: 0.30))
-            book(h: 30, c: Color(red: 0.66, green: 0.52, blue: 0.28), lean: lean ? 16 : 9)
+            book(h: 44, c: Color(red: 0.52, green: 0.30, blue: 0.22))
+            book(h: 52, c: Color(red: 0.30, green: 0.38, blue: 0.30))
+            book(h: 39, c: Color(red: 0.66, green: 0.52, blue: 0.28), lean: lean ? 16 : 9)
         }
         .contactShadow(width: 34)
         .onTapGesture {
@@ -255,7 +255,7 @@ struct BookStackKnickknack: View {
         UnevenRoundedRectangle(topLeadingRadius: 1.5, bottomLeadingRadius: 0.5,
                                bottomTrailingRadius: 0.5, topTrailingRadius: 1.5)
             .fill(LinearGradient(colors: [c, c.opacity(0.7)], startPoint: .leading, endPoint: .trailing))
-            .frame(width: 9, height: h)
+            .frame(width: 11, height: h)
             .overlay(alignment: .top) {
                 Rectangle().fill(.white.opacity(0.25)).frame(height: 1.6).padding(.horizontal, 1)
                     .offset(y: 3)
@@ -351,7 +351,7 @@ struct WallClock: View {
 struct FramedUserPhoto: View {
     let roll: Roll
     let frame: Frame
-    var maxSide: CGFloat = 52
+    var maxSide: CGFloat = 62
     var onTap: (() -> Void)? = nil
 
     @EnvironmentObject private var store: RollStore
@@ -456,7 +456,7 @@ struct RoamingDog: View {
                 .contentShape(Rectangle().inset(by: 6))
                 .onTapGesture { pet(width: geo.size.width) }
                 .offset(y: hop ? -14 : 0)
-                .position(x: x, y: geo.size.height - 58)
+                .position(x: x, y: geo.size.height - 66)
                 .task { await roam(width: geo.size.width) }
                 .onChange(of: doorAngle) { _, angle in
                     fleeIfNeeded(angle: angle, width: geo.size.width)
@@ -523,14 +523,15 @@ struct RoamingDog: View {
     }
 
     private func fleeIfNeeded(angle: Double, width: CGFloat) {
+        // Not a fright — just a dog who knows the door routine and
+        // ambles over to see what's in the fridge from a better angle.
         guard angle < -12, x < width * 0.58, !fleeing else { return }
         fleeing = true
-        SoundEngine.shared.play(.dogJingle, volume: 0.5)
         Task {
-            withAnimation(.spring(duration: 0.2, bounce: 0.5)) { sitting = false; hop = true }
-            try? await Task.sleep(for: .seconds(0.18))
-            withAnimation(.spring(duration: 0.25)) { hop = false }
-            await walk(to: width * 0.78, speed: 150)   // scoot!
+            withAnimation(.spring(duration: 0.3)) { sitting = false }
+            try? await Task.sleep(for: .seconds(0.2))
+            await walk(to: width * 0.76, speed: 72)
+            SoundEngine.shared.play(.dogJingle, volume: 0.3)
             fleeing = false
         }
     }
@@ -632,7 +633,7 @@ struct RoamingCat: View {
                 .contentShape(Rectangle().inset(by: 6))
                 .onTapGesture { pet() }
                 .offset(y: hop ? -10 : 0)
-                .position(x: x, y: geo.size.height - 56)
+                .position(x: x, y: geo.size.height - 62)
                 .task { await roam(width: geo.size.width) }
         }
         .allowsHitTesting(true)
@@ -725,89 +726,113 @@ private struct CatFigure: View {
             let t = timeline.date.timeIntervalSinceReferenceDate
             let legSwing = walking ? sin(t * 10) * 11 : 0
             let bob = walking ? sin(t * 20) * 1.2 : 0
-            let tailSway = sin(t * (walking ? 5 : 1.6)) * (sitting ? 24 : 14)
+            let tailSway = sin(t * (walking ? 5 : 1.6)) * (sitting ? 10 : 14)
 
             ZStack {
-                // The tail: long, expressive, always moving a little —
-                // rooted through a rump joint so it never floats
-                Capsule()
-                    .fill(furDark)
-                    .frame(width: 4.5, height: 26)
-                    .rotationEffect(.degrees(-34 + tailSway), anchor: .bottom)
-                    .offset(x: -15, y: -11 + bob + (sitting ? -5 : 0))
-                Circle()
-                    .fill(furDark)
-                    .frame(width: 8, height: 8)
-                    .offset(x: -16, y: 0 + bob + (sitting ? -6 : 0))
-
-                if !sitting {
-                    legPair(swing: -legSwing, xOffset: -14)
-                }
-                // Body
-                Capsule()
-                    .fill(LinearGradient(colors: [fur, furDark],
-                                         startPoint: .top, endPoint: .bottom))
-                    .frame(width: 44, height: 20)
-                    .overlay {
-                        if spec.stripes {
-                            ForEach(0..<3, id: \.self) { i in
-                                Capsule().fill(furDark.opacity(0.8))
-                                    .frame(width: 3, height: 13)
-                                    .rotationEffect(.degrees(8))
-                                    .offset(x: CGFloat(i) * 9 - 10, y: -2)
-                            }
-                        }
-                        if spec.patches {
-                            Ellipse().fill(Color(red: 0.80, green: 0.48, blue: 0.20).opacity(0.9))
-                                .frame(width: 13, height: 10).offset(x: 8, y: -4)
-                            Ellipse().fill(Color(red: 0.15, green: 0.14, blue: 0.16).opacity(0.85))
-                                .frame(width: 11, height: 9).offset(x: -8, y: 4)
-                        }
-                    }
-                    .clipShape(Capsule())
-                    .rotationEffect(.degrees(sitting ? -26 : 0), anchor: .bottomTrailing)
-                    .offset(y: (sitting ? -5 : 0) + bob)
-                legPair(swing: legSwing, xOffset: 12)
-
-                // Head with proper ears
-                Group {
-                    Triangle().fill(furDark).frame(width: 8, height: 9)
-                        .offset(x: -5, y: -11)
-                    Triangle().fill(furDark).frame(width: 8, height: 9)
-                        .rotationEffect(.degrees(14))
-                        .offset(x: 4, y: -11)
-                    Circle().fill(fur).frame(width: 19, height: 19)
-                    if spec.mask {
-                        Ellipse().fill(furDark.opacity(0.85))
-                            .frame(width: 12, height: 9)
-                            .offset(x: 5, y: 1)
-                    }
-                    // Eyes
-                    Circle().fill(spec.eye)
-                        .frame(width: 3, height: 3).offset(x: 2, y: -2)
-                    Circle().fill(spec.eye)
-                        .frame(width: 3, height: 3).offset(x: 7, y: -2)
-                    // Nose
-                    Triangle().fill(Color(red: 0.85, green: 0.6, blue: 0.6))
-                        .frame(width: 3.4, height: 2.6)
-                        .rotationEffect(.degrees(180))
-                        .offset(x: 4.5, y: 2)
-                    // Collar with a little bell
+                if sitting {
+                    // The loaf: haunches down, chest up, tail wrapped
+                    // around the front paws.
+                    Ellipse()
+                        .fill(LinearGradient(colors: [fur, furDark],
+                                             startPoint: .top, endPoint: .bottom))
+                        .frame(width: 32, height: 30)
+                        .overlay { markings }
+                        .clipShape(Ellipse())
+                        .offset(x: -2, y: -6)
+                    // Front paws
+                    Capsule().fill(fur).frame(width: 5.5, height: 10)
+                        .offset(x: 4, y: 4)
+                    Capsule().fill(furDark).frame(width: 5.5, height: 10)
+                        .offset(x: 10, y: 4)
+                    // Tail curled around the base, resting on the ground
                     Capsule()
-                        .fill(Theme.stopBath)
-                        .frame(width: 11, height: 3.6)
-                        .rotationEffect(.degrees(-24))
-                        .offset(x: -6, y: 8)
+                        .fill(furDark)
+                        .frame(width: 26, height: 5)
+                        .rotationEffect(.degrees(tailSway * 0.25), anchor: .leading)
+                        .offset(x: -8, y: 8)
+                    head(bob: 0, x: 8, y: -24)
+                } else {
+                    // On the move
+                    Capsule()
+                        .fill(furDark)
+                        .frame(width: 4.5, height: 26)
+                        .rotationEffect(.degrees(-34 + tailSway), anchor: .bottom)
+                        .offset(x: -15, y: -11 + bob)
                     Circle()
-                        .fill(Color(red: 0.95, green: 0.8, blue: 0.4))
-                        .frame(width: 3.6, height: 3.6)
-                        .offset(x: -8, y: 11.5)
+                        .fill(furDark)
+                        .frame(width: 8, height: 8)
+                        .offset(x: -16, y: bob)
+                    legPair(swing: -legSwing, xOffset: -14)
+                    Capsule()
+                        .fill(LinearGradient(colors: [fur, furDark],
+                                             startPoint: .top, endPoint: .bottom))
+                        .frame(width: 44, height: 20)
+                        .overlay { markings }
+                        .clipShape(Capsule())
+                        .offset(y: bob)
+                    legPair(swing: legSwing, xOffset: 12)
+                    head(bob: bob, x: 22, y: -16)
                 }
-                .offset(x: 22, y: -16 + bob * 0.7 + (sitting ? -8 : 0))
             }
             .frame(width: 80, height: 58)
+            .scaleEffect(1.42)
+            .frame(width: 114, height: 82)
         }
-        .contactShadow(width: 46, opacity: 0.38)
+        .contactShadow(width: 66, opacity: 0.38)
+    }
+
+    @ViewBuilder
+    private var markings: some View {
+        if spec.stripes {
+            ForEach(0..<3, id: \.self) { i in
+                Capsule().fill(furDark.opacity(0.8))
+                    .frame(width: 3, height: 13)
+                    .rotationEffect(.degrees(8))
+                    .offset(x: CGFloat(i) * 9 - 10, y: -2)
+            }
+        }
+        if spec.patches {
+            Ellipse().fill(Color(red: 0.80, green: 0.48, blue: 0.20).opacity(0.9))
+                .frame(width: 13, height: 10).offset(x: 8, y: -4)
+            Ellipse().fill(Color(red: 0.15, green: 0.14, blue: 0.16).opacity(0.85))
+                .frame(width: 11, height: 9).offset(x: -8, y: 4)
+        }
+    }
+
+    /// Head, ears, face, and collar as one unit so nothing drifts apart.
+    private func head(bob: Double, x: CGFloat, y: CGFloat) -> some View {
+        Group {
+            Triangle().fill(furDark).frame(width: 8, height: 9)
+                .offset(x: -5, y: -11)
+            Triangle().fill(furDark).frame(width: 8, height: 9)
+                .rotationEffect(.degrees(14))
+                .offset(x: 4, y: -11)
+            Circle().fill(fur).frame(width: 19, height: 19)
+            if spec.mask {
+                Ellipse().fill(furDark.opacity(0.85))
+                    .frame(width: 12, height: 9)
+                    .offset(x: 5, y: 1)
+            }
+            Circle().fill(spec.eye)
+                .frame(width: 3, height: 3).offset(x: 2, y: -2)
+            Circle().fill(spec.eye)
+                .frame(width: 3, height: 3).offset(x: 7, y: -2)
+            Triangle().fill(Color(red: 0.85, green: 0.6, blue: 0.6))
+                .frame(width: 3.4, height: 2.6)
+                .rotationEffect(.degrees(180))
+                .offset(x: 4.5, y: 2)
+            // Collar under the chin, bell at the throat
+            Capsule()
+                .fill(Theme.stopBath)
+                .frame(width: 12.5, height: 3.8)
+                .rotationEffect(.degrees(-10))
+                .offset(x: 1, y: 8.5)
+            Circle()
+                .fill(Color(red: 0.95, green: 0.8, blue: 0.4))
+                .frame(width: 3.8, height: 3.8)
+                .offset(x: 2.5, y: 11.5)
+        }
+        .offset(x: x, y: y + bob * 0.7)
     }
 
     @ViewBuilder
@@ -985,23 +1010,23 @@ private struct DogFigure: View {
                             .rotationEffect(.degrees(24), anchor: .top)
                             .offset(x: -4, y: -8)
                     }
-                    // Collar with tag, hugging the neck
+                    // Collar around the neck, tag hanging at the chest
                     Capsule()
                         .fill(Theme.stopBath)
-                        .frame(width: 13, height: 4.4)
-                        .rotationEffect(.degrees(-26))
-                        .offset(x: -7, y: 9)
+                        .frame(width: 15, height: 4.6)
+                        .rotationEffect(.degrees(-14))
+                        .offset(x: -1, y: 10.5)
                     Circle()
                         .fill(Color(red: 0.95, green: 0.8, blue: 0.4))
-                        .frame(width: 4, height: 4)
-                        .offset(x: -9, y: 13)
+                        .frame(width: 4.4, height: 4.4)
+                        .offset(x: 1, y: 14.5)
                 }
                 .offset(x: 26, y: -18 + bob * 0.7 + (sitting ? -6 : 0))
             }
-            .frame(width: 90, height: 64)
-            .scaleEffect(spec.bodyScale)
+            .scaleEffect(1.55 * spec.bodyScale)
+            .frame(width: 140, height: 100)
         }
-        .contactShadow(width: 56 * spec.bodyScale, opacity: 0.4)
+        .contactShadow(width: 88 * spec.bodyScale, opacity: 0.4)
     }
 
     @ViewBuilder

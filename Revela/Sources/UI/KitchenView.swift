@@ -229,7 +229,7 @@ private struct FridgeFloor: View {
                     .position(x: geo.size.width * 0.82, y: geo.size.height * 0.20)
                 Group {
                     if let wall = wallPhoto {
-                        FramedUserPhoto(roll: wall.roll, frame: wall.frame, maxSide: 56) {
+                        FramedUserPhoto(roll: wall.roll, frame: wall.frame, maxSide: 66) {
                             zoomWall = MagnetSelection(roll: wall.roll, frame: wall.frame)
                         }
                     } else {
@@ -251,25 +251,18 @@ private struct FridgeFloor: View {
 
                 Spacer(minLength: 8)
 
-                HStack(alignment: .bottom, spacing: 0) {
-                    PottedPlant(stage: growthStage)
-                        .frame(width: 54)
+                HStack(alignment: .bottom, spacing: -6) {
+                    FloraColumn(stage: growthStage, leading: true)
                         .padding(.bottom, 4)
                         .parallax(13)
                     FridgeBody(doorAngle: $doorAngle, selected: $selected,
                                magnets: magnets, onManual: { showManual = true })
-                        .padding(.horizontal, 8)
                         .parallax(9)
-                    if growthStage >= 3 {
-                        PottedPlant(stage: growthStage - 2)
-                            .frame(width: 54)
-                            .padding(.bottom, 4)
-                            .parallax(13)
-                    } else {
-                        Color.clear.frame(width: 54)
-                    }
+                    FloraColumn(stage: growthStage, leading: false)
+                        .padding(.bottom, 4)
+                        .parallax(13)
                 }
-                .padding(.horizontal, 16)
+                .padding(.horizontal, 6)
                 // The fridge stands back at the wall line; the dog's lane is
                 // the foreground strip below, clear of the door's swing.
                 .padding(.bottom, 128)
@@ -308,6 +301,29 @@ private struct FridgeFloor: View {
     }
 }
 
+/// A tap ruffles any plant: leaves shiver and complain politely.
+private struct Ruffleable: ViewModifier {
+    @State private var ruffle = false
+
+    func body(content: Content) -> some View {
+        content
+            .rotationEffect(.degrees(ruffle ? 3 : 0), anchor: .bottom)
+            .animation(ruffle
+                       ? .interpolatingSpring(stiffness: 300, damping: 4)
+                       : .spring(duration: 0.5, bounce: 0.4), value: ruffle)
+            .onTapGesture {
+                SoundEngine.shared.play(.rustle)
+                Haptics.detent()
+                ruffle = true
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { ruffle = false }
+            }
+    }
+}
+
+extension View {
+    func ruffleable() -> some View { modifier(Ruffleable()) }
+}
+
 private struct PottedPlant: View {
     var stage: Int = 0   // 0…4: the plant fills out with use
 
@@ -334,6 +350,7 @@ private struct PottedPlant: View {
                 .frame(width: 40, height: 34)
         }
         .shadow(color: .black.opacity(0.4), radius: 4, y: 3)
+        .ruffleable()
     }
 
     private func leaf(angle: Double, height: CGFloat) -> some View {
@@ -343,6 +360,57 @@ private struct PottedPlant: View {
                                  startPoint: .top, endPoint: .bottom))
             .frame(width: 16, height: height)
             .rotationEffect(.degrees(angle), anchor: .bottom)
+    }
+}
+
+/// A spiky snake plant for the maturing studio.
+private struct SnakePlant: View {
+    var body: some View {
+        VStack(spacing: -4) {
+            ZStack {
+                blade(angle: -16, height: 52)
+                blade(angle: -5, height: 64)
+                blade(angle: 7, height: 58)
+                blade(angle: 18, height: 46)
+            }
+            .frame(height: 62)
+            Capsule()
+                .fill(LinearGradient(colors: [Color(red: 0.55, green: 0.42, blue: 0.30),
+                                              Color(red: 0.40, green: 0.30, blue: 0.21)],
+                                     startPoint: .top, endPoint: .bottom))
+                .frame(width: 34, height: 26)
+        }
+        .shadow(color: .black.opacity(0.4), radius: 4, y: 3)
+        .ruffleable()
+    }
+
+    private func blade(angle: Double, height: CGFloat) -> some View {
+        UnevenRoundedRectangle(topLeadingRadius: 6, bottomLeadingRadius: 1,
+                               bottomTrailingRadius: 1, topTrailingRadius: 6)
+            .fill(LinearGradient(colors: [Color(red: 0.35, green: 0.48, blue: 0.26),
+                                          Color(red: 0.18, green: 0.30, blue: 0.15)],
+                                 startPoint: .top, endPoint: .bottom))
+            .frame(width: 9, height: height)
+            .rotationEffect(.degrees(angle), anchor: .bottom)
+    }
+}
+
+/// The greenery flanking the fridge — it fills in as the studio matures.
+private struct FloraColumn: View {
+    let stage: Int
+    let leading: Bool
+
+    var body: some View {
+        HStack(alignment: .bottom, spacing: -14) {
+            if leading {
+                PottedPlant(stage: stage)
+                if stage >= 3 { SnakePlant().padding(.bottom, 2) }
+            } else {
+                if stage >= 2 { SnakePlant().padding(.bottom, 2) }
+                if stage >= 3 { PottedPlant(stage: stage - 2) }
+                if stage < 2 { Color.clear.frame(width: 54, height: 10) }
+            }
+        }
     }
 }
 
@@ -370,14 +438,53 @@ private struct FridgeBody: View {
     var body: some View {
         GeometryReader { geo in
             ZStack {
+                cabinetDepth(size: geo.size)
                 interior(size: geo.size)
                 door(size: geo.size)
             }
         }
         .aspectRatio(0.62, contentMode: .fit)
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: 316)
         .fullScreenCover(item: $zoomMagnet) { selection in
             SinglePrintView(roll: selection.roll, frame: selection.frame)
+        }
+    }
+
+    /// The cabinet is a box, not a poster: a lit top and a shaded right
+    /// side recede behind the front.
+    private func cabinetDepth(size: CGSize) -> some View {
+        let d: CGFloat = 15
+        return ZStack(alignment: .topLeading) {
+            // Top face
+            Path { p in
+                p.move(to: CGPoint(x: 8, y: 0))
+                p.addLine(to: CGPoint(x: 8 + d, y: -d))
+                p.addLine(to: CGPoint(x: size.width + d - 8, y: -d))
+                p.addLine(to: CGPoint(x: size.width - 8, y: 0))
+                p.closeSubpath()
+            }
+            .fill(LinearGradient(colors: [Color(red: 0.85, green: 0.92, blue: 0.87),
+                                          mint],
+                                 startPoint: .top, endPoint: .bottom))
+            // Right side face
+            Path { p in
+                p.move(to: CGPoint(x: size.width - 1, y: 4))
+                p.addLine(to: CGPoint(x: size.width + d - 1, y: 4 - d))
+                p.addLine(to: CGPoint(x: size.width + d - 1, y: size.height - 26))
+                p.addLine(to: CGPoint(x: size.width - 1, y: size.height - 8))
+                p.closeSubpath()
+            }
+            .fill(mintDark.opacity(0.75))
+            .overlay(
+                Path { p in
+                    p.move(to: CGPoint(x: size.width - 1, y: 4))
+                    p.addLine(to: CGPoint(x: size.width + d - 1, y: 4 - d))
+                    p.addLine(to: CGPoint(x: size.width + d - 1, y: size.height - 26))
+                    p.addLine(to: CGPoint(x: size.width - 1, y: size.height - 8))
+                    p.closeSubpath()
+                }
+                .fill(.black.opacity(0.28))
+            )
         }
     }
 
@@ -662,16 +769,18 @@ private struct MagnetPhoto: View {
     let roll: Roll
     let frame: Frame
     @State private var image: UIImage?
+    @State private var isPortrait = false
 
     var body: some View {
         VStack(spacing: 0) {
             ZStack {
                 Color(white: 0.2)
                 if let image {
-                    Image(uiImage: image).resizable().scaledToFill()
+                    Image(uiImage: image).resizable().scaledToFit()
                 }
             }
-            .frame(width: 62, height: 50)
+            // The paper matches the shot: portrait prints hang tall.
+            .frame(width: isPortrait ? 48 : 66, height: isPortrait ? 62 : 50)
             .clipped()
         }
         .padding(5)
@@ -688,9 +797,13 @@ private struct MagnetPhoto: View {
         .task {
             guard image == nil else { return }
             let url = store.frameURL(roll, index: frame.index)
-            image = await Task.detached {
-                ImageLoading.downsampled(url: url, maxDimension: 130)
+            let loaded = await Task.detached {
+                ImageLoading.downsampled(url: url, maxDimension: 140)
             }.value
+            if let loaded {
+                image = loaded
+                isPortrait = loaded.size.height > loaded.size.width
+            }
         }
     }
 }
@@ -1094,15 +1207,25 @@ private struct ShelfFloor: View {
     @State private var openRoll: Roll?
     @State private var zoomPhoto: MagnetSelection?
     @State private var slots: [ShelfSlot] = []
+    @State private var floorIndex = 0
     @ObservedObject private var household = PetHousehold.shared
-    @State private var activeCat: CatCoat?
 
-    private var growthStage: Int {
-        min(4, store.rolls.filter { $0.status == .developed }.count)
-    }
+    private let slotsPerFloor = 9
 
     private var shelfRolls: [Roll] {
         store.rolls.filter { $0.status != .loaded }
+    }
+
+    private var developedRolls: Int {
+        store.rolls.filter { $0.status == .developed }.count
+    }
+
+    private var growthStage: Int { min(4, developedRolls) }
+
+    private var pages: [[ShelfSlot]] {
+        stride(from: 0, to: max(slots.count, 1), by: slotsPerFloor).map {
+            Array(slots[$0..<min($0 + slotsPerFloor, slots.count)])
+        }
     }
 
     var body: some View {
@@ -1118,60 +1241,45 @@ private struct ShelfFloor: View {
                     .font(Theme.display(22))
                     .foregroundStyle(Theme.paper)
                     .padding(.top, 2)
-                    .padding(.bottom, 8)
 
-                ScrollView {
-                    VStack(spacing: 0) {
-                        ForEach(Array(stride(from: 0, to: slots.count, by: 3)), id: \.self) { row in
-                            HStack(alignment: .bottom, spacing: 18) {
-                                ForEach(slots[row..<min(row + 3, slots.count)]) { slot in
-                                    slotView(slot)
-                                }
-                            }
-                            .frame(maxWidth: .infinity)
-                            .padding(.bottom, 6)
-                            WoodPlank()
-                        }
-                        if shelfRolls.isEmpty {
-                            Text("Nothing of yours up here yet.\nFinish a roll and it lands on the shelf.")
-                                .multilineTextAlignment(.center)
-                                .font(Theme.edge(13))
-                                .foregroundStyle(Theme.silver)
-                                .padding(.top, 6)
-                        }
+                if pages.count > 1 {
+                    Text("floor \(floorIndex + 1) of \(pages.count) · swipe sideways")
+                        .font(Theme.edge(9))
+                        .foregroundStyle(Theme.silver.opacity(0.6))
+                        .padding(.top, 2)
+                }
+
+                // Floors rotate sideways like a carousel of rooms — the
+                // shelf never spills into the floor below.
+                TabView(selection: $floorIndex) {
+                    ForEach(Array(pages.enumerated()), id: \.offset) { idx, page in
+                        ShelfFloorPage(
+                            index: idx,
+                            page: page,
+                            growth: min(10, developedRolls),
+                            onOpenRoll: { open($0) },
+                            onZoomPhoto: { zoomPhoto = $0 }
+                        )
+                        .tag(idx)
                     }
-                    .padding(.horizontal, 14)
-                    .padding(.top, 16)
-                    .parallax(8)
+                }
+                .tabViewStyle(.page(indexDisplayMode: .never))
+                .frame(maxHeight: .infinity)
+
+                if shelfRolls.isEmpty {
+                    Text("Nothing of yours up here yet.\nFinish a roll and it lands on the shelf.")
+                        .multilineTextAlignment(.center)
+                        .font(Theme.edge(13))
+                        .foregroundStyle(Theme.silver)
+                        .padding(.bottom, 6)
                 }
 
                 FloorHint(label: "SWIPE DOWN · THE FRIDGE", up: false, action: onNavigateDown)
                     .padding(.bottom, 38)
             }
-
-            if growthStage >= 2 {
-                GeometryReader { geo in
-                    HangingPlant(stage: growthStage)
-                        .position(x: geo.size.width * 0.88, y: 96)
-                }
-                .parallax(5)
-                .allowsHitTesting(false)
-            }
-
-            // Whichever cat has claimed the shelves today
-            if let activeCat {
-                RoamingCat(coat: activeCat)
-                    .parallax(15)
-            }
         }
-        .onAppear {
-            dealSlots()
-            activeCat = household.pickCat()
-        }
+        .onAppear { dealSlots() }
         .onChange(of: shelfRolls.count) { _, _ in dealSlots() }
-        .onChange(of: household.catsEnabled) { _, _ in
-            activeCat = household.pickCat()
-        }
         .fullScreenCover(item: $openRoll) { roll in
             PhotoStackView(roll: roll)
         }
@@ -1180,34 +1288,11 @@ private struct ShelfFloor: View {
         }
     }
 
-    @ViewBuilder
-    private func slotView(_ slot: ShelfSlot) -> some View {
-        switch slot {
-        case .roll(let roll):
-            ShelfItemView(roll: roll)
-                .onTapGesture { open(roll) }
-        case .radio:
-            RadioKnickknack()
-        case .decor(let kind, _):
-            switch kind {
-            case .mugBlue: MugKnickknack()
-            case .mugRust: MugKnickknack(tint: Color(red: 0.62, green: 0.42, blue: 0.34))
-            case .jar: CookieJarKnickknack()
-            case .books: BookStackKnickknack()
-            }
-        case .framed(let roll, let frame, _):
-            FramedUserPhoto(roll: roll, frame: frame, maxSide: 54) {
-                zoomPhoto = MagnetSelection(roll: roll, frame: frame)
-            }
-        }
-    }
-
     /// Sprinkle knick-knacks into the grid between rolls. The variety grows
     /// with use, dealt from a shuffled no-repeat deck — and the radio is
-    /// ALWAYS on the shelf, near the top, its exact spot nudged along only
-    /// as photos accumulate so it wanders without ever hiding.
+    /// ALWAYS on the first floor, its exact spot nudged along only as
+    /// photos accumulate so it wanders without ever hiding.
     private func dealSlots() {
-        // What the studio has collected so far
         var allowed: [DecorKind] = []
         if growthStage >= 1 { allowed.append(.mugBlue) }
         if growthStage >= 2 { allowed += [.books, .jar] }
@@ -1239,8 +1324,6 @@ private struct ShelfFloor: View {
             result.insert(decor, at: Int.random(in: 0...result.count))
         }
 
-        // The radio: guaranteed, in the first two rows, drifting one slot
-        // every five developed photos.
         let developedFrames = store.rolls.filter { $0.status == .developed }
             .reduce(0) { $0 + $1.frames.count }
         let radioSpot = [0, 2, 4][(developedFrames / 5) % 3]
@@ -1259,6 +1342,111 @@ private struct ShelfFloor: View {
             store.developIfReady()
         case .loaded:
             break
+        }
+    }
+}
+
+/// One floor of the shelf carousel: three rows of shelving, its own plant
+/// life, and its own resident — some floors are dog floors, some are cat
+/// floors, some are lucky.
+private struct ShelfFloorPage: View {
+    @EnvironmentObject private var store: RollStore
+    @ObservedObject private var household = PetHousehold.shared
+    let index: Int
+    let page: [ShelfSlot]
+    let growth: Int
+    let onOpenRoll: (Roll) -> Void
+    let onZoomPhoto: (MagnetSelection) -> Void
+
+    var body: some View {
+        ZStack {
+            VStack(spacing: 0) {
+                ForEach(Array(stride(from: 0, to: page.count, by: 3)), id: \.self) { row in
+                    HStack(alignment: .bottom, spacing: 18) {
+                        ForEach(page[row..<min(row + 3, page.count)]) { slot in
+                            slotView(slot)
+                        }
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.bottom, 6)
+                    WoodPlank()
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 14)
+            .padding(.top, 14)
+            .parallax(8)
+
+            // This floor's greenery
+            if growth >= 2, index % 2 == 0 {
+                GeometryReader { geo in
+                    HangingPlant(stage: growth)
+                        .position(x: geo.size.width * (index % 4 == 0 ? 0.88 : 0.12), y: 84)
+                }
+                .parallax(5)
+                .allowsHitTesting(false)
+            }
+
+            // This floor's resident(s)
+            floorPets
+        }
+    }
+
+    @ViewBuilder
+    private var floorPets: some View {
+        let hasCat = household.catsEnabled && !household.ownedCats.isEmpty
+        let hasDog = household.dogsEnabled && !household.ownedDogs.isEmpty
+        switch index % 3 {
+        case 0:
+            if hasCat, let coat = stableCat {
+                RoamingCat(coat: coat).parallax(15)
+            }
+        case 1:
+            if hasDog, let breed = stableDog {
+                RoamingDog(doorAngle: 0, breed: breed).parallax(15)
+            }
+        default:
+            if hasCat, let coat = stableCat {
+                RoamingCat(coat: coat).parallax(15)
+            }
+            if hasDog, let breed = stableDog {
+                RoamingDog(doorAngle: 0, breed: breed).parallax(15)
+            }
+        }
+    }
+
+    // Stable per-floor picks so residents don't shapeshift mid-visit.
+    private var stableCat: CatCoat? {
+        let owned = household.ownedCats
+        guard !owned.isEmpty else { return nil }
+        return owned[index % owned.count]
+    }
+
+    private var stableDog: DogBreed? {
+        let owned = household.ownedDogs
+        guard !owned.isEmpty else { return nil }
+        return owned[(index / 3 + index) % owned.count]
+    }
+
+    @ViewBuilder
+    private func slotView(_ slot: ShelfSlot) -> some View {
+        switch slot {
+        case .roll(let roll):
+            ShelfItemView(roll: roll)
+                .onTapGesture { onOpenRoll(roll) }
+        case .radio:
+            RadioKnickknack()
+        case .decor(let kind, _):
+            switch kind {
+            case .mugBlue: MugKnickknack()
+            case .mugRust: MugKnickknack(tint: Color(red: 0.62, green: 0.42, blue: 0.34))
+            case .jar: CookieJarKnickknack()
+            case .books: BookStackKnickknack()
+            }
+        case .framed(let roll, let frame, _):
+            FramedUserPhoto(roll: roll, frame: frame, maxSide: 68) {
+                onZoomPhoto(MagnetSelection(roll: roll, frame: frame))
+            }
         }
     }
 }
@@ -1348,26 +1536,36 @@ private struct ShelfItemView: View {
     }
 
     private var photoBox: some View {
-        VStack(spacing: 0) {
-            // Lid
-            RoundedRectangle(cornerRadius: 3)
-                .fill(LinearGradient(colors: [Color(red: 0.85, green: 0.79, blue: 0.66),
-                                              Color(red: 0.72, green: 0.66, blue: 0.53)],
+        ZStack(alignment: .topLeading) {
+            // Lit lid top and shaded right side make it a box on a shelf
+            BoxTopFace(w: 96, h: 70, d: 7)
+                .fill(LinearGradient(colors: [Color(red: 0.93, green: 0.89, blue: 0.78),
+                                              Color(red: 0.80, green: 0.75, blue: 0.62)],
                                      startPoint: .top, endPoint: .bottom))
-                .frame(width: 96, height: 18)
-                .shadow(color: .black.opacity(0.3), radius: 1, y: 1)
-            // Box
-            RoundedRectangle(cornerRadius: 3)
-                .fill(Color(red: 0.78, green: 0.72, blue: 0.59))
-                .frame(width: 90, height: 52)
-                .overlay {
-                    Text("\(roll.stock.name)\n\(roll.loadedAt.formatted(.dateTime.month(.abbreviated).day())) · \(roll.shotsUsed)")
-                        .font(.custom("Noteworthy-Bold", size: 11))
-                        .multilineTextAlignment(.center)
-                        .foregroundStyle(Color(red: 0.25, green: 0.18, blue: 0.12))
-                        .rotationEffect(.degrees(-2))
-                }
+            BoxSideFace(w: 96, h: 63, d: 7)
+                .fill(Color(red: 0.58, green: 0.52, blue: 0.41))
+
+            VStack(spacing: 0) {
+                RoundedRectangle(cornerRadius: 3)
+                    .fill(LinearGradient(colors: [Color(red: 0.85, green: 0.79, blue: 0.66),
+                                                  Color(red: 0.72, green: 0.66, blue: 0.53)],
+                                         startPoint: .top, endPoint: .bottom))
+                    .frame(width: 96, height: 18)
+                    .shadow(color: .black.opacity(0.3), radius: 1, y: 1)
+                RoundedRectangle(cornerRadius: 3)
+                    .fill(Color(red: 0.78, green: 0.72, blue: 0.59))
+                    .frame(width: 90, height: 52)
+                    .overlay {
+                        Text("\(roll.stock.name)\n\(roll.loadedAt.formatted(.dateTime.month(.abbreviated).day())) · \(roll.shotsUsed)")
+                            .font(.custom("Noteworthy-Bold", size: 11))
+                            .multilineTextAlignment(.center)
+                            .foregroundStyle(Color(red: 0.25, green: 0.18, blue: 0.12))
+                            .rotationEffect(.degrees(-2))
+                    }
+            }
+            .offset(y: 7)
         }
+        .frame(width: 103, height: 77)
         .shadow(color: .black.opacity(0.45), radius: 4, y: 3)
     }
 

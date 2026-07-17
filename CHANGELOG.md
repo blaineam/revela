@@ -1,6 +1,23 @@
 # Changelog
 
 ## 0.3.0 — unreleased · "the lived-in pass"
+- Depth & scale pass 2: the fridge is a cabinet (lit top face, shaded side),
+  photo boxes are boxes (lid top + side faces), pets are half again bigger,
+  knick-knacks and framed photos scaled up to match the room.
+- The shelf is now a carousel of floors — swipe sideways to rotate between
+  them; shelving never spills into the walkway. Each floor has its own
+  residents (cat floors, dog floors, lucky floors get both), its own
+  hanging plant placement, and its own knick-knacks.
+- Plants everywhere are tappable: leaves shiver with a rustle. Flora fills
+  in beside the fridge as the studio matures (pots, then snake plants,
+  both flanks by stage three); the hanging vine keeps lengthening with
+  every developed roll up to ten.
+- Fridge magnet photos honor the shot's orientation (portrait prints hang
+  tall) instead of cropping everything landscape.
+- Cat rebuilt: proper sitting loaf with attached head, wrapped tail, and
+  front paws; collars on both animals sit under the chin with the tag/bell
+  at the throat. Door-opening no longer startles the dog — he just ambles
+  over to supervise. The bark is now a low, breathy double woof.
 - The pet household: dogs come in five breeds (golden retriever, australian
   shepherd, german shepherd, pug, dalmatian) and cats in five coats (gray
   tabby, orange tabby, black, siamese, calico). Your first companion is
