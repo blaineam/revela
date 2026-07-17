@@ -1234,14 +1234,16 @@ private struct MagnetPhoto: View {
             ZStack {
                 Color(white: 0.2)
                 if let image {
-                    Image(uiImage: image).resizable().scaledToFit()
+                    // FILL the paper — letterboxing reads as a fat crooked
+                    // border, and prints don't do that.
+                    Image(uiImage: image).resizable().scaledToFill()
                 }
             }
             // The paper matches the shot: portrait prints hang tall.
             .frame(width: isPortrait ? 48 : 66, height: isPortrait ? 62 : 50)
             .clipped()
         }
-        .padding(5)
+        .padding(3.5)
         .background(Color(red: 0.96, green: 0.95, blue: 0.9))
         .overlay(alignment: .top) {
             Circle()

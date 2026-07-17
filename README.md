@@ -44,7 +44,8 @@ sound, and finished rolls project to the TV over AirPlay as a true second screen
 
 ## Website & release
 - Homepage: https://wemiller.com/apps/revela/ (source: blaineam.github.io repo, `apps/revela/`)
-- App Store: coming soon — bundle id `com.blaineam.revela`, listing copy in
+- App Store: https://apps.apple.com/us/app/revela-vintage-film-camera/id6791874917
+  (bundle id `com.blaineam.revela`), listing copy in
   `appstore-metadata.md` (synced with `rocket meta Revela`), ships via
   `rocket build Revela`.
 
