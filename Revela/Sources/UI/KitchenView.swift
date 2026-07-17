@@ -270,7 +270,9 @@ private struct FridgeFloor: View {
                     }
                 }
                 .padding(.horizontal, 16)
-                .padding(.bottom, 40)
+                // The fridge stands back at the wall line; the dog's lane is
+                // the foreground strip below, clear of the door's swing.
+                .padding(.bottom, 128)
             }
 
             // Whoever's turn it is to be underfoot today
