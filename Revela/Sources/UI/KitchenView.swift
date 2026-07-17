@@ -264,6 +264,11 @@ private struct FridgeFloor: View {
         store.rolls.filter { $0.status == .developed }.count
     }
 
+    /// Anything waiting or collected upstairs?
+    private var hasShelfItems: Bool {
+        store.rolls.contains { $0.status != .loaded }
+    }
+
     /// The studio grows with every roll you develop, up to a point.
     private var growthStage: Int {
         min(4, developedRolls)
@@ -327,6 +332,19 @@ private struct FridgeFloor: View {
         ZStack {
             RoomBackground()
 
+            // The red glow bleeding in from the lab end of the hall — on the
+            // wall, BEHIND the fridge, so the open door swings over it.
+            if labUnlocked {
+                HStack {
+                    LinearGradient(colors: [Color(red: 0.85, green: 0.15, blue: 0.10).opacity(0.5), .clear],
+                                   startPoint: .leading, endPoint: .trailing)
+                        .frame(width: 26)
+                        .ignoresSafeArea()
+                    Spacer()
+                }
+                .allowsHitTesting(false)
+            }
+
             // Wall furniture, drifting a touch slower than the fridge
             GeometryReader { geo in
                 WallClock()
@@ -361,8 +379,12 @@ private struct FridgeFloor: View {
             .parallax(4)
 
             VStack(spacing: 12) {
-                FloorHint(label: "SWIPE UP · THE SHELF", up: true, action: onNavigateUp)
-                    .padding(.top, 62)
+                if hasShelfItems {
+                    FloorHint(label: "SWIPE UP · THE SHELF", up: true, action: onNavigateUp)
+                        .padding(.top, 62)
+                } else {
+                    Color.clear.frame(height: 30).padding(.top, 62)
+                }
 
                 Spacer(minLength: 8)
 
@@ -386,23 +408,13 @@ private struct FridgeFloor: View {
                 .padding(.bottom, 128)
             }
 
-            // The red glow bleeding in from the lab end of the hall
+            // The neon sign hangs by the glowing edge it points toward
             if labUnlocked {
-                HStack {
-                    LinearGradient(colors: [Color(red: 0.85, green: 0.15, blue: 0.10).opacity(0.5), .clear],
-                                   startPoint: .leading, endPoint: .trailing)
-                        .frame(width: 26)
-                        .ignoresSafeArea()
-                    Spacer()
-                }
-                .allowsHitTesting(false)
-
-                // The neon sign on the wall above the fridge points the way
                 GeometryReader { geo in
                     NeonLabSign {
                         withAnimation(.spring(duration: 0.6)) { hallIndex = 0 }
                     }
-                    .position(x: geo.size.width * 0.5, y: geo.size.height * 0.055)
+                    .position(x: geo.size.width * 0.22, y: geo.size.height * 0.075)
                 }
             }
 

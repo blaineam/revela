@@ -33,10 +33,23 @@ xcodebuild -project Revela.xcodeproj -scheme Revela \
   -derivedDataPath /tmp/revela-dd build
 ```
 
+## The studio
+Rolls come home to a place, not a list: a humming mint fridge of film boxes, shelves of
+photo boxes down a corridor, a wall calendar with reveal days circled in pen, a radio,
+plants that grow the more you shoot, and eventually a dog underfoot. Keep developing
+rolls and a red glow appears at the end of the hall — **The Lab**, a safelight darkroom
+where you develop photos from your own library into any stock, trays and agitation and
+all. Movie reels shoot at 24 (or Super-8-style 18) fps with optional vinyl-character
+sound, and finished rolls project to the TV over AirPlay as a true second screen.
+
+## Website & release
+- Homepage: https://wemiller.com/apps/revela/ (source: blaineam.github.io repo, `apps/revela/`)
+- App Store: coming soon — bundle id `com.blaineam.revela`, listing copy in
+  `appstore-metadata.md` (synced with `rocket meta Revela`), ships via
+  `rocket build Revela`.
+
 ## Roadmap
-Design brief lives in the repo issues / session artifacts: sound design pass, per-stock
-calibration against reference scans, video stocks (18/24 fps, gate weave), Lab Mode
-(earn it after five rolls), Projector Night over AirPlay, share formats (bordered print,
-negative strip, contact sheet, roll postcard), site at blaineam.github.io/apps/revela.
+Per-stock calibration against reference scans, share formats (negative strip, contact
+sheet, roll postcard), more studio life, more easter eggs.
 
 $7.99 once. No subscription. You bought a camera; it's yours.
