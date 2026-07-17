@@ -148,11 +148,12 @@ struct ExtrudedBox<Front: View>: View {
 
     var body: some View {
         ZStack(alignment: .bottomLeading) {
-            // Top plane, catching the room light. The band starts a touch
-            // before the tangent and sits a hair proud of the front face so
-            // the planes CONNECT — no crevice at the corners.
+            // Top plane, catching the room light. It starts exactly at the
+            // left silhouette tangent (230°, where the corner edge line is
+            // drawn) so its closing edge miters along the depth vector —
+            // starting earlier grows a square tab above the rounded corner.
             ExtrusionBand(radius: radius, depth: depth,
-                          fromAngle: 186, toAngle: splitAngle, inset: -0.8)
+                          fromAngle: 230, toAngle: splitAngle, inset: -0.8)
                 .fill(top)
             // Side plane, turned away from it
             ExtrusionBand(radius: radius, depth: depth,

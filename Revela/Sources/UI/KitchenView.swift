@@ -384,11 +384,14 @@ private struct FridgeFloor: View {
             GeometryReader { geo in
                 let wall = WallBand(size: geo.size)
                 if labUnlocked {
+                    // The neon rides the same line as the SWIPE UP hint —
+                    // both are wayfinding, and up there no knick-knack
+                    // (floored at 164) can ever cover it.
                     NeonLabSign(pointsLeft: true) {
                         withAnimation(.spring(duration: 0.6)) { hallIndex = 0 }
                     }
                     .scaleEffect(0.82)
-                    .position(x: geo.size.width * 0.17, y: wall.y(0.115, 250))
+                    .position(x: geo.size.width * 0.13, y: 80)
                 }
                 WallClock()
                     .position(x: geo.size.width * 0.84, y: wall.y(0.175, 175))

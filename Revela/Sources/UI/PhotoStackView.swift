@@ -296,28 +296,22 @@ struct PrintView: View {
     var body: some View {
         Group {
             if frame.isVideo {
-                // A movie scene: a clean white card, like a little projection
-                // screen — the scene plays inline, no chrome, no caption.
-                ZStack {
-                    Color.white
-                    if isTop {
-                        LoopingPlayerView(url: store.videoURL(roll, index: frame.index))
-                    } else if let image {
-                        Image(uiImage: image).resizable().scaledToFit()
-                    } else {
-                        ProgressView().tint(Theme.amber)
-                    }
-                }
-                .frame(width: imageWidth, height: imageHeight)
-                .clipped()
-                .padding(14)
-                .background(Color.white)
-                .frame(width: paperWidth)
+                // A movie scene is a STRIP of cinema film, not a print:
+                // dark base, sprocket rails ratcheting past while it plays,
+                // edge print down the margin — and never rotated (rotating
+                // the card was what laid a correctly-upright video on its
+                // side).
+                FilmStripCard(url: store.videoURL(roll, index: frame.index),
+                              stock: roll.stock, poster: image,
+                              isTop: isTop, width: paperWidth)
+                    // Rotation rewrites the file in place — the player must
+                    // be rebuilt or it keeps the old item's open fd forever.
+                    .id(store.frameTick[frame.id] ?? 0)
             } else {
                 stillCard
             }
         }
-        .rotationEffect(.degrees(isPortrait && isTop ? 90 : 0))
+        .rotationEffect(.degrees(!frame.isVideo && isPortrait && isTop ? 90 : 0))
         .animation(.spring(duration: 0.45, bounce: 0.2), value: isTop)
         .task(id: store.frameTick[frame.id] ?? 0) {
             let url = store.developedURL(roll, frame: frame)
@@ -374,14 +368,55 @@ struct PrintView: View {
     }
 }
 
+/// The playhead the strip and the scrubber share. Manual loop (no
+/// AVPlayerLooper) so the scrub head can grab the film anywhere.
+@MainActor
+final class ReelPlayback: ObservableObject {
+    @Published var progress: Double = 0
+    @Published var playing = false
+    @Published var scrubbing = false
+    fileprivate weak var player: AVPlayer?
+
+    func toggle() {
+        guard let player else { return }
+        if playing { player.pause() } else { player.play() }
+        playing.toggle()
+    }
+
+    /// Press-and-hold parks the film in the gate; release rolls it again.
+    private var holding = false
+
+    func holdPause() {
+        guard playing, let player else { return }
+        player.pause()
+        playing = false
+        holding = true
+    }
+
+    func holdRelease() {
+        guard holding, let player else { return }
+        player.play()
+        playing = true
+        holding = false
+    }
+
+    func scrub(to fraction: Double) {
+        guard let player, let duration = player.currentItem?.duration,
+              duration.isNumeric else { return }
+        let f = min(1, max(0, fraction))
+        progress = f
+        player.seek(to: CMTime(seconds: duration.seconds * f, preferredTimescale: 600),
+                    toleranceBefore: .zero, toleranceAfter: .zero)
+    }
+}
+
 /// Inline looping playback with zero system chrome.
-/// (AVPlayerLooper demands an EMPTY AVQueuePlayer at init — pre-seeding it
-/// is a SIGABRT.)
 struct LoopingPlayerView: UIViewRepresentable {
     let url: URL
+    let playback: ReelPlayback
 
     func makeUIView(context: Context) -> PlayerContainerView {
-        PlayerContainerView(url: url)
+        PlayerContainerView(url: url, playback: playback)
     }
 
     func updateUIView(_ view: PlayerContainerView, context: Context) {}
@@ -391,16 +426,38 @@ struct LoopingPlayerView: UIViewRepresentable {
     }
 
     final class PlayerContainerView: UIView {
-        private let player: AVQueuePlayer
-        private var looper: AVPlayerLooper?
+        private let player: AVPlayer
+        // Closure observers RETAIN the player until removed — keep the
+        // tokens and tear both down explicitly.
+        private var timeToken: Any?
+        private var endToken: NSObjectProtocol?
 
-        init(url: URL) {
-            player = AVQueuePlayer()
+        init(url: URL, playback: ReelPlayback) {
+            let item = AVPlayerItem(url: url)
+            player = AVPlayer(playerItem: item)
             super.init(frame: .zero)
-            looper = AVPlayerLooper(player: player, templateItem: AVPlayerItem(url: url))
             playerLayer.player = player
             playerLayer.videoGravity = .resizeAspect
+            playback.player = player
+
+            timeToken = player.addPeriodicTimeObserver(
+                forInterval: CMTime(seconds: 0.1, preferredTimescale: 600),
+                queue: .main) { [weak player] time in
+                guard let duration = player?.currentItem?.duration,
+                      duration.isNumeric, duration.seconds > 0 else { return }
+                Task { @MainActor in
+                    guard !playback.scrubbing else { return }
+                    playback.progress = time.seconds / duration.seconds
+                }
+            }
+            endToken = NotificationCenter.default.addObserver(
+                forName: .AVPlayerItemDidPlayToEndTime, object: item,
+                queue: .main) { [weak player] _ in
+                player?.seek(to: .zero)
+                player?.play()
+            }
             player.play()
+            playback.playing = true
         }
 
         required init?(coder: NSCoder) { fatalError() }
@@ -410,24 +467,186 @@ struct LoopingPlayerView: UIViewRepresentable {
 
         func stop() {
             player.pause()
-            looper = nil
+            if let timeToken { player.removeTimeObserver(timeToken) }
+            timeToken = nil
+            if let endToken { NotificationCenter.default.removeObserver(endToken) }
+            endToken = nil
         }
     }
 }
 
-/// The perforated edge of a strip of movie film.
-struct SprocketStrip: View {
+/// A movie scene as a strip of cinema film: dark base, sprocket holes
+/// punched clean through both rails (the room shows through them), edge
+/// print down the margin, and the perforations ratchet past while the
+/// scene plays. Tap the frame to pause; drag the amber scrub line to walk
+/// the reel by hand.
+struct FilmStripCard: View {
+    let url: URL
+    let stock: FilmStock
+    let poster: UIImage?
+    let isTop: Bool
+    let width: CGFloat
+
+    @StateObject private var playback = ReelPlayback()
+    @State private var showScrubber = false
+    @State private var hideGeneration = 0
+
+    private var railWidth: CGFloat { 27 }
+    private var gateWidth: CGFloat { width - railWidth * 2 - 26 }
+    private var gateHeight: CGFloat {
+        guard let poster, poster.size.width > 0 else { return gateWidth * 9 / 16 }
+        // The gate takes the scene's own shape — portrait reels stand tall.
+        return min(gateWidth * poster.size.height / poster.size.width, 400)
+    }
+
     var body: some View {
-        HStack(spacing: 7) {
-            ForEach(0..<14, id: \.self) { _ in
-                RoundedRectangle(cornerRadius: 1.5)
-                    .fill(.black.opacity(0.75))
-                    .frame(width: 8, height: 6)
+        ZStack {
+            filmBase
+            gate
+            if isTop, showScrubber {
+                VStack {
+                    Spacer()
+                    ReelScrubber(playback: playback)
+                        .frame(width: gateWidth - 16, height: 24)
+                        .padding(.bottom, 8)
+                }
+                .transition(.opacity)
             }
         }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 3)
-        .background(.black.opacity(0.35))
+        // The strip is cut to the scene — no blank film above or below.
+        .frame(width: width, height: gateHeight)
+        .compositingGroup()
+        .shadow(color: .black.opacity(0.45), radius: 9, y: 6)
+        .onChange(of: playback.scrubbing) { _, scrubbing in
+            // A hand on the scrub head keeps it out; letting go restarts
+            // the clock.
+            if scrubbing { hideGeneration += 1 } else if showScrubber { scheduleHide() }
+        }
+    }
+
+    /// The scrub bar excuses itself after a couple of idle seconds.
+    private func scheduleHide() {
+        hideGeneration += 1
+        let generation = hideGeneration
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {
+            guard generation == hideGeneration, !playback.scrubbing else { return }
+            withAnimation(.easeInOut(duration: 0.25)) { showScrubber = false }
+        }
+    }
+
+    private var filmBase: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 3)
+                .fill(Color(red: 0.085, green: 0.08, blue: 0.078))
+            HStack {
+                SprocketRail(animating: isTop && playback.playing)
+                    .frame(width: railWidth)
+                Spacer()
+                SprocketRail(animating: isTop && playback.playing)
+                    .frame(width: railWidth)
+            }
+            // Edge print, the way the lab burns it into the margin
+            Text("REVELA  ·  \(stock.name.uppercased())  ·  SAFETY FILM")
+                .font(Theme.edge(6.5))
+                .kerning(1.5)
+                .foregroundStyle(Theme.amber.opacity(0.55))
+                .fixedSize()
+                .rotationEffect(.degrees(-90))
+                .frame(width: 10)
+                .offset(x: width / 2 - railWidth - 7)
+        }
+        .compositingGroup()
+    }
+
+    private var gate: some View {
+        ZStack {
+            Color.black
+            if isTop {
+                LoopingPlayerView(url: url, playback: playback)
+            } else if let poster {
+                Image(uiImage: poster).resizable().scaledToFit()
+            } else {
+                ProgressView().tint(Theme.amber)
+            }
+        }
+        .frame(width: gateWidth, height: gateHeight)
+        .clipShape(RoundedRectangle(cornerRadius: 2))
+        .contentShape(Rectangle())
+        .onTapGesture {
+            guard isTop else { return }
+            withAnimation(.easeInOut(duration: 0.2)) { showScrubber.toggle() }
+            if showScrubber { scheduleHide() }
+            Haptics.soft()
+        }
+        .onLongPressGesture(minimumDuration: 0.3) {
+            // Held: the film parks in the gate, sprockets and all…
+            guard isTop else { return }
+            playback.holdPause()
+            Haptics.detent()
+        } onPressingChanged: { pressing in
+            // …and rolls again the moment the finger lifts.
+            if !pressing { playback.holdRelease() }
+        }
+    }
+}
+
+/// One perforated rail. The holes are punched OUT of the strip — whatever
+/// is behind the card shows through — and crawl downward while the scene
+/// runs, film feeding through the gate.
+struct SprocketRail: View {
+    let animating: Bool
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: !animating)) { timeline in
+            let t = timeline.date.timeIntervalSinceReferenceDate
+            let pitch: CGFloat = 21
+            let phase = animating
+                ? CGFloat(t.truncatingRemainder(dividingBy: 0.55)) / 0.55 : 0
+            Canvas { ctx, size in
+                let holeW: CGFloat = 12, holeH: CGFloat = 8.5
+                var y = -pitch + phase * pitch
+                while y < size.height + pitch {
+                    let rect = CGRect(x: (size.width - holeW) / 2, y: y,
+                                      width: holeW, height: holeH)
+                    ctx.fill(Path(roundedRect: rect, cornerRadius: 2.5),
+                             with: .color(.black))
+                    y += pitch
+                }
+            }
+            .blendMode(.destinationOut)
+        }
+    }
+}
+
+/// A thin amber line under the gate: the reel's position, draggable.
+struct ReelScrubber: View {
+    @ObservedObject var playback: ReelPlayback
+
+    var body: some View {
+        GeometryReader { geo in
+            ZStack(alignment: .leading) {
+                Capsule().fill(Color(white: 0.28))
+                    .frame(height: 3)
+                Capsule().fill(Theme.amber)
+                    .frame(width: max(4, geo.size.width * playback.progress), height: 3)
+                Circle().fill(Theme.amber)
+                    .frame(width: playback.scrubbing ? 13 : 9,
+                           height: playback.scrubbing ? 13 : 9)
+                    .offset(x: geo.size.width * playback.progress - 5)
+            }
+            .frame(maxHeight: .infinity)
+            .padding(.horizontal, 10)
+            .background(.black.opacity(0.32), in: Capsule())
+            .contentShape(Rectangle())
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .onChanged { value in
+                        playback.scrubbing = true
+                        playback.scrub(to: (value.location.x - 10) / (geo.size.width - 20))
+                    }
+                    .onEnded { _ in playback.scrubbing = false }
+            )
+        }
     }
 }
 

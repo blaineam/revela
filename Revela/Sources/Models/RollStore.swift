@@ -344,6 +344,9 @@ final class RollStore: ObservableObject {
             guard let self else { return }
             if let oldAsset { PhotoSaver.deleteFromLibrary(assetIDs: [oldAsset]) }
             self.frameTick[frameID, default: 0] += 1
+            // The video spin takes a beat or two — land it with a click so
+            // the wait doesn't read as a dead button.
+            if isVideo { Haptics.detent() }
             guard PhotoArchive.saveToPhotosEnabled else { return }
             PhotoSaver.save(stills: isVideo ? [] : [url],
                             movies: isVideo ? [url] : [],
@@ -372,7 +375,8 @@ final class RollStore: ObservableObject {
     private nonisolated static func rotateVideo(at url: URL) async {
         let asset = AVURLAsset(url: url)
         guard let track = try? await asset.loadTracks(withMediaType: .video).first,
-              let transform = try? await track.load(.preferredTransform) else { return }
+              let transform = try? await track.load(.preferredTransform),
+              let naturalSize = try? await track.load(.naturalSize) else { return }
         let composition = AVMutableComposition()
         guard let compTrack = composition.addMutableTrack(withMediaType: .video,
                                                           preferredTrackID: kCMPersistentTrackID_Invalid),
@@ -385,20 +389,31 @@ final class RollStore: ObservableObject {
             try? compAudio.insertTimeRange(CMTimeRange(start: .zero, duration: duration),
                                            of: audio, at: .zero)
         }
-        compTrack.preferredTransform = transform.concatenating(
-            CGAffineTransform(rotationAngle: .pi / 2))
+        // A display matrix must land the frame at the origin: rotate, then
+        // translate the mapped rect back into positive space. A bare
+        // rotation puts the picture off-canvas — "rotate did nothing."
+        let combined = transform.concatenating(CGAffineTransform(rotationAngle: .pi / 2))
+        let mapped = CGRect(origin: .zero, size: naturalSize).applying(combined)
+        compTrack.preferredTransform = combined.concatenating(
+            CGAffineTransform(translationX: -mapped.minX, y: -mapped.minY))
         let tmp = url.deletingLastPathComponent()
             .appendingPathComponent("rotated-\(UUID().uuidString).mov")
-        guard let export = AVAssetExportSession(asset: composition,
-                                                presetName: AVAssetExportPresetPassthrough) else { return }
-        // The identity metadata must survive the spin.
-        export.metadata = (try? await asset.load(.metadata)) ?? []
-        do {
-            try await export.export(to: tmp, as: .mov)
-            try? FileManager.default.removeItem(at: url)
-            try? FileManager.default.moveItem(at: tmp, to: url)
-        } catch {
-            try? FileManager.default.removeItem(at: tmp)
+        let metadata = (try? await asset.load(.metadata)) ?? []
+        // Passthrough is instant but picky — when it balks, re-encode
+        // rather than silently doing nothing ("rotate didn't work").
+        for preset in [AVAssetExportPresetPassthrough, AVAssetExportPresetHighestQuality] {
+            guard let export = AVAssetExportSession(asset: composition,
+                                                    presetName: preset) else { continue }
+            // The identity metadata must survive the spin.
+            export.metadata = metadata
+            do {
+                try await export.export(to: tmp, as: .mov)
+                try? FileManager.default.removeItem(at: url)
+                try? FileManager.default.moveItem(at: tmp, to: url)
+                return
+            } catch {
+                try? FileManager.default.removeItem(at: tmp)
+            }
         }
     }
 
