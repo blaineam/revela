@@ -252,6 +252,7 @@ private struct FridgeFloor: View {
     @State private var magnets: [(roll: Roll, frame: Frame)] = []
     @State private var wallPhoto: (roll: Roll, frame: Frame)?
     @State private var wallPhoto2: (roll: Roll, frame: Frame)?
+    @State private var showCalendar = false
 
     @ObservedObject private var household = PetHousehold.shared
     @State private var activeDog: DogBreed?
@@ -277,6 +278,11 @@ private struct FridgeFloor: View {
                 WallClock()
                     .position(x: geo.size.width * 0.82, y: geo.size.height * 0.20)
                 CalendarPad()
+                    .onTapGesture {
+                        Haptics.detent()
+                        SoundEngine.shared.play(.photoFlip, volume: 0.4)
+                        showCalendar = true
+                    }
                     .position(x: geo.size.width * 0.46, y: geo.size.height * 0.215)
                 Group {
                     if let wall = wallPhoto {
@@ -349,10 +355,16 @@ private struct FridgeFloor: View {
                     }
                 }
         )
+        .sheet(isPresented: $showCalendar) { MonthCalendarView() }
         .onAppear {
             household.syncWithProgress(developedRolls: developedRolls)
             activeDog = household.pickDog()
             dealMagnets()
+            #if DEBUG
+            if ProcessInfo.processInfo.arguments.contains("-showCalendar") {
+                showCalendar = true
+            }
+            #endif
         }
         .onChange(of: household.dogsEnabled) { _, _ in
             activeDog = household.pickDog()
@@ -731,7 +743,10 @@ private struct FridgeBody: View {
     private func doorDrag(size: CGSize) -> some Gesture {
         DragGesture(minimumDistance: 8, coordinateSpace: .global)
             .onChanged { value in
+                if !dragging { Haptics.beginSlide() }
                 dragging = true
+                Haptics.updateSlide(intensity: 0.12 + Float(abs(doorAngle) / 104) * 0.3,
+                                    sharpness: 0.2)
                 // Hinge is on the left: the handle edge sweeps LEFT across
                 // the screen as the door opens, so leftward drags open it
                 // and rightward drags close it. The full screen width maps
@@ -748,6 +763,7 @@ private struct FridgeBody: View {
                 }
             }
             .onEnded { _ in
+                Haptics.endSlide()
                 dragging = false
                 let willOpen = doorAngle < -52
                 if !willOpen, doorAngle < -8 {

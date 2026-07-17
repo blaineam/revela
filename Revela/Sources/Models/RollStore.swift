@@ -205,6 +205,7 @@ final class RollStore: ObservableObject {
         var done = roll
         done.status = .developed
         done.opened = false
+        done.receivedAt = Date()
         update(done)
         developingRollIDs.remove(roll.id)
         developProgress[roll.id] = nil
@@ -257,6 +258,7 @@ final class RollStore: ObservableObject {
                             honest: false, audioMode: .silent, service: .rush)
         roll.status = .developed
         roll.opened = false
+        roll.receivedAt = Date()
         try? fm.createDirectory(at: rollDir(roll.id), withIntermediateDirectories: true)
         for (i, data) in developedFrames.enumerated() {
             let frame = Frame(id: UUID(), index: i + 1, capturedAt: Date(), isRaw: false)

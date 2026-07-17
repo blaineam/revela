@@ -384,6 +384,8 @@ struct LabView: View {
         DragGesture(minimumDistance: 2)
             .onChanged { value in
                 guard stage == .developing else { return }
+                if lastAngle == nil { Haptics.beginSlide() }
+                Haptics.updateSlide(intensity: 0.22, sharpness: 0.12)
                 let center = CGPoint(x: traySize.width / 2, y: traySize.height / 2)
                 let angle = atan2(value.location.y - center.y, value.location.x - center.x)
                 if let last = lastAngle {
@@ -399,6 +401,7 @@ struct LabView: View {
                 lastAngle = angle
             }
             .onEnded { _ in
+                Haptics.endSlide()
                 lastAngle = nil
                 checkDone()
             }

@@ -1,6 +1,21 @@
 # Changelog
 
 ## 0.4.0 — unreleased · "the lab pass"
+- Taptics: a real Core Haptics engine — transient clicks tuned per moment,
+  and continuous textures the finger rides: the wind lever's film
+  resistance rises through the throw, the fridge door rumbles on its
+  hinge, the envelope seal fights back as you pull, the developer tray
+  murmurs under agitation.
+- The camera session now starts only when the camera is on screen — no
+  permission prompt at launch, no hot sensor in the studio.
+- Tap the wall calendar for the full month: reveal days circled in pen
+  (hand-drawn, never quite closing), collected days crossed off, today in
+  red, with a penned legend.
+- The mail-off mailer is laid out like real mail (validated in the
+  simulator this time): sender top-left below the flap line, film stamp
+  with postmark top-right, addressed to Revela Lab in script, and the
+  READY date stamp landing clean on the lower corner.
+- Debug launch args (-showDropOff, -showCalendar) for UX validation.
 - Pets, gentler: no more barking — petting the dog gives a soft fur ruffle
   and two warm pants (plus an excited tail-wag burst); ambient collar
   jingles removed; sitting poses rebuilt as single fused silhouettes;

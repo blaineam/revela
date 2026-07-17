@@ -31,6 +31,8 @@ struct CameraView: View {
                 Color.black.ignoresSafeArea().transition(.opacity)
             }
         }
+        .onAppear { camera.start() }
+        .onDisappear { camera.stop() }
         .sheet(isPresented: $showKitchen) { KitchenView() }
         .confirmationDialog("Rewind early?", isPresented: $confirmRewind,
                             titleVisibility: .visible) {
@@ -376,7 +378,11 @@ struct WindLever: View {
         .gesture(
             DragGesture()
                 .onChanged { value in
+                    if lastTick == 0, progress == 0 { Haptics.beginSlide() }
                     progress = min(1, max(0, value.translation.width / (trackWidth - knob)))
+                    // Film drag resistance rises through the throw
+                    Haptics.updateSlide(intensity: 0.15 + Float(progress) * 0.45,
+                                        sharpness: 0.35)
                     let tick = Int(progress * 6)
                     if tick != lastTick {
                         lastTick = tick
@@ -385,6 +391,7 @@ struct WindLever: View {
                     }
                 }
                 .onEnded { _ in
+                    Haptics.endSlide()
                     if progress > 0.92 {
                         SoundEngine.shared.play(.windThrow, volume: 0.8)
                         Haptics.advance()

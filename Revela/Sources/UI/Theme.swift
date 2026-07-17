@@ -21,14 +21,68 @@ enum Theme {
     }
 }
 
+import CoreHaptics
+
+/// The taptic voice of the hardware: transients for clicks and detents,
+/// continuous textures for anything the finger drags through.
 enum Haptics {
-    static func shutter() {
-        UIImpactFeedbackGenerator(style: .rigid).impactOccurred()
+    private static var engine: CHHapticEngine? = {
+        guard CHHapticEngine.capabilitiesForHardware().supportsHaptics else { return nil }
+        let engine = try? CHHapticEngine()
+        engine?.resetHandler = { try? engine?.start() }
+        try? engine?.start()
+        return engine
+    }()
+    private static var slider: CHHapticAdvancedPatternPlayer?
+
+    static func transient(intensity: Float, sharpness: Float) {
+        guard let engine else {
+            UIImpactFeedbackGenerator(style: .medium).impactOccurred(intensity: CGFloat(intensity))
+            return
+        }
+        let event = CHHapticEvent(eventType: .hapticTransient, parameters: [
+            CHHapticEventParameter(parameterID: .hapticIntensity, value: intensity),
+            CHHapticEventParameter(parameterID: .hapticSharpness, value: sharpness),
+        ], relativeTime: 0)
+        if let pattern = try? CHHapticPattern(events: [event], parameters: []),
+           let player = try? engine.makePlayer(with: pattern) {
+            try? engine.start()
+            try? player.start(atTime: 0)
+        }
     }
-    static func advance() {
-        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+
+    static func shutter() { transient(intensity: 1.0, sharpness: 0.65) }
+    static func advance() { transient(intensity: 0.8, sharpness: 0.45) }
+    static func detent() { transient(intensity: 0.5, sharpness: 0.9) }
+    static func soft() { transient(intensity: 0.32, sharpness: 0.25) }
+
+    /// Start a drag texture: a quiet continuous rumble the finger rides.
+    static func beginSlide() {
+        guard let engine else { return }
+        let event = CHHapticEvent(eventType: .hapticContinuous, parameters: [
+            CHHapticEventParameter(parameterID: .hapticIntensity, value: 0.18),
+            CHHapticEventParameter(parameterID: .hapticSharpness, value: 0.3),
+        ], relativeTime: 0, duration: 30)
+        if let pattern = try? CHHapticPattern(events: [event], parameters: []),
+           let player = try? engine.makeAdvancedPlayer(with: pattern) {
+            try? engine.start()
+            try? player.start(atTime: 0)
+            slider = player
+        }
     }
-    static func detent() {
-        UISelectionFeedbackGenerator().selectionChanged()
+
+    /// Ride the texture with the gesture (0…1).
+    static func updateSlide(intensity: Float, sharpness: Float = 0.3) {
+        try? slider?.sendParameters([
+            CHHapticDynamicParameter(parameterID: .hapticIntensityControl,
+                                     value: max(0, min(1, intensity)), relativeTime: 0),
+            CHHapticDynamicParameter(parameterID: .hapticSharpnessControl,
+                                     value: sharpness, relativeTime: 0),
+        ], atTime: 0)
+    }
+
+    static func endSlide() {
+        try? slider?.stop(atTime: 0)
+        slider = nil
     }
 }

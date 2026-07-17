@@ -90,9 +90,11 @@ struct Roll: Codable, Identifiable {
     var reelSeconds: Double?
     /// The envelope stays sealed until its ceremonial opening.
     var opened: Bool = true
+    /// The day the developed roll actually came back.
+    var receivedAt: Date?
 
     enum CodingKeys: String, CodingKey {
-        case id, stockID, capacity, honest, audioMode, service, loadedAt, status, frames, reelSeconds, opened
+        case id, stockID, capacity, honest, audioMode, service, loadedAt, status, frames, reelSeconds, opened, receivedAt
     }
 
     init(id: UUID, stockID: String, capacity: Int, honest: Bool, audioMode: AudioMode,
@@ -117,6 +119,7 @@ struct Roll: Codable, Identifiable {
         frames = try c.decode([Frame].self, forKey: .frames)
         reelSeconds = try c.decodeIfPresent(Double.self, forKey: .reelSeconds)
         opened = try c.decodeIfPresent(Bool.self, forKey: .opened) ?? true
+        receivedAt = try c.decodeIfPresent(Date.self, forKey: .receivedAt)
     }
 
     var stock: FilmStock { FilmStock.stock(for: stockID) }

@@ -25,8 +25,20 @@ struct ContentView: View {
             LabView()
         }
         .onAppear {
-            camera.start()
+            // The camera session waits for the camera screen — no early
+            // permission prompt, no hot sensor in the kitchen.
             SoundEngine.shared.prepare()
+            #if DEBUG
+            if ProcessInfo.processInfo.arguments.contains("-showDropOff") {
+                var demo = Roll.new(stock: FilmStock.catalog[4], capacity: 24,
+                                    honest: true, audioMode: .silent, service: .rush)
+                demo.status = .atLab(ready: Date().addingTimeInterval(3600))
+                demo.frames = (1...12).map {
+                    Frame(id: UUID(), index: $0, capturedAt: Date(), isRaw: false)
+                }
+                store.mailOffRoll = demo
+            }
+            #endif
         }
     }
 }

@@ -173,13 +173,14 @@ struct EnvelopeRevealView: View {
         DragGesture(minimumDistance: 4)
             .onChanged { value in
                 guard stage == .back else { return }
-                // Pull up on the flap
+                if sealPull == 0 { Haptics.beginSlide() }
+                // Pull up on the flap — the paper fights back harder
                 sealPull = min(1, max(0, -value.translation.height / 130))
-                if Int(sealPull * 8) % 3 == 0, sealPull > 0.1 {
-                    Haptics.detent()
-                }
+                Haptics.updateSlide(intensity: 0.1 + Float(sealPull) * 0.7,
+                                    sharpness: 0.5)
             }
             .onEnded { _ in
+                Haptics.endSlide()
                 guard stage == .back else { return }
                 if sealPull > 0.75 {
                     breakSeal()
@@ -232,7 +233,7 @@ struct EnvelopeRevealView: View {
 }
 
 /// A little commemorative stamp — the design is the roll's own luck.
-private struct PostageStamp: View {
+struct PostageStamp: View {
     let seed: Int
 
     var body: some View {

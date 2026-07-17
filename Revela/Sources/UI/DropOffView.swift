@@ -97,34 +97,57 @@ struct DropOffView: View {
 
     private var mailer: some View {
         ZStack {
-            // Padded envelope
+            // Padded envelope, addressed like real mail — everything on the
+            // face sits BELOW the flap line so nothing hides or misaligns.
             RoundedRectangle(cornerRadius: 10)
                 .fill(LinearGradient(colors: [Color(red: 0.80, green: 0.68, blue: 0.48),
                                               Color(red: 0.68, green: 0.55, blue: 0.36)],
                                      startPoint: .top, endPoint: .bottom))
                 .frame(width: 250, height: 170)
-                .overlay {
-                    VStack(spacing: 6) {
-                        Text("REVELA LAB")
-                            .font(Theme.display(17))
-                        Text("DEVELOP · SCAN · RETURN")
-                            .font(Theme.edge(9))
+                .overlay(alignment: .topLeading) {
+                    // Sender, tucked below the flap line
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("THE PHOTOGRAPHER")
+                        Text("36 EXPOSURE LANE")
                     }
-                    .foregroundStyle(Color(red: 0.3, green: 0.22, blue: 0.12))
-                    .offset(y: 22)
+                    .font(Theme.edge(6.5))
+                    .foregroundStyle(Color(red: 0.35, green: 0.26, blue: 0.15))
+                    .padding(.leading, 12)
+                    .padding(.top, 64)
                 }
                 .overlay(alignment: .topTrailing) {
+                    PostageStamp(seed: roll.id.hashValue)
+                        .scaleEffect(0.72)
+                        .padding(.trailing, 6)
+                        .padding(.top, 56)
+                }
+                .overlay(alignment: .leading) {
+                    // Addressed to the lab, in its clear zone
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("Revela Lab")
+                            .font(.custom("SnellRoundhand-Bold", size: 16))
+                        Text("1 Safelight Way")
+                            .font(.custom("SnellRoundhand", size: 12))
+                        Text("Darkroom County, F/8")
+                            .font(.custom("SnellRoundhand", size: 12))
+                    }
+                    .foregroundStyle(Color(red: 0.25, green: 0.2, blue: 0.32))
+                    .padding(.leading, 34)
+                    .offset(y: 26)
+                }
+                .overlay(alignment: .bottomTrailing) {
                     if phase >= .stamped {
-                        VStack(spacing: 1) {
+                        VStack(spacing: 0) {
                             Text("READY")
                             Text(readyDate.formatted(.dateTime.month(.abbreviated).day().hour().minute()))
                         }
-                        .font(Theme.edge(9))
+                        .font(Theme.edge(7.5))
                         .foregroundStyle(Theme.stopBath)
-                        .padding(6)
-                        .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(Theme.stopBath, lineWidth: 1.5))
-                        .rotationEffect(.degrees(-9))
-                        .padding(10)
+                        .padding(5)
+                        .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(Theme.stopBath, lineWidth: 1.4))
+                        .rotationEffect(.degrees(-7))
+                        .padding(.trailing, 8)
+                        .padding(.bottom, 6)
                         .transition(.scale(scale: 1.7).combined(with: .opacity))
                     }
                 }
