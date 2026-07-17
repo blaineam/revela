@@ -366,8 +366,17 @@ private struct FridgeFloor: View {
                 .allowsHitTesting(false)
             }
 
-            // Wall furniture, drifting a touch slower than the fridge
+            // Wall furniture, drifting a touch slower than the fridge.
+            // The top-left corner is RESERVED for the lab's neon — no
+            // knick-knack ever hangs there.
             GeometryReader { geo in
+                if labUnlocked {
+                    NeonLabSign(pointsLeft: true) {
+                        withAnimation(.spring(duration: 0.6)) { hallIndex = 0 }
+                    }
+                    .scaleEffect(0.82)
+                    .position(x: geo.size.width * 0.17, y: geo.size.height * 0.10)
+                }
                 WallClock()
                     .position(x: geo.size.width * 0.84, y: geo.size.height * 0.145)
                 CalendarPad()
@@ -387,14 +396,14 @@ private struct FridgeFloor: View {
                         FramedMiniPrint()
                     }
                 }
-                .position(x: geo.size.width * 0.13, y: geo.size.height * 0.155)
+                .position(x: geo.size.width * 0.30, y: geo.size.height * 0.165)
                 if let second = wallPhoto2 {
                     FramedUserPhoto(roll: second.roll, frame: second.frame, maxSide: 52) {
                         PickupRouter.shared.selection = MagnetSelection(
                             roll: second.roll, frame: second.frame, framed: true)
                     }
                     .rotationEffect(.degrees(-2))
-                    .position(x: geo.size.width * 0.29, y: geo.size.height * 0.085)
+                    .position(x: geo.size.width * 0.63, y: geo.size.height * 0.09)
                 }
             }
             .parallax(4)
@@ -447,18 +456,6 @@ private struct FridgeFloor: View {
 
         }
 
-        .overlay {
-            if labUnlocked {
-                GeometryReader { geo in
-                    NeonLabSign(pointsLeft: true) {
-                        withAnimation(.spring(duration: 0.6)) { hallIndex = 0 }
-                    }
-                    .scaleEffect(0.72)
-                    .rotationEffect(.degrees(-90))
-                    .position(x: 24, y: geo.size.height * 0.40)
-                }
-            }
-        }
         .sheet(isPresented: $showCalendar) { MonthCalendarView() }
         .onAppear {
             household.syncWithProgress(developedRolls: developedRolls)
