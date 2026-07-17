@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.3.0 — unreleased · "the lived-in pass"
+- Motion scenes: hold the shutter to film (24 fps; Super 8 stock runs at 18).
+  Scenes count as exposures, develop through the full film pipeline frame by
+  frame with dancing grain, and come back silent (authentic) or with mic
+  audio in a warm vinyl character — chosen when you load the roll.
+- The mail-off ritual: finishing an honest roll now rewinds the spool
+  (duration scales with frames shot), drops the canister into a padded
+  REVELA LAB mailer, stamps the ready date, and sends it off. Casual rolls
+  skip the ceremony.
+- Projector Night v1: from any photo box, put the roll on the big screen —
+  slide mounts, lamp dips, ka-chunk advance, fan hum, auto-carousel. Mirror
+  to the TV via AirPlay.
+- The kitchen is a room: plaster wall, wood floor, baseboard, a potted
+  plant, lamplight. A soft "kitchen radio" loop (procedurally composed,
+  voiced like a counter-top radio) plays while you're there.
+- The fridge is alive: 1–3 of your own developed prints are pinned under
+  magnets, re-dealt every visit. The door follows your finger — pull it
+  open, feel the seal pop — and the close thunk lands when the door does.
+  Film boxes gained cardboard depth (lid edge, lit top, shaded side, format
+  microtext).
+- The load ritual: foil tears, canister drops into the camera back, leader
+  threads — timed to the sound, no more frozen sheet.
+- Photo boxes open with a proper sound (cardboard drag, lid pop, prints
+  settling); the floor hints bob and are tappable; labels on the camera
+  rotate to face you in landscape (Apple Camera style); rewind sounds are
+  slower, warmer, and scale with the film on the spool.
+- Photos app delivery is now a single "Revela" album.
+
 ## 0.2.1 — unreleased
 - Fix film boxes not tappable: the door's tap target sat outside the 3D
   rotation, so an invisible full-size door still covered the open fridge.

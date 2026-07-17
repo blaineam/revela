@@ -3,8 +3,8 @@ import Photos
 
 /// Delivers developed frames to the photo library, one album per roll.
 enum PhotoSaver {
-    static func save(urls: [URL], toAlbum albumName: String) {
-        guard !urls.isEmpty else { return }
+    static func save(stills: [URL], movies: [URL] = [], toAlbum albumName: String) {
+        guard !stills.isEmpty || !movies.isEmpty else { return }
         // Album management reads the library, which needs readWrite — with
         // add-only access, fetching collections is a TCC privacy violation
         // (the OS aborts the process, no exception to catch).
@@ -12,20 +12,23 @@ enum PhotoSaver {
             switch status {
             case .authorized:
                 fetchOrCreateAlbum(named: albumName) { album in
-                    saveAssets(urls: urls, album: album)
+                    saveAssets(stills: stills, movies: movies, album: album)
                 }
             case .limited:
-                saveAssets(urls: urls, album: nil)
+                saveAssets(stills: stills, movies: movies, album: nil)
             default:
                 return
             }
         }
     }
 
-    private static func saveAssets(urls: [URL], album: PHAssetCollection?) {
+    private static func saveAssets(stills: [URL], movies: [URL], album: PHAssetCollection?) {
         PHPhotoLibrary.shared().performChanges {
-            let assetRequests = urls.compactMap {
+            var assetRequests = stills.compactMap {
                 PHAssetCreationRequest.creationRequestForAssetFromImage(atFileURL: $0)
+            }
+            assetRequests += movies.compactMap {
+                PHAssetCreationRequest.creationRequestForAssetFromVideo(atFileURL: $0)
             }
             if let album,
                let albumChange = PHAssetCollectionChangeRequest(for: album) {

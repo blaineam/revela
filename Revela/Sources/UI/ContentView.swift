@@ -17,6 +17,9 @@ struct ContentView: View {
             }
         }
         .animation(.easeInOut(duration: 0.35), value: store.currentRoll?.id)
+        .fullScreenCover(item: $store.mailOffRoll) { roll in
+            DropOffView(roll: roll)
+        }
         .onAppear {
             camera.start()
             SoundEngine.shared.prepare()

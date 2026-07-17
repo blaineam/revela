@@ -9,12 +9,16 @@ final class SoundEngine {
 
     enum Sound: String, CaseIterable {
         case shutter, windTick = "wind_tick", windThrow = "wind_throw"
-        case filmLoad = "film_load", rewind
+        case filmLoad = "film_load"
+        case rewindShort = "rewind_short", rewindMed = "rewind_med", rewindLong = "rewind_long"
         case fridgeOpen = "fridge_open", fridgeClose = "fridge_close"
         case photoFlip = "photo_flip", envelope, boxOpen = "box_open"
+        case fanHum = "fan_hum", kachunk, stamp, mailWhoosh = "mail_whoosh"
+        case cineRun = "cine_run", kitchenRadio = "kitchen_radio"
     }
 
     private var pools: [Sound: [AVAudioPlayer]] = [:]
+    private var loopers: [Sound: AVAudioPlayer] = [:]
     private let queue = DispatchQueue(label: "revela.sound")
 
     private init() {
@@ -40,13 +44,50 @@ final class SoundEngine {
     /// Warm the pools early so the first shutter isn't late.
     func prepare() {}
 
-    func play(_ sound: Sound, volume: Float = 1.0) {
-        queue.async { [self] in
+    func play(_ sound: Sound, volume: Float = 1.0, after delay: TimeInterval = 0) {
+        queue.asyncAfter(deadline: .now() + delay) { [self] in
             guard let pool = pools[sound] else { return }
             let player = pool.first { !$0.isPlaying } ?? pool.first
             player?.volume = volume
             player?.currentTime = 0
             player?.play()
+        }
+    }
+
+    /// The rewind crank works as long as there's film on the spool.
+    func playRewind(frames: Int) {
+        switch frames {
+        case ..<8: play(.rewindShort)
+        case ..<20: play(.rewindMed)
+        default: play(.rewindLong)
+        }
+    }
+
+    static func rewindDuration(frames: Int) -> TimeInterval {
+        switch frames {
+        case ..<8: return 0.8
+        case ..<20: return 1.6
+        default: return 2.6
+        }
+    }
+
+    func startLoop(_ sound: Sound, volume: Float = 1.0) {
+        queue.async { [self] in
+            if loopers[sound] == nil,
+               let url = Bundle.main.url(forResource: sound.rawValue, withExtension: "wav"),
+               let player = try? AVAudioPlayer(contentsOf: url) {
+                player.numberOfLoops = -1
+                loopers[sound] = player
+            }
+            loopers[sound]?.volume = volume
+            loopers[sound]?.currentTime = 0
+            loopers[sound]?.play()
+        }
+    }
+
+    func stopLoop(_ sound: Sound) {
+        queue.async { [self] in
+            loopers[sound]?.stop()
         }
     }
 }

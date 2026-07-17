@@ -11,6 +11,7 @@ struct CameraView: View {
     @State private var confirmRewind = false
     @State private var shutterFlash = false
     @State private var advanceNeeded = false
+    @State private var recPulse = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -28,9 +29,8 @@ struct CameraView: View {
         .confirmationDialog("Rewind early?", isPresented: $confirmRewind,
                             titleVisibility: .visible) {
             Button("Rewind — surrender unshot frames", role: .destructive) {
-                SoundEngine.shared.play(.rewind)
                 Haptics.advance()
-                store.rewindEarly()
+                store.rewindEarly()   // the mail-off ritual carries the sound
             }
             Button("Keep shooting", role: .cancel) {}
         } message: {
@@ -47,7 +47,7 @@ struct CameraView: View {
                 if roll.honest {
                     confirmRewind = true
                 } else {
-                    SoundEngine.shared.play(.rewind)
+                    SoundEngine.shared.playRewind(frames: roll.shotsUsed)
                     Haptics.advance()
                     store.rewindEarly()
                 }
@@ -75,11 +75,14 @@ struct CameraView: View {
                     .shadow(color: .white.opacity(0.35), radius: 0.5, y: 0.8)
                 HStack(spacing: 5) {
                     Circle()
-                        .fill(roll.honest ? Theme.stopBath : Color(white: 0.4))
+                        .fill(camera.isRecording ? Theme.stopBath
+                              : (roll.honest ? Theme.stopBath : Color(white: 0.4)))
                         .frame(width: 6, height: 6)
-                    Text(roll.honest ? "HONEST ROLL" : "CASUAL ROLL")
+                        .opacity(camera.isRecording ? (recPulse ? 1 : 0.25) : 1)
+                    Text(camera.isRecording ? "SCENE ROLLING"
+                         : (roll.honest ? "HONEST ROLL" : "CASUAL ROLL"))
                         .font(Theme.edge(9))
-                        .foregroundStyle(Color(white: 0.35))
+                        .foregroundStyle(camera.isRecording ? Theme.stopBath : Color(white: 0.35))
                 }
             }
 
@@ -95,6 +98,7 @@ struct CameraView: View {
                     .font(Theme.edge(8))
                     .foregroundStyle(Theme.amber.opacity(0.6))
             }
+            .tiltRotated()
             .frame(width: 52, height: 42)
             .background(Color(white: 0.06), in: RoundedRectangle(cornerRadius: 6))
             .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Color(white: 0.3), lineWidth: 1))
@@ -147,6 +151,7 @@ struct CameraView: View {
                         .padding(.horizontal, 8)
                         .padding(.vertical, 4)
                         .background(.black.opacity(0.45), in: Capsule())
+                        .tiltRotated()
                     Spacer()
                 }
                 .padding(24)
@@ -198,6 +203,7 @@ struct CameraView: View {
                             .font(Theme.edge(8))
                     }
                     .foregroundStyle(Color(white: 0.55))
+                    .tiltRotated()
                 }
                 Spacer()
                 Text(roll.isFull ? "ROLL COMPLETE" : (advanceNeeded ? "WIND TO COCK THE SHUTTER" : "READY"))
@@ -213,27 +219,66 @@ struct CameraView: View {
     }
 
     private var shutterButton: some View {
-        Button {
-            fire()
-        } label: {
-            ZStack {
-                Circle()
-                    .fill(LinearGradient(colors: [Color(white: 0.85), Color(white: 0.5)],
-                                         startPoint: .topLeading, endPoint: .bottomTrailing))
-                    .frame(width: 84, height: 84)
-                Circle()
-                    .fill(LinearGradient(colors: [Color(white: 0.25), Color(white: 0.1)],
-                                         startPoint: .top, endPoint: .bottom))
-                    .frame(width: 66, height: 66)
-                Circle()
-                    .fill(roll.isFull ? Color(white: 0.2) : Theme.stopBath)
-                    .frame(width: 22, height: 22)
-                    .shadow(color: .black.opacity(0.6), radius: 2, y: 1)
-            }
-            .shadow(color: .black.opacity(0.5), radius: 5, y: 3)
+        ZStack {
+            Circle()
+                .fill(LinearGradient(colors: [Color(white: 0.85), Color(white: 0.5)],
+                                     startPoint: .topLeading, endPoint: .bottomTrailing))
+                .frame(width: 84, height: 84)
+            Circle()
+                .fill(LinearGradient(colors: [Color(white: 0.25), Color(white: 0.1)],
+                                     startPoint: .top, endPoint: .bottom))
+                .frame(width: 66, height: 66)
+            Circle()
+                .fill(roll.isFull ? Color(white: 0.2) : Theme.stopBath)
+                .frame(width: camera.isRecording ? 34 : 22,
+                       height: camera.isRecording ? 34 : 22)
+                .shadow(color: .black.opacity(0.6), radius: 2, y: 1)
+                .animation(.spring(duration: 0.3), value: camera.isRecording)
         }
-        .disabled(advanceNeeded || roll.isFull || !camera.isRunning)
-        .accessibilityLabel("Shutter")
+        .shadow(color: .black.opacity(0.5), radius: 5, y: 3)
+        .opacity(advanceNeeded || roll.isFull || !camera.isRunning ? 0.55 : 1)
+        // Tap = a frame. Hold = a scene, until you let go.
+        .onTapGesture { fire() }
+        .gesture(
+            LongPressGesture(minimumDuration: 0.35)
+                .onEnded { _ in startScene() }
+        )
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 0)
+                .onEnded { _ in
+                    if camera.isRecording { stopScene() }
+                }
+        )
+        .accessibilityLabel("Shutter — tap for a frame, hold for a scene")
+    }
+
+    private func startScene() {
+        guard !advanceNeeded, !roll.isFull, camera.isRunning, !camera.isRecording else { return }
+        let fps: Int32 = roll.stock.id == "motion8" ? 18 : 24
+        camera.startRecording(fps: fps, withAudio: roll.audioMode == .vinyl)
+        SoundEngine.shared.startLoop(.cineRun, volume: 0.55)
+        Haptics.shutter()
+        recPulse = false
+        withAnimation(.easeInOut(duration: 0.55).repeatForever(autoreverses: true)) {
+            recPulse = true
+        }
+    }
+
+    private func stopScene() {
+        SoundEngine.shared.stopLoop(.cineRun)
+        camera.stopRecording { url in
+            guard let url else { return }
+            if let updated = store.recordVideo(from: url) {
+                if updated.isFull {
+                    if !updated.honest {
+                        SoundEngine.shared.playRewind(frames: updated.shotsUsed)
+                    }
+                } else if updated.honest {
+                    withAnimation(.snappy) { advanceNeeded = true }
+                }
+            }
+        }
+        Haptics.advance()
     }
 
     private func fire() {
@@ -246,9 +291,12 @@ struct CameraView: View {
             let updated = store.recordCapture(capture)
             if let updated {
                 if updated.isFull {
-                    // The roll auto-rewinds into the canister.
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
-                        SoundEngine.shared.play(.rewind)
+                    // Honest rolls get the full mail-off ritual; casual rolls
+                    // just rewind into the canister.
+                    if !updated.honest {
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+                            SoundEngine.shared.playRewind(frames: updated.shotsUsed)
+                        }
                     }
                 } else if updated.honest {
                     withAnimation(.snappy) { advanceNeeded = true }

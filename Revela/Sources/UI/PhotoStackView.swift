@@ -1,4 +1,5 @@
 import SwiftUI
+import AVKit
 
 /// A box of prints on the table. Flick the top print and it slides off and
 /// tucks in at the back of the stack; tap it to hold it close and zoom.
@@ -12,6 +13,7 @@ struct PhotoStackView: View {
     @State private var dragOffset: CGSize = .zero
     @State private var flying: Frame?
     @State private var zoomFrame: Frame?
+    @State private var showProjector = false
 
     var body: some View {
         ZStack {
@@ -60,6 +62,9 @@ struct PhotoStackView: View {
         .fullScreenCover(item: $zoomFrame) { frame in
             PhotoZoomView(roll: roll, frame: frame)
         }
+        .fullScreenCover(isPresented: $showProjector) {
+            ProjectorView(roll: roll)
+        }
         .preferredColorScheme(.dark)
         .statusBarHidden()
     }
@@ -87,8 +92,17 @@ struct PhotoStackView: View {
                     .contentTransition(.numericText())
             }
             Spacer()
-            // Space balance for the X button
-            Color.clear.frame(width: 41, height: 41)
+            Button {
+                Haptics.detent()
+                showProjector = true
+            } label: {
+                Image(systemName: "tv")
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(Theme.amber)
+                    .padding(10)
+                    .background(.black.opacity(0.35), in: Circle())
+            }
+            .accessibilityLabel("Projector night")
         }
         .padding(.horizontal, 20)
         .padding(.top, 18)
@@ -176,6 +190,20 @@ struct PrintView: View {
             }
             .frame(width: imageWidth, height: imageHeight)
             .clipped()
+            .overlay {
+                if frame.isVideo {
+                    // A movie scene in the box: sprocket edges + play badge
+                    VStack {
+                        SprocketStrip()
+                        Spacer()
+                        SprocketStrip()
+                    }
+                    Image(systemName: "play.circle.fill")
+                        .font(.system(size: 40))
+                        .foregroundStyle(.white.opacity(0.85))
+                        .shadow(color: .black.opacity(0.6), radius: 4)
+                }
+            }
 
             HStack {
                 Text("\(roll.stock.name)  ·  fr. \(frame.index)")
@@ -195,15 +223,33 @@ struct PrintView: View {
         .animation(.spring(duration: 0.45, bounce: 0.2), value: isTop)
         .task {
             guard image == nil else { return }
-            let url = store.frameURL(roll, index: frame.index)
+            let url = store.developedURL(roll, frame: frame)
+            let isVideo = frame.isVideo
             let loaded = await Task.detached {
-                ImageLoading.downsampled(url: url, maxDimension: 700)
+                isVideo ? ImageLoading.videoPoster(url: url, maxDimension: 700)
+                        : ImageLoading.downsampled(url: url, maxDimension: 700)
             }.value
             if let loaded {
                 image = loaded
                 isPortrait = loaded.size.height > loaded.size.width
             }
         }
+    }
+}
+
+/// The perforated edge of a strip of movie film.
+struct SprocketStrip: View {
+    var body: some View {
+        HStack(spacing: 7) {
+            ForEach(0..<14, id: \.self) { _ in
+                RoundedRectangle(cornerRadius: 1.5)
+                    .fill(.black.opacity(0.75))
+                    .frame(width: 8, height: 6)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 3)
+        .background(.black.opacity(0.35))
     }
 }
 
@@ -220,12 +266,18 @@ struct PhotoZoomView: View {
     @State private var lastScale: CGFloat = 1
     @State private var offset: CGSize = .zero
     @State private var lastOffset: CGSize = .zero
+    @State private var player: AVPlayer?
 
     var body: some View {
         ZStack {
             Color.black.ignoresSafeArea()
 
-            if let image {
+            if frame.isVideo {
+                if let player {
+                    VideoPlayer(player: player)
+                        .ignoresSafeArea()
+                }
+            } else if let image {
                 Image(uiImage: image)
                     .resizable()
                     .scaledToFit()
@@ -259,7 +311,7 @@ struct PhotoZoomView: View {
                             .background(.black.opacity(0.4), in: Circle())
                     }
                     Spacer()
-                    ShareLink(item: store.frameURL(roll, index: frame.index),
+                    ShareLink(item: store.developedURL(roll, frame: frame),
                               preview: SharePreview("\(roll.stock.name) · frame \(frame.index)")) {
                         Image(systemName: "square.and.arrow.up")
                             .font(.system(size: 17, weight: .semibold))
@@ -274,11 +326,18 @@ struct PhotoZoomView: View {
             }
         }
         .task {
-            let url = store.frameURL(roll, index: frame.index)
-            image = await Task.detached {
-                ImageLoading.downsampled(url: url, maxDimension: 1600)
-            }.value
+            if frame.isVideo {
+                let p = AVPlayer(url: store.videoURL(roll, index: frame.index))
+                p.play()
+                player = p
+            } else {
+                let url = store.frameURL(roll, index: frame.index)
+                image = await Task.detached {
+                    ImageLoading.downsampled(url: url, maxDimension: 1600)
+                }.value
+            }
         }
+        .onDisappear { player?.pause() }
         .statusBarHidden()
     }
 

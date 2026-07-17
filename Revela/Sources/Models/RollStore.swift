@@ -12,6 +12,8 @@ import SwiftUI
 final class RollStore: ObservableObject {
     @Published private(set) var rolls: [Roll] = []
     @Published private(set) var developingRollIDs: Set<UUID> = []
+    /// Set when an honest roll heads to the lab — the cue for the mail-off ritual.
+    @Published var mailOffRoll: Roll?
 
     /// The roll currently in the camera, if any.
     var currentRoll: Roll? { rolls.first { $0.status == .loaded } }
@@ -22,11 +24,24 @@ final class RollStore: ObservableObject {
     private func rollDir(_ id: UUID) -> URL { docs.appendingPathComponent("rolls/\(id.uuidString)") }
 
     func latentURL(_ roll: Roll, frame: Frame) -> URL {
-        let ext = frame.isRaw ? "dng" : "heic"
+        let ext = frame.isVideo ? "mov" : (frame.isRaw ? "dng" : "heic")
         return rollDir(roll.id).appendingPathComponent(String(format: "latent-%02d.%@", frame.index, ext))
     }
     func frameURL(_ roll: Roll, index: Int) -> URL {
         rollDir(roll.id).appendingPathComponent(String(format: "frame-%02d.heic", index))
+    }
+    func videoURL(_ roll: Roll, index: Int) -> URL {
+        rollDir(roll.id).appendingPathComponent(String(format: "frame-%02d.mov", index))
+    }
+    /// The developed artifact for a frame, whatever kind it is.
+    func developedURL(_ roll: Roll, frame: Frame) -> URL {
+        frame.isVideo ? videoURL(roll, index: frame.index) : frameURL(roll, index: frame.index)
+    }
+
+    /// Frames suitable for pinning to the fridge: developed stills.
+    var fridgeWorthyFrames: [(roll: Roll, frame: Frame)] {
+        rolls.filter { $0.status == .developed }
+            .flatMap { roll in roll.frames.filter { !$0.isVideo }.map { (roll, $0) } }
     }
 
     init() {
@@ -58,9 +73,11 @@ final class RollStore: ObservableObject {
     // MARK: - The ritual
 
     /// Load a fresh roll into the camera. One roll at a time — always.
-    func loadRoll(stock: FilmStock, capacity: Int, honest: Bool, service: LabService) {
+    func loadRoll(stock: FilmStock, capacity: Int, honest: Bool,
+                  audioMode: AudioMode = .silent, service: LabService) {
         guard currentRoll == nil else { return }
-        let roll = Roll.new(stock: stock, capacity: capacity, honest: honest, service: service)
+        let roll = Roll.new(stock: stock, capacity: capacity, honest: honest,
+                            audioMode: audioMode, service: service)
         try? fm.createDirectory(at: rollDir(roll.id), withIntermediateDirectories: true)
         update(roll)
     }
@@ -74,6 +91,26 @@ final class RollStore: ObservableObject {
                           capturedAt: Date(), isRaw: capture.isRaw)
         do {
             try capture.data.write(to: latentURL(roll, frame: frame), options: .atomic)
+        } catch {
+            return nil
+        }
+        roll.frames.append(frame)
+        update(roll)
+        if roll.isFull {
+            dropOff(roll)
+        }
+        return roll
+    }
+
+    /// Store a recorded scene on the current roll — one exposure, like a
+    /// wind-on of the motion camera.
+    @discardableResult
+    func recordVideo(from tempURL: URL) -> Roll? {
+        guard var roll = currentRoll, !roll.isFull else { return nil }
+        let frame = Frame(id: UUID(), index: roll.shotsUsed + 1,
+                          capturedAt: Date(), isRaw: false, isVideo: true)
+        do {
+            try fm.moveItem(at: tempURL, to: latentURL(roll, frame: frame))
         } catch {
             return nil
         }
@@ -105,6 +142,7 @@ final class RollStore: ObservableObject {
             roll.status = .atLab(ready: ready)
             update(roll)
             scheduleRevealNotification(for: roll, at: ready)
+            mailOffRoll = roll
         } else {
             roll.status = .atLab(ready: Date())
             update(roll)
@@ -127,10 +165,21 @@ final class RollStore: ObservableObject {
     private func develop(_ roll: Roll) async {
         let stock = roll.stock
         var developedCount = 0
+        let audioMode = roll.audioMode
         for frame in roll.frames {
             let latent = latentURL(roll, frame: frame)
-            let out = frameURL(roll, index: frame.index)
+            let out = developedURL(roll, frame: frame)
             if fm.fileExists(atPath: out.path) { developedCount += 1; continue }
+
+            if frame.isVideo {
+                if (try? await VideoDeveloper.develop(
+                        input: latent, output: out, stock: stock, audio: audioMode)) != nil {
+                    developedCount += 1
+                    try? fm.removeItem(at: latent)
+                }
+                continue
+            }
+
             guard let data = try? Data(contentsOf: latent) else { continue }
             let isRaw = frame.isRaw
             let rendered = await Task.detached(priority: .userInitiated) {
@@ -149,10 +198,12 @@ final class RollStore: ObservableObject {
         update(done)
         developingRollIDs.remove(roll.id)
 
-        // Deliver to the photo library, one album per roll.
-        let urls = roll.frames.map { frameURL(roll, index: $0.index) }.filter { fm.fileExists(atPath: $0.path) }
-        let albumName = "Revela · \(stock.name)"
-        PhotoSaver.save(urls: urls, toAlbum: albumName)
+        // Deliver everything to the one Revela album.
+        let stills = roll.frames.filter { !$0.isVideo }
+            .map { frameURL(roll, index: $0.index) }.filter { fm.fileExists(atPath: $0.path) }
+        let movies = roll.frames.filter { $0.isVideo }
+            .map { videoURL(roll, index: $0.index) }.filter { fm.fileExists(atPath: $0.path) }
+        PhotoSaver.save(stills: stills, movies: movies, toAlbum: "Revela")
         _ = developedCount
     }
 

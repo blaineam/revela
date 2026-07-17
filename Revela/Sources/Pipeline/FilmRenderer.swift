@@ -71,7 +71,9 @@ final class FilmRenderer {
     }
 
     /// Full pipeline on a CIImage. Also used for thumbnails and, later, Lab Mode.
-    func apply(stock: FilmStock, to input: CIImage) -> CIImage {
+    /// `grainOffset` shifts the noise field — pass a fresh offset per video
+    /// frame so grain dances instead of freezing in place.
+    func apply(stock: FilmStock, to input: CIImage, grainOffset: CGPoint = .zero) -> CIImage {
         var image = input
 
         // 1. Emulsion: the baked characteristic-curve cube.
@@ -102,7 +104,8 @@ final class FilmRenderer {
 
         // 4. Grain: monochrome plate, soft-light blended.
         if stock.grainAmount > 0.01 {
-            image = grain(image, amount: stock.grainAmount, size: stock.grainSize, scale: scale)
+            image = grain(image, amount: stock.grainAmount, size: stock.grainSize,
+                          scale: scale, offset: grainOffset)
         }
 
         // 5. Optics: vignette.
@@ -153,8 +156,12 @@ final class FilmRenderer {
         return add.outputImage?.settingAlphaOne(in: image.extent) ?? image
     }
 
-    func grain(_ image: CIImage, amount: Double, size: Double, scale: CGFloat) -> CIImage {
-        guard let noise = CIFilter.randomGenerator().outputImage else { return image }
+    func grain(_ image: CIImage, amount: Double, size: Double, scale: CGFloat,
+               offset: CGPoint = .zero) -> CIImage {
+        guard var noise = CIFilter.randomGenerator().outputImage else { return image }
+        if offset != .zero {
+            noise = noise.transformed(by: .init(translationX: offset.x, y: offset.y))
+        }
 
         var plate = noise
             .applyingFilter("CIColorControls", parameters: [

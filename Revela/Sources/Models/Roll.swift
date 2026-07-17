@@ -27,13 +27,15 @@ struct Frame: Codable, Identifiable {
     let id: UUID
     let index: Int          // 1-based, like the counter
     let capturedAt: Date
-    var isRaw: Bool = false // latent is a Bayer DNG rather than HEIF
+    var isRaw: Bool = false   // latent is a DNG rather than HEIF
+    var isVideo: Bool = false // latent is a movie scene
 
-    init(id: UUID, index: Int, capturedAt: Date, isRaw: Bool) {
+    init(id: UUID, index: Int, capturedAt: Date, isRaw: Bool, isVideo: Bool = false) {
         self.id = id
         self.index = index
         self.capturedAt = capturedAt
         self.isRaw = isRaw
+        self.isVideo = isVideo
     }
 
     init(from decoder: Decoder) throws {
@@ -42,6 +44,21 @@ struct Frame: Codable, Identifiable {
         index = try c.decode(Int.self, forKey: .index)
         capturedAt = try c.decode(Date.self, forKey: .capturedAt)
         isRaw = try c.decodeIfPresent(Bool.self, forKey: .isRaw) ?? false
+        isVideo = try c.decodeIfPresent(Bool.self, forKey: .isVideo) ?? false
+    }
+}
+
+/// What the microphone does during motion scenes.
+enum AudioMode: String, Codable, CaseIterable, Identifiable {
+    case silent   // authentic: home movies never had sound
+    case vinyl    // mic audio, developed with a warm record-player character
+
+    var id: String { rawValue }
+    var label: String {
+        switch self {
+        case .silent: return "Silent · authentic"
+        case .vinyl: return "Mic · vinyl"
+        }
     }
 }
 
@@ -57,10 +74,35 @@ struct Roll: Codable, Identifiable {
     let stockID: String
     let capacity: Int       // 12 / 24 / 36
     let honest: Bool
+    var audioMode: AudioMode = .silent
     var service: LabService
     let loadedAt: Date
     var status: Status
     var frames: [Frame]
+
+    enum CodingKeys: String, CodingKey {
+        case id, stockID, capacity, honest, audioMode, service, loadedAt, status, frames
+    }
+
+    init(id: UUID, stockID: String, capacity: Int, honest: Bool, audioMode: AudioMode,
+         service: LabService, loadedAt: Date, status: Status, frames: [Frame]) {
+        self.id = id; self.stockID = stockID; self.capacity = capacity
+        self.honest = honest; self.audioMode = audioMode; self.service = service
+        self.loadedAt = loadedAt; self.status = status; self.frames = frames
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id)
+        stockID = try c.decode(String.self, forKey: .stockID)
+        capacity = try c.decode(Int.self, forKey: .capacity)
+        honest = try c.decode(Bool.self, forKey: .honest)
+        audioMode = try c.decodeIfPresent(AudioMode.self, forKey: .audioMode) ?? .silent
+        service = try c.decode(LabService.self, forKey: .service)
+        loadedAt = try c.decode(Date.self, forKey: .loadedAt)
+        status = try c.decode(Status.self, forKey: .status)
+        frames = try c.decode([Frame].self, forKey: .frames)
+    }
 
     var stock: FilmStock { FilmStock.stock(for: stockID) }
     var shotsUsed: Int { frames.count }
@@ -72,8 +114,10 @@ struct Roll: Codable, Identifiable {
         return false
     }
 
-    static func new(stock: FilmStock, capacity: Int, honest: Bool, service: LabService) -> Roll {
+    static func new(stock: FilmStock, capacity: Int, honest: Bool,
+                    audioMode: AudioMode, service: LabService) -> Roll {
         Roll(id: UUID(), stockID: stock.id, capacity: capacity, honest: honest,
-             service: service, loadedAt: Date(), status: .loaded, frames: [])
+             audioMode: audioMode, service: service, loadedAt: Date(),
+             status: .loaded, frames: [])
     }
 }

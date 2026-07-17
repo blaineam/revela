@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The kitchen: the fridge holds fresh film, and the shelf above it holds
-/// everything you've shot. Swipe up to reach the shelf, down for the fridge.
+/// everything you've shot. Swipe (or tap the hints) to move between them.
 struct KitchenView: View {
     @EnvironmentObject private var store: RollStore
 
@@ -13,9 +13,9 @@ struct KitchenView: View {
         GeometryReader { geo in
             let h = geo.size.height
             VStack(spacing: 0) {
-                ShelfFloor()
+                ShelfFloor(onNavigateDown: { floor = .fridge; Haptics.detent() })
                     .frame(width: geo.size.width, height: h)
-                FridgeFloor()
+                FridgeFloor(onNavigateUp: { floor = .shelf; Haptics.detent() })
                     .frame(width: geo.size.width, height: h)
             }
             .offset(y: (floor == .fridge ? -h : 0) + dragOffset)
@@ -46,6 +46,102 @@ struct KitchenView: View {
         }
         .background(Theme.darkroom)
         .ignoresSafeArea()
+        .onAppear {
+            SoundEngine.shared.startLoop(.kitchenRadio, volume: 0.22)
+        }
+        .onDisappear {
+            SoundEngine.shared.stopLoop(.kitchenRadio)
+        }
+    }
+}
+
+// MARK: - The room
+
+/// Warm plaster wall, baseboard, and worn wood floor — somebody lives here.
+private struct RoomBackground: View {
+    var lampGlow: Bool = true
+
+    var body: some View {
+        GeometryReader { geo in
+            let floorTop = geo.size.height * 0.82
+            ZStack(alignment: .top) {
+                // Plaster wall with a soft lamp pool
+                LinearGradient(colors: [Color(red: 0.19, green: 0.15, blue: 0.115),
+                                        Color(red: 0.145, green: 0.11, blue: 0.085)],
+                               startPoint: .top, endPoint: .bottom)
+                if lampGlow {
+                    RadialGradient(colors: [Color(red: 1.0, green: 0.8, blue: 0.5).opacity(0.13), .clear],
+                                   center: .init(x: 0.5, y: 0.22), startRadius: 30, endRadius: 420)
+                }
+
+                // Wallpaper: faint vertical stripes
+                Canvas { context, size in
+                    var x: CGFloat = 14
+                    while x < size.width {
+                        context.fill(Path(CGRect(x: x, y: 0, width: 2, height: floorTop)),
+                                     with: .color(.white.opacity(0.016)))
+                        x += 34
+                    }
+                }
+
+                // Baseboard
+                Rectangle()
+                    .fill(LinearGradient(colors: [Color(red: 0.32, green: 0.25, blue: 0.18),
+                                                  Color(red: 0.24, green: 0.18, blue: 0.13)],
+                                         startPoint: .top, endPoint: .bottom))
+                    .frame(height: 14)
+                    .offset(y: floorTop - 14)
+
+                // Wood floor
+                VStack(spacing: 2) {
+                    ForEach(0..<5, id: \.self) { i in
+                        Rectangle()
+                            .fill(LinearGradient(
+                                colors: [Color(red: 0.30 - Double(i) * 0.02, green: 0.21 - Double(i) * 0.015, blue: 0.13 - Double(i) * 0.01),
+                                         Color(red: 0.26 - Double(i) * 0.02, green: 0.18 - Double(i) * 0.015, blue: 0.11 - Double(i) * 0.01)],
+                                startPoint: .leading, endPoint: .trailing))
+                            .frame(maxHeight: .infinity)
+                    }
+                }
+                .frame(height: geo.size.height - floorTop)
+                .offset(y: floorTop)
+            }
+        }
+        .ignoresSafeArea()
+    }
+}
+
+/// A bobbing, tappable hint between floors.
+private struct FloorHint: View {
+    let label: String
+    let up: Bool
+    let action: () -> Void
+    @State private var bob = false
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 3) {
+                if up {
+                    Image(systemName: "chevron.compact.up")
+                        .font(.system(size: 26))
+                        .offset(y: bob ? -4 : 2)
+                }
+                Text(label)
+                    .font(Theme.edge(10))
+                if !up {
+                    Image(systemName: "chevron.compact.down")
+                        .font(.system(size: 26))
+                        .offset(y: bob ? 4 : -2)
+                }
+            }
+            .foregroundStyle(Theme.amber.opacity(0.75))
+        }
+        .onAppear {
+            withAnimation(.easeInOut(duration: 1.1).repeatForever(autoreverses: true)) {
+                bob = true
+            }
+        }
+        .accessibilityLabel(label)
     }
 }
 
@@ -53,46 +149,95 @@ struct KitchenView: View {
 
 private struct FridgeFloor: View {
     @EnvironmentObject private var store: RollStore
-    @State private var doorOpen = false
+    let onNavigateUp: () -> Void
+    @State private var doorAngle: Double = 0        // 0 closed … -104 open
     @State private var selected: FilmStock?
+    @State private var magnets: [(roll: Roll, frame: Frame)] = []
+
+    private var doorOpen: Bool { doorAngle < -90 }
 
     var body: some View {
-        VStack(spacing: 12) {
-            // Hint up to the shelf
-            VStack(spacing: 2) {
-                Image(systemName: "chevron.compact.up")
-                    .font(.system(size: 28))
-                    .foregroundStyle(Theme.silver.opacity(0.6))
-                Text("THE SHELF")
-                    .font(Theme.edge(10))
-                    .foregroundStyle(Theme.silver.opacity(0.5))
+        ZStack {
+            RoomBackground()
+
+            VStack(spacing: 12) {
+                FloorHint(label: "SWIPE UP · THE SHELF", up: true, action: onNavigateUp)
+                    .padding(.top, 62)
+
+                Spacer(minLength: 8)
+
+                HStack(alignment: .bottom, spacing: 0) {
+                    PottedPlant()
+                        .frame(width: 54)
+                        .padding(.bottom, 4)
+                    FridgeBody(doorAngle: $doorAngle, selected: $selected, magnets: magnets)
+                        .padding(.horizontal, 8)
+                    Color.clear.frame(width: 54)
+                }
+                .padding(.horizontal, 16)
+
+                Text(doorOpen ? "Pick a box." : "Film keeps best in the fridge.")
+                    .font(Theme.edge(12))
+                    .foregroundStyle(Theme.silver.opacity(0.7))
+                    .padding(.bottom, 46)
             }
-            .padding(.top, 66)
-
-            Spacer(minLength: 8)
-
-            FridgeBody(doorOpen: $doorOpen, selected: $selected)
-                .padding(.horizontal, 34)
-
-            Text(doorOpen ? "Pick a box." : "Film keeps best in the fridge.")
-                .font(Theme.edge(12))
-                .foregroundStyle(Theme.silver.opacity(0.7))
-                .padding(.bottom, 46)
         }
+        .onAppear { dealMagnets() }
         .sheet(item: $selected) { stock in
             StockDetailView(stock: stock)
                 .presentationDetents([.large])
         }
     }
+
+    /// 1–3 of the user's own developed frames, re-dealt every visit.
+    private func dealMagnets() {
+        let pool = store.fridgeWorthyFrames
+        magnets = Array(pool.shuffled().prefix(pool.count >= 3 ? 3 : min(pool.count, 2)))
+    }
+}
+
+private struct PottedPlant: View {
+    var body: some View {
+        VStack(spacing: -6) {
+            ZStack {
+                leaf(angle: -28, height: 46)
+                leaf(angle: 24, height: 52)
+                leaf(angle: -4, height: 60)
+            }
+            .frame(height: 58)
+            // Terracotta pot
+            UnevenRoundedRectangle(topLeadingRadius: 4, bottomLeadingRadius: 10,
+                                   bottomTrailingRadius: 10, topTrailingRadius: 4)
+                .fill(LinearGradient(colors: [Color(red: 0.63, green: 0.36, blue: 0.24),
+                                              Color(red: 0.48, green: 0.26, blue: 0.17)],
+                                     startPoint: .top, endPoint: .bottom))
+                .frame(width: 40, height: 34)
+        }
+        .shadow(color: .black.opacity(0.4), radius: 4, y: 3)
+    }
+
+    private func leaf(angle: Double, height: CGFloat) -> some View {
+        Ellipse()
+            .fill(LinearGradient(colors: [Color(red: 0.24, green: 0.38, blue: 0.22),
+                                          Color(red: 0.14, green: 0.25, blue: 0.13)],
+                                 startPoint: .top, endPoint: .bottom))
+            .frame(width: 16, height: height)
+            .rotationEffect(.degrees(angle), anchor: .bottom)
+    }
 }
 
 private struct FridgeBody: View {
     @EnvironmentObject private var store: RollStore
-    @Binding var doorOpen: Bool
+    @Binding var doorAngle: Double
     @Binding var selected: FilmStock?
+    let magnets: [(roll: Roll, frame: Frame)]
+
+    @State private var dragging = false
+    @State private var sealPopped = false
 
     private let mint = Color(red: 0.72, green: 0.82, blue: 0.76)
     private let mintDark = Color(red: 0.55, green: 0.67, blue: 0.60)
+    private var doorOpen: Bool { doorAngle < -90 }
 
     var body: some View {
         GeometryReader { geo in
@@ -119,7 +264,7 @@ private struct FridgeBody: View {
                     .frame(width: size.width * 0.9, height: 90)
                     .blur(radius: 32)
                     .offset(y: -16)
-                    .animation(.easeOut(duration: 0.4).delay(0.15), value: doorOpen)
+                    .animation(.easeOut(duration: 0.4).delay(0.1), value: doorOpen)
             }
             .overlay {
                 VStack(spacing: 0) {
@@ -147,24 +292,59 @@ private struct FridgeBody: View {
                 .padding(.horizontal, 10)
             }
             .clipShape(RoundedRectangle(cornerRadius: 22))
-            .opacity(doorOpen ? 1 : 0.999)  // keep in the render tree
     }
+
+    // MARK: The door — tap to toggle, or pull it like you mean it
 
     private func door(size: CGSize) -> some View {
         DoorFlip(
-            angle: doorOpen ? -104 : 0,
+            angle: doorAngle,
             front: ZStack { doorShell(size: size); doorFront(size: size) },
             back: doorBack(size: size),
-            onTap: {
-                doorOpen.toggle()
-                SoundEngine.shared.play(doorOpen ? .fridgeOpen : .fridgeClose)
-                Haptics.advance()
-            }
+            onTap: { toggleDoor() }
         )
-        .animation(.spring(duration: 0.7, bounce: 0.24), value: doorOpen)
+        .animation(dragging ? nil : .spring(duration: 0.7, bounce: 0.24), value: doorAngle)
         .compositingGroup()
         .shadow(color: .black.opacity(doorOpen ? 0.55 : 0.3),
                 radius: doorOpen ? 18 : 6, x: doorOpen ? 26 : 3, y: 6)
+        .highPriorityGesture(doorDrag(size: size))
+    }
+
+    private func toggleDoor() {
+        let opening = !doorOpen
+        doorAngle = opening ? -104 : 0
+        if opening {
+            SoundEngine.shared.play(.fridgeOpen)
+        } else {
+            // The thunk belongs to the moment the seal catches, not the tap.
+            SoundEngine.shared.play(.fridgeClose, after: 0.42)
+        }
+        Haptics.advance()
+    }
+
+    private func doorDrag(size: CGSize) -> some Gesture {
+        DragGesture(minimumDistance: 8, coordinateSpace: .global)
+            .onChanged { value in
+                dragging = true
+                let base: Double = doorOpen ? -104 : 0
+                let proposed = base + Double(value.translation.width / size.width) * -130
+                doorAngle = min(0, max(-115, proposed))
+                if !sealPopped, doorAngle < -8, base == 0 {
+                    sealPopped = true
+                    SoundEngine.shared.play(.fridgeOpen)
+                    Haptics.detent()
+                }
+            }
+            .onEnded { _ in
+                dragging = false
+                let willOpen = doorAngle < -52
+                if !willOpen, doorAngle < -8 {
+                    SoundEngine.shared.play(.fridgeClose, after: 0.28)
+                }
+                doorAngle = willOpen ? -104 : 0
+                sealPopped = false
+                Haptics.advance()
+            }
     }
 
     private func doorShell(size: CGSize) -> some View {
@@ -220,10 +400,18 @@ private struct FridgeBody: View {
                 .shadow(color: .white.opacity(0.5), radius: 0.5, y: 1)
                 .offset(y: -size.height * 0.37)
 
-            // A little instant-photo magnet
-            PolaroidMagnet()
-                .rotationEffect(.degrees(-7))
-                .offset(x: -size.width * 0.24, y: -size.height * 0.12)
+            // The user's own prints, pinned with magnets
+            if magnets.isEmpty {
+                PolaroidMagnet()
+                    .rotationEffect(.degrees(-7))
+                    .offset(x: -size.width * 0.24, y: -size.height * 0.12)
+            } else {
+                ForEach(Array(magnets.enumerated()), id: \.element.frame.id) { i, item in
+                    MagnetPhoto(roll: item.roll, frame: item.frame)
+                        .rotationEffect(.degrees([-7.0, 5.0, -3.0][i % 3]))
+                        .offset(magnetOffset(i, size: size))
+                }
+            }
 
             // Chrome handle, hinge side opposite
             Capsule()
@@ -233,6 +421,15 @@ private struct FridgeBody: View {
                 .shadow(color: .black.opacity(0.4), radius: 3, x: 2, y: 3)
                 .offset(x: size.width / 2 - 20)
         }
+    }
+
+    private func magnetOffset(_ i: Int, size: CGSize) -> CGSize {
+        let spots: [CGSize] = [
+            CGSize(width: -size.width * 0.22, height: -size.height * 0.13),
+            CGSize(width: size.width * 0.16, height: -size.height * 0.02),
+            CGSize(width: -size.width * 0.12, height: size.height * 0.20),
+        ]
+        return spots[i % spots.count]
     }
 
     /// The inside of the door: cream liner with racks of spare canisters.
@@ -277,7 +474,6 @@ private struct FridgeBody: View {
 
 /// A hinged door whose two faces swap exactly when the animated angle passes
 /// edge-on (90°) — from the viewer's point of view, never on a timer.
-/// `Animatable` conformance means `angle` is interpolated per frame.
 private struct DoorFlip<Front: View, Back: View>: View, Animatable {
     var angle: Double        // 0 = closed … -104 = open
     let front: Front
@@ -307,6 +503,45 @@ private struct DoorFlip<Front: View, Back: View>: View, Animatable {
     }
 }
 
+/// One of the user's developed frames, pinned under a magnet dot.
+private struct MagnetPhoto: View {
+    @EnvironmentObject private var store: RollStore
+    let roll: Roll
+    let frame: Frame
+    @State private var image: UIImage?
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ZStack {
+                Color(white: 0.2)
+                if let image {
+                    Image(uiImage: image).resizable().scaledToFill()
+                }
+            }
+            .frame(width: 62, height: 50)
+            .clipped()
+        }
+        .padding(5)
+        .background(Color(red: 0.96, green: 0.95, blue: 0.9))
+        .overlay(alignment: .top) {
+            Circle()
+                .fill(LinearGradient(colors: [Theme.stopBath, Theme.stopBath.opacity(0.7)],
+                                     startPoint: .topLeading, endPoint: .bottomTrailing))
+                .frame(width: 13, height: 13)
+                .shadow(color: .black.opacity(0.4), radius: 1, y: 1)
+                .offset(y: -5)
+        }
+        .shadow(color: .black.opacity(0.35), radius: 2, x: 1, y: 2)
+        .task {
+            guard image == nil else { return }
+            let url = store.frameURL(roll, index: frame.index)
+            image = await Task.detached {
+                ImageLoading.downsampled(url: url, maxDimension: 130)
+            }.value
+        }
+    }
+}
+
 private struct PolaroidMagnet: View {
     var body: some View {
         VStack(spacing: 3) {
@@ -322,41 +557,75 @@ private struct PolaroidMagnet: View {
     }
 }
 
-/// A box of film on the fridge shelf.
+/// A box of film on the fridge shelf — with actual cardboard dimension:
+/// a lid edge, a lit top face, and a shaded side.
 struct FilmBoxView: View {
     let stock: FilmStock
 
     var body: some View {
+        ZStack(alignment: .topLeading) {
+            // Side face (right): darker, skewed back
+            frontFace
+                .offset(x: 5, y: -5)
+                .brightness(-0.22)
+                .saturation(0.8)
+
+            frontFace
+        }
+        .shadow(color: .black.opacity(0.5), radius: 3, x: 2, y: 3)
+    }
+
+    private var frontFace: some View {
         VStack(spacing: 0) {
-            // Top flap
+            // Lid flap line
             Rectangle()
                 .fill(Color.black.opacity(0.32))
-                .frame(height: 8)
+                .frame(height: 7)
+                .overlay(alignment: .bottom) {
+                    Rectangle().fill(.white.opacity(0.25)).frame(height: 1)
+                }
             LinearGradient(colors: stock.swatch,
                            startPoint: .topLeading, endPoint: .bottomTrailing)
-                .frame(height: 30)
+                .frame(height: 28)
+                .overlay(alignment: .bottomTrailing) {
+                    Text("\(stock.iso)")
+                        .font(Theme.display(13))
+                        .foregroundStyle(.white)
+                        .shadow(color: .black.opacity(0.7), radius: 1, y: 1)
+                        .padding(3)
+                }
             VStack(spacing: 1) {
                 Text(stock.name)
-                    .font(Theme.display(10))
+                    .font(Theme.display(9.5))
                     .minimumScaleFactor(0.6)
                     .lineLimit(1)
-                Text("ISO \(stock.iso)")
-                    .font(Theme.edge(8))
-                    .foregroundStyle(Theme.amber)
+                Text(kindLine)
+                    .font(.system(size: 5.5, weight: .semibold))
+                    .kerning(0.4)
+                    .foregroundStyle(Theme.ink.opacity(0.65))
             }
-            .padding(.vertical, 6)
+            .padding(.vertical, 5)
             .padding(.horizontal, 3)
             .frame(maxWidth: .infinity)
             .background(Color(red: 0.93, green: 0.89, blue: 0.8))
             .foregroundStyle(Theme.ink)
         }
-        .frame(width: 74)
-        .clipShape(RoundedRectangle(cornerRadius: 4))
-        .shadow(color: .black.opacity(0.5), radius: 3, x: 1, y: 2)
+        .frame(width: 72)
+        .clipShape(RoundedRectangle(cornerRadius: 3))
+    }
+
+    private var kindLine: String {
+        switch stock.kind {
+        case .colorNegative: return "COLOR NEGATIVE FILM"
+        case .slide: return "COLOR REVERSAL FILM"
+        case .blackAndWhite: return "PANCHROMATIC B&W"
+        case .instant: return "INSTANT FILM"
+        case .cine: return "MOTION PICTURE FILM"
+        }
     }
 }
 
-// MARK: - Stock detail ("the back of the box")
+// MARK: - Stock detail ("the back of the box") + the load ritual
 
 struct StockDetailView: View {
     @EnvironmentObject private var store: RollStore
@@ -365,11 +634,33 @@ struct StockDetailView: View {
 
     @State private var capacity = 24
     @State private var honest = true
+    @State private var audioMode: AudioMode = .silent
     @State private var service: LabService = .rush
+    @State private var loading = false
 
     private var cameraOccupied: Bool { store.currentRoll != nil }
 
     var body: some View {
+        ZStack {
+            if loading {
+                LoadRitualView(stock: stock) {
+                    store.loadRoll(stock: stock, capacity: capacity, honest: honest,
+                                   audioMode: audioMode, service: service)
+                    dismiss()
+                }
+                .transition(.opacity)
+            } else {
+                detail
+                    .transition(.opacity)
+            }
+        }
+        .animation(.easeInOut(duration: 0.3), value: loading)
+        .background(Theme.darkroom)
+        .preferredColorScheme(.dark)
+        .interactiveDismissDisabled(loading)
+    }
+
+    private var detail: some View {
         ScrollView {
             VStack(spacing: 20) {
                 LinearGradient(colors: stock.swatch,
@@ -437,12 +728,20 @@ struct StockDetailView: View {
                         .pickerStyle(.segmented)
                     }
 
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("Motion scenes (hold the shutter)")
+                            .font(Theme.edge(11))
+                            .foregroundStyle(Theme.silver)
+                        Picker("Sound", selection: $audioMode) {
+                            ForEach(AudioMode.allCases) { mode in
+                                Text(mode.label).tag(mode)
+                            }
+                        }
+                        .pickerStyle(.segmented)
+                    }
+
                     Button {
-                        SoundEngine.shared.play(.filmLoad)
-                        Haptics.advance()
-                        store.loadRoll(stock: stock, capacity: capacity,
-                                       honest: honest, service: service)
-                        dismiss()
+                        loading = true
                     } label: {
                         Text("Tear the foil · load the camera")
                             .font(Theme.display(16))
@@ -456,8 +755,6 @@ struct StockDetailView: View {
             }
             .padding(22)
         }
-        .background(Theme.darkroom)
-        .preferredColorScheme(.dark)
     }
 
     private var kindLabel: String {
@@ -480,10 +777,128 @@ struct StockDetailView: View {
     }
 }
 
+/// The load ritual, timed to the film_load sound: foil tears at 0.0s, the
+/// canister drops at ~0.34s, the leader catches at ~0.52s.
+private struct LoadRitualView: View {
+    let stock: FilmStock
+    let onLoaded: () -> Void
+
+    private enum Phase { case foil, drop, thread, ready }
+    @State private var phase: Phase = .foil
+    @State private var foilSplit: CGFloat = 0
+
+    var body: some View {
+        VStack(spacing: 34) {
+            Spacer()
+
+            ZStack {
+                // Camera back silhouette
+                RoundedRectangle(cornerRadius: 14)
+                    .fill(Color(white: 0.09))
+                    .frame(width: 250, height: 160)
+                    .overlay {
+                        HStack {
+                            Circle().strokeBorder(Color(white: 0.3), lineWidth: 3)
+                                .frame(width: 62, height: 62)
+                            Spacer()
+                            RoundedRectangle(cornerRadius: 3)
+                                .strokeBorder(Color(white: 0.3), lineWidth: 2)
+                                .frame(width: 54, height: 74)
+                        }
+                        .padding(.horizontal, 36)
+                    }
+                    .opacity(phase == .foil ? 0 : 1)
+
+                // The canister
+                RoundedRectangle(cornerRadius: 7)
+                    .fill(LinearGradient(colors: [Color(white: 0.35), Color(white: 0.78), Color(white: 0.3)],
+                                         startPoint: .leading, endPoint: .trailing))
+                    .frame(width: 46, height: 66)
+                    .overlay {
+                        LinearGradient(colors: stock.swatch, startPoint: .top, endPoint: .bottom)
+                            .frame(width: 46, height: 26)
+                            .clipShape(RoundedRectangle(cornerRadius: 2))
+                    }
+                    .offset(x: phase == .foil ? 0 : -66,
+                            y: phase == .foil ? 0 : (phase == .drop ? -8 : 0))
+                    .scaleEffect(phase == .foil ? 1.35 : 1)
+                    .animation(.spring(duration: 0.45, bounce: 0.3), value: phase)
+
+                // Foil halves tearing apart
+                if phase == .foil {
+                    HStack(spacing: foilSplit) {
+                        foilHalf(leading: true)
+                        foilHalf(leading: false)
+                    }
+                    .transition(.opacity)
+                }
+
+                // The leader threading across
+                if phase == .thread || phase == .ready {
+                    RoundedRectangle(cornerRadius: 2)
+                        .fill(Color(red: 0.75, green: 0.42, blue: 0.16))
+                        .frame(width: phase == .ready ? 128 : 30, height: 30)
+                        .offset(x: phase == .ready ? 8 : -40)
+                        .animation(.easeOut(duration: 0.4), value: phase)
+                }
+            }
+            .frame(height: 220)
+
+            Text(caption)
+                .font(Theme.edge(13))
+                .foregroundStyle(Theme.silver)
+                .contentTransition(.opacity)
+
+            Spacer()
+        }
+        .frame(maxWidth: .infinity)
+        .background(Theme.darkroom)
+        .onAppear { run() }
+    }
+
+    private var caption: String {
+        switch phase {
+        case .foil: return "Tearing the foil…"
+        case .drop: return "Dropping the canister in…"
+        case .thread: return "Threading the leader…"
+        case .ready: return "Wound to frame one. Go."
+        }
+    }
+
+    private func foilHalf(leading: Bool) -> some View {
+        UnevenRoundedRectangle(
+            topLeadingRadius: leading ? 8 : 1, bottomLeadingRadius: leading ? 8 : 3,
+            bottomTrailingRadius: leading ? 3 : 8, topTrailingRadius: leading ? 1 : 8)
+            .fill(LinearGradient(colors: [Color(white: 0.72), Color(white: 0.5), Color(white: 0.68)],
+                                 startPoint: .topLeading, endPoint: .bottomTrailing))
+            .frame(width: 52, height: 104)
+    }
+
+    private func run() {
+        SoundEngine.shared.play(.filmLoad)
+        withAnimation(.easeIn(duration: 0.3)) { foilSplit = 60 }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.32) {
+            withAnimation { phase = .drop }
+            Haptics.advance()
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.62) {
+            withAnimation { phase = .thread }
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.15) {
+            withAnimation { phase = .ready }
+            Haptics.detent()
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.9) {
+            onLoaded()
+        }
+    }
+}
+
 // MARK: - The shelf floor
 
 private struct ShelfFloor: View {
     @EnvironmentObject private var store: RollStore
+    let onNavigateDown: () -> Void
     @State private var openRoll: Roll?
 
     private var shelfRolls: [Roll] {
@@ -491,49 +906,46 @@ private struct ShelfFloor: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            Text("THE SHELF")
-                .font(Theme.display(22))
-                .foregroundStyle(Theme.paper)
-                .padding(.top, 70)
-                .padding(.bottom, 8)
+        ZStack {
+            RoomBackground(lampGlow: true)
 
-            if shelfRolls.isEmpty {
-                Spacer()
-                Text("Nothing up here yet.\nFinish a roll and it lands on the shelf.")
-                    .multilineTextAlignment(.center)
-                    .font(Theme.edge(13))
-                    .foregroundStyle(Theme.silver)
-                Spacer()
-            } else {
-                ScrollView {
-                    VStack(spacing: 0) {
-                        ForEach(Array(stride(from: 0, to: shelfRolls.count, by: 3)), id: \.self) { row in
-                            HStack(alignment: .bottom, spacing: 18) {
-                                ForEach(shelfRolls[row..<min(row + 3, shelfRolls.count)]) { roll in
-                                    ShelfItemView(roll: roll)
-                                        .onTapGesture { open(roll) }
+            VStack(spacing: 0) {
+                Text("THE SHELF")
+                    .font(Theme.display(22))
+                    .foregroundStyle(Theme.paper)
+                    .padding(.top, 70)
+                    .padding(.bottom, 8)
+
+                if shelfRolls.isEmpty {
+                    Spacer()
+                    Text("Nothing up here yet.\nFinish a roll and it lands on the shelf.")
+                        .multilineTextAlignment(.center)
+                        .font(Theme.edge(13))
+                        .foregroundStyle(Theme.silver)
+                    Spacer()
+                } else {
+                    ScrollView {
+                        VStack(spacing: 0) {
+                            ForEach(Array(stride(from: 0, to: shelfRolls.count, by: 3)), id: \.self) { row in
+                                HStack(alignment: .bottom, spacing: 18) {
+                                    ForEach(shelfRolls[row..<min(row + 3, shelfRolls.count)]) { roll in
+                                        ShelfItemView(roll: roll)
+                                            .onTapGesture { open(roll) }
+                                    }
                                 }
+                                .frame(maxWidth: .infinity)
+                                .padding(.bottom, 6)
+                                WoodPlank()
                             }
-                            .frame(maxWidth: .infinity)
-                            .padding(.bottom, 6)
-                            WoodPlank()
                         }
+                        .padding(.horizontal, 20)
+                        .padding(.top, 16)
                     }
-                    .padding(.horizontal, 20)
-                    .padding(.top, 16)
                 }
-            }
 
-            VStack(spacing: 2) {
-                Text("THE FRIDGE")
-                    .font(Theme.edge(10))
-                    .foregroundStyle(Theme.silver.opacity(0.5))
-                Image(systemName: "chevron.compact.down")
-                    .font(.system(size: 28))
-                    .foregroundStyle(Theme.silver.opacity(0.6))
+                FloorHint(label: "SWIPE DOWN · THE FRIDGE", up: false, action: onNavigateDown)
+                    .padding(.bottom, 38)
             }
-            .padding(.bottom, 40)
         }
         .fullScreenCover(item: $openRoll) { roll in
             PhotoStackView(roll: roll)

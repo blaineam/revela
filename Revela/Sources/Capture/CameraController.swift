@@ -17,10 +17,15 @@ final class CameraController: NSObject, ObservableObject {
     @Published var isAuthorized = false
     @Published var isRunning = false
 
+    @Published var isRecording = false
+
     private let sessionQueue = DispatchQueue(label: "revela.camera.session")
     private let photoOutput = AVCapturePhotoOutput()
+    private let movieOutput = AVCaptureMovieFileOutput()
     private var device: AVCaptureDevice?
     private var inflight: [Int64: PhotoDelegate] = [:]
+    private var movieDelegate: MovieDelegate?
+    private var hasAudioInput = false
 
     private var rotationCoordinator: AVCaptureDevice.RotationCoordinator?
     private var rotationObservation: NSKeyValueObservation?
@@ -114,7 +119,84 @@ final class CameraController: NSObject, ObservableObject {
                 photoOutput.maxPhotoDimensions = biggest
             }
         }
+        if session.canAddOutput(movieOutput) {
+            session.addOutput(movieOutput)
+        }
         session.commitConfiguration()
+    }
+
+    // MARK: - Motion scenes
+
+    /// Start recording a scene. Cine runs at 18 fps, everything else at 24 —
+    /// movies on film were never 30. Mic input is attached only when the roll
+    /// wants sound.
+    func startRecording(fps: Int32, withAudio: Bool) {
+        sessionQueue.async { [self] in
+            guard !movieOutput.isRecording else { return }
+
+            if withAudio, !hasAudioInput,
+               let mic = AVCaptureDevice.default(for: .audio),
+               let input = try? AVCaptureDeviceInput(device: mic) {
+                session.beginConfiguration()
+                if session.canAddInput(input) {
+                    session.addInput(input)
+                    hasAudioInput = true
+                }
+                session.commitConfiguration()
+            }
+
+            if let device,
+               device.activeFormat.videoSupportedFrameRateRanges.contains(where: {
+                   $0.minFrameRate <= Double(fps) && Double(fps) <= $0.maxFrameRate
+               }),
+               (try? device.lockForConfiguration()) != nil {
+                let duration = CMTime(value: 1, timescale: fps)
+                device.activeVideoMinFrameDuration = duration
+                device.activeVideoMaxFrameDuration = duration
+                device.unlockForConfiguration()
+            }
+
+            let url = FileManager.default.temporaryDirectory
+                .appendingPathComponent("scene-\(UUID().uuidString).mov")
+            if let connection = movieOutput.connection(with: .video),
+               let angle = rotationCoordinator?.videoRotationAngleForHorizonLevelCapture,
+               connection.isVideoRotationAngleSupported(angle) {
+                connection.videoRotationAngle = angle
+            }
+            movieOutput.maxRecordedDuration = CMTime(seconds: 30, preferredTimescale: 600)
+            movieOutput.startRecording(to: url, recordingDelegate: makeMovieDelegate())
+            DispatchQueue.main.async { self.isRecording = true }
+        }
+    }
+
+    /// Stop and hand back the scene file. Completion fires on the main queue.
+    func stopRecording(completion: @escaping (URL?) -> Void) {
+        sessionQueue.async { [self] in
+            guard movieOutput.isRecording else {
+                DispatchQueue.main.async { completion(nil) }
+                return
+            }
+            movieDelegate?.completion = completion
+            movieOutput.stopRecording()
+        }
+    }
+
+    private func makeMovieDelegate() -> MovieDelegate {
+        let delegate = MovieDelegate { [weak self] url in
+            self?.restoreFrameRate()
+            DispatchQueue.main.async { self?.isRecording = false }
+        }
+        movieDelegate = delegate
+        return delegate
+    }
+
+    private func restoreFrameRate() {
+        sessionQueue.async { [self] in
+            guard let device, (try? device.lockForConfiguration()) != nil else { return }
+            device.activeVideoMinFrameDuration = .invalid
+            device.activeVideoMaxFrameDuration = .invalid
+            device.unlockForConfiguration()
+        }
     }
 
     /// Capture one frame; completion delivers latent bytes — a Bayer DNG when
@@ -185,6 +267,26 @@ final class CameraController: NSObject, ObservableObject {
             }
             device.unlockForConfiguration()
         }
+    }
+}
+
+private final class MovieDelegate: NSObject, AVCaptureFileOutputRecordingDelegate {
+    private let onFinish: (URL?) -> Void
+    var completion: ((URL?) -> Void)?
+
+    init(onFinish: @escaping (URL?) -> Void) {
+        self.onFinish = onFinish
+    }
+
+    func fileOutput(_ output: AVCaptureFileOutput,
+                    didFinishRecordingTo outputFileURL: URL,
+                    from connections: [AVCaptureConnection],
+                    error: Error?) {
+        // maxRecordedDuration trips an "error" we should treat as success.
+        let ok = error == nil || FileManager.default.fileExists(atPath: outputFileURL.path)
+        onFinish(ok ? outputFileURL : nil)
+        let completion = completion
+        DispatchQueue.main.async { completion?(ok ? outputFileURL : nil) }
     }
 }
 

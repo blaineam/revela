@@ -158,21 +158,90 @@ def make_film_load():
     return s
 
 
-def make_rewind():
-    """Crank whir rising in pitch, then the tail snaps free."""
-    dur = 1.1
+def make_rewind(dur=1.4):
+    """Crank whir, unhurried, then the tail slips free. Duration scales with
+    how much film is on the spool."""
     n = int(SR * dur)
     out = silence(dur)
-    base = bandpass(noise(dur), 500, 1700)
+    base = bandpass(noise(dur), 350, 1100)
     for i in range(n):
-        f = 60 + 70 * (i / n)                            # accelerating motor AM
-        out[i] = base[i] * (0.5 + 0.5 * math.sin(2 * math.pi * f * i * (1 / SR))) * min(1, i / (SR * 0.08))
-    fade = int(SR * 0.15)
+        f = 26 + 22 * (i / n)                            # gently quickening crank
+        out[i] = base[i] * (0.55 + 0.45 * math.sin(2 * math.pi * f * i * (1 / SR))) * min(1, i / (SR * 0.12))
+    fade = int(SR * 0.22)
     for i in range(fade):
         out[n - 1 - i] *= i / fade
-    mix(out, click(0.9, 2000), dur - 0.09)               # tail snap
-    mix(out, gain(ping(150, 0.07, 0.02), 0.5), dur - 0.085)
+    mix(out, click(0.5, 1100), dur - 0.1)                # tail slips free
+    mix(out, gain(ping(130, 0.08, 0.025), 0.4), dur - 0.095)
     return out
+
+
+def make_fan_hum():
+    """Projector fan bed — loopable (matched ends)."""
+    dur = 2.4
+    n = int(SR * dur)
+    base = lowpass(noise(dur), 700)
+    out = []
+    for i in range(n):
+        wob = 0.85 + 0.15 * math.sin(2 * math.pi * 23 * i / SR)
+        hum = 0.25 * math.sin(2 * math.pi * 118 * i / SR)
+        out.append(base[i] * 0.6 * wob + hum)
+    # Crossfade tail into head so the loop is seamless
+    xf = int(SR * 0.12)
+    for i in range(xf):
+        t = i / xf
+        out[n - xf + i] = out[n - xf + i] * (1 - t) + out[i] * t
+    return out
+
+
+def make_kachunk():
+    """Slide carousel advance: lift, drop, settle."""
+    s = silence(0.42)
+    mix(s, gain(burst(0.05, 200, 1400, 0.015), 0.7), 0.0)     # lift
+    mix(s, gain(ping(95, 0.1, 0.035), 1.1), 0.13)             # drop
+    mix(s, gain(burst(0.06, 120, 900, 0.02), 0.9), 0.13)
+    mix(s, click(0.5, 900), 0.3)                              # settle
+    return s
+
+
+def make_stamp():
+    """Rubber date stamp onto the mailer."""
+    s = silence(0.22)
+    mix(s, gain(ping(85, 0.1, 0.03), 1.2), 0.0)
+    mix(s, gain(burst(0.05, 120, 800, 0.015), 0.9), 0.0)
+    mix(s, gain(burst(0.08, 300, 1400, 0.03), 0.25), 0.05)
+    return s
+
+
+def make_mail_whoosh():
+    """The mailer leaves your hands."""
+    dur = 0.6
+    n = int(SR * dur)
+    sw = bandpass(noise(dur), 400, 1800)
+    out = []
+    for i in range(n):
+        p = i / n
+        e = math.sin(math.pi * min(1, p * 1.05)) ** 2 * (1 - p * 0.3)
+        out.append(sw[i] * e)
+    return out
+
+
+def make_cine_run():
+    """Camera running: soft 18 fps claw rattle — loopable."""
+    dur = 1.0
+    s = silence(dur)
+    period = 1.0 / 18.0
+    t = 0.0
+    while t < dur - 0.02:
+        mix(s, click(0.3, 1000), t)
+        t += period
+    bed = gain(bandpass(noise(dur), 500, 1500), 0.05)
+    mix(s, bed, 0.0)
+    n = len(s)
+    xf = int(SR * 0.05)
+    for i in range(xf):
+        tt = i / xf
+        s[n - xf + i] = s[n - xf + i] * (1 - tt) + s[i] * tt
+    return s
 
 
 def make_fridge_open():
@@ -216,11 +285,95 @@ def make_envelope():
 
 
 def make_box_open():
-    """Photo box lid coming off."""
-    s = silence(0.3)
-    mix(s, gain(burst(0.08, 300, 1800, 0.03), 0.8), 0.0)
-    mix(s, gain(ping(240, 0.05, 0.015), 0.3), 0.02)
-    mix(s, gain(burst(0.1, 800, 3000, 0.04), 0.3), 0.12)
+    """Photo box opening: the lid drags against the box, releases with a
+    soft pop of air, and the prints inside settle with a paper sigh."""
+    s = silence(0.95)
+    # Cardboard friction — a slow rising drag
+    drag = bandpass(noise(0.42), 260, 1300)
+    shaped = []
+    for i, v in enumerate(drag):
+        p2 = i / len(drag)
+        shaped.append(v * (0.25 + 0.75 * p2) * math.sin(math.pi * min(1, p2 * 1.15)))
+    mix(s, gain(shaped, 0.55), 0.0)
+    # Lid releases: a hollow pop
+    mix(s, gain(ping(150, 0.09, 0.03), 0.8), 0.4)
+    mix(s, gain(burst(0.05, 120, 700, 0.018), 0.7), 0.4)
+    # Prints settle: two soft paper taps and a rustle
+    mix(s, gain(burst(0.16, 700, 2600, 0.06), 0.3), 0.52)
+    mix(s, gain(burst(0.05, 500, 1800, 0.02), 0.25), 0.72)
+    mix(s, gain(burst(0.04, 500, 1600, 0.015), 0.18), 0.84)
+    return s
+
+
+def midi(m):
+    return 440.0 * (2.0 ** ((m - 69) / 12.0))
+
+
+def pad_note(freq, dur, amp):
+    """A breathy sustained voice: fundamental + soft octave, slow swell."""
+    n = int(SR * dur)
+    out = []
+    attack = SR * 0.9
+    release = SR * 1.2
+    for i in range(n):
+        env = min(1.0, i / attack) * min(1.0, (n - i) / release)
+        v = math.sin(2 * math.pi * freq * i / SR)
+        v += 0.35 * math.sin(2 * math.pi * freq * 2 * i / SR)
+        v += 0.12 * math.sin(2 * math.pi * freq * 3 * i / SR)
+        out.append(v * env * amp)
+    return out
+
+
+def pluck_note(freq, dur, amp):
+    """A round music-box pluck."""
+    n = int(SR * dur)
+    e = env_exp(n, dur * 0.28)
+    out = []
+    for i in range(n):
+        v = math.sin(2 * math.pi * freq * i / SR)
+        v += 0.4 * math.sin(2 * math.pi * freq * 2 * i / SR) * e[i]
+        out.append(v * e[i] * amp)
+    return out
+
+
+def make_kitchen_radio():
+    """The kitchen radio: a slow, warm progression — Cmaj7 · Am7 · Fmaj7 ·
+    G7 — with a music-box melody over it, voiced through a small speaker.
+    Loopable."""
+    chord_dur = 4.0
+    chords = [
+        [60, 64, 67, 71],   # Cmaj7
+        [57, 60, 64, 67],   # Am7
+        [53, 57, 60, 64],   # Fmaj7
+        [55, 59, 62, 65],   # G7
+    ]
+    melodies = [
+        [(0.5, 79), (1.6, 76), (2.6, 72)],
+        [(0.4, 76), (1.5, 72), (2.8, 69)],
+        [(0.5, 72), (1.4, 76), (2.4, 81)],
+        [(0.6, 79), (1.8, 74), (2.7, 71)],
+    ]
+    total = chord_dur * len(chords)
+    s = silence(total)
+    for ci, chord in enumerate(chords):
+        t0 = ci * chord_dur
+        for m in chord:
+            mix(s, pad_note(midi(m) / 2, chord_dur + 0.6, 0.05), t0)
+        for (beat, m) in melodies[ci]:
+            mix(s, pluck_note(midi(m), 1.4, 0.075), t0 + beat)
+    # Small-speaker voicing + a whisper of dust
+    s = lowpass(s, 1600)
+    for i in range(0, len(s), SR // 3):
+        if random.random() < 0.25:
+            e = random.uniform(0.008, 0.02)
+            for j in range(min(40, len(s) - i)):
+                s[i + j] += random.uniform(-1, 1) * e * (1 - j / 40)
+    # Seamless loop: crossfade tail into head
+    n = len(s)
+    xf = int(SR * 0.6)
+    for i in range(xf):
+        t = i / xf
+        s[n - xf + i] = s[n - xf + i] * (1 - t) + s[i] * t
     return s
 
 
@@ -231,7 +384,15 @@ def main():
     write_wav(f"{out}/wind_tick.wav", make_wind_tick(), peak=0.3)
     write_wav(f"{out}/wind_throw.wav", make_wind_throw(), peak=0.5)
     write_wav(f"{out}/film_load.wav", make_film_load(), peak=0.6)
-    write_wav(f"{out}/rewind.wav", make_rewind(), peak=0.5)
+    write_wav(f"{out}/rewind_short.wav", make_rewind(dur=0.8), peak=0.4)
+    write_wav(f"{out}/rewind_med.wav", make_rewind(dur=1.6), peak=0.4)
+    write_wav(f"{out}/rewind_long.wav", make_rewind(dur=2.6), peak=0.4)
+    write_wav(f"{out}/fan_hum.wav", make_fan_hum(), peak=0.3)
+    write_wav(f"{out}/kachunk.wav", make_kachunk(), peak=0.55)
+    write_wav(f"{out}/stamp.wav", make_stamp(), peak=0.55)
+    write_wav(f"{out}/mail_whoosh.wav", make_mail_whoosh(), peak=0.4)
+    write_wav(f"{out}/cine_run.wav", make_cine_run(), peak=0.35)
+    write_wav(f"{out}/kitchen_radio.wav", make_kitchen_radio(), peak=0.5)
     write_wav(f"{out}/fridge_open.wav", make_fridge_open(), peak=0.55)
     write_wav(f"{out}/fridge_close.wav", make_fridge_close(), peak=0.6)
     write_wav(f"{out}/photo_flip.wav", make_photo_flip(), peak=0.2)
