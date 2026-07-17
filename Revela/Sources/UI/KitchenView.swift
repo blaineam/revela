@@ -326,8 +326,11 @@ private struct FridgeBody: View {
         DragGesture(minimumDistance: 8, coordinateSpace: .global)
             .onChanged { value in
                 dragging = true
+                // Hinge is on the left: the handle edge sweeps LEFT across
+                // the screen as the door opens, so leftward drags open it
+                // and rightward drags close it.
                 let base: Double = doorOpen ? -104 : 0
-                let proposed = base + Double(value.translation.width / size.width) * -130
+                let proposed = base + Double(value.translation.width / size.width) * 130
                 doorAngle = min(0, max(-115, proposed))
                 if !sealPopped, doorAngle < -8, base == 0 {
                     sealPopped = true
