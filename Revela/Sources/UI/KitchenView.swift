@@ -387,6 +387,13 @@ private struct FridgeFloor: View {
             }
             .parallax(4)
 
+            // Whoever's turn it is to be underfoot today — on the floor,
+            // BENEATH the door's swing, never through it.
+            if let activeDog {
+                RoamingDog(doorAngle: doorAngle, breed: activeDog)
+                    .parallax(15)
+            }
+
             VStack(spacing: 12) {
                 if hasShelfItems {
                     FloorHint(label: "SWIPE UP · THE SHELF", up: true, action: onNavigateUp)
@@ -409,8 +416,6 @@ private struct FridgeFloor: View {
                     .parallax(9)
                     FloraColumn(stage: growthStage, leading: false)
                         .padding(.bottom, 4)
-                        .zIndex(3)   // the door never swings right; the plant
-                                     // stands in front of the fridge's side
                         .parallax(13)
                 }
                 .padding(.horizontal, 12)
@@ -419,11 +424,6 @@ private struct FridgeFloor: View {
                 .padding(.bottom, 156)
             }
 
-            // Whoever's turn it is to be underfoot today
-            if let activeDog {
-                RoamingDog(doorAngle: doorAngle, breed: activeDog)
-                    .parallax(15)
-            }
         }
 
         .sheet(isPresented: $showCalendar) { MonthCalendarView() }
@@ -434,6 +434,9 @@ private struct FridgeFloor: View {
             #if DEBUG
             if ProcessInfo.processInfo.arguments.contains("-showCalendar") {
                 showCalendar = true
+            }
+            if ProcessInfo.processInfo.arguments.contains("-openFridge") {
+                doorAngle = -104
             }
             #endif
         }
@@ -1406,6 +1409,8 @@ struct FilmBoxView: View {
                     .padding(.top, 4)
                 Text(String(stock.iso))
                     .font(Theme.display(21))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
                     .foregroundStyle(
                         LinearGradient(colors: stock.swatch,
                                        startPoint: .top, endPoint: .bottom))
@@ -1426,7 +1431,7 @@ struct FilmBoxView: View {
                            startPoint: .leading, endPoint: .trailing)
                 .frame(height: 11)
                 .overlay {
-                    Text("135 · 36 EXP")
+                    Text(stock.kind == .cine ? "MOVIE REEL" : "135 · 36 EXP")
                         .font(.system(size: 5.5, weight: .bold))
                         .kerning(0.5)
                         .foregroundStyle(.white.opacity(0.92))
