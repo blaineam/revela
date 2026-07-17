@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.4.0 — unreleased · "the lab pass"
+## 1.0.0 — unreleased · "the lab pass"
 - Mailing off happens on the desk now, like loading: the roll rewinds (the
   crank runs exactly as long as your frame count deserves, rate-matched),
   the camera back opens, the canister comes OUT, crosses the desk and

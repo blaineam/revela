@@ -95,7 +95,7 @@ private struct RoomBackground: View {
 
     var body: some View {
         GeometryReader { geo in
-            let floorTop = geo.size.height * 0.82
+            let floorTop = geo.size.height * 0.78
             ZStack(alignment: .top) {
                 // Plaster wall with a soft lamp pool
                 LinearGradient(colors: [Color(red: 0.19, green: 0.15, blue: 0.115),
@@ -311,7 +311,7 @@ private struct FridgeFloor: View {
     /// The end of the hall with the darkroom door — nothing else near it.
     private var labEnd: some View {
         GeometryReader { geo in
-            let floorTop = geo.size.height * 0.82
+            let floorTop = geo.size.height * 0.78
             let doorScale = min(1.9, geo.size.height / 480)
             let doorHeight = 300.0 * doorScale
             ZStack {
@@ -416,7 +416,7 @@ private struct FridgeFloor: View {
                 .padding(.horizontal, 12)
                 // The fridge stands back at the wall line; the dog's lane is
                 // the foreground strip below, clear of the door's swing.
-                .padding(.bottom, 128)
+                .padding(.bottom, 156)
             }
 
             // Whoever's turn it is to be underfoot today
