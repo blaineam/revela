@@ -825,16 +825,16 @@ private struct CatFigure: View {
                 .frame(width: 3.4, height: 2.6)
                 .rotationEffect(.degrees(180))
                 .offset(x: 4.5, y: 2)
-            // Collar under the chin, bell at the throat
+            // Collar: a band around the neck, bell at the throat
             Capsule()
                 .fill(Theme.stopBath)
-                .frame(width: 12.5, height: 3.8)
-                .rotationEffect(.degrees(-10))
-                .offset(x: 1, y: 8.5)
+                .frame(width: 11.5, height: 3.8)
+                .rotationEffect(.degrees(-52))
+                .offset(x: -3, y: 7.5)
             Circle()
                 .fill(Color(red: 0.95, green: 0.8, blue: 0.4))
                 .frame(width: 3.8, height: 3.8)
-                .offset(x: 2.5, y: 11.5)
+                .offset(x: -0.5, y: 11)
         }
         .offset(x: x, y: y + bob * 0.7)
     }
@@ -1053,16 +1053,16 @@ private struct DogFigure: View {
                     .rotationEffect(.degrees(24), anchor: .top)
                     .offset(x: -4, y: -8)
             }
-            // Collar around the neck, tag hanging at the chest
+            // Collar: a band AROUND the neck reads perpendicular to it
             Capsule()
                 .fill(Theme.stopBath)
-                .frame(width: 15, height: 4.6)
-                .rotationEffect(.degrees(-14))
-                .offset(x: -1, y: 10.5)
+                .frame(width: 14, height: 4.6)
+                .rotationEffect(.degrees(-56))
+                .offset(x: -4, y: 8.5)
             Circle()
                 .fill(Color(red: 0.95, green: 0.8, blue: 0.4))
                 .frame(width: 4.4, height: 4.4)
-                .offset(x: 1, y: 14.5)
+                .offset(x: -1, y: 13)
         }
         .offset(x: x, y: y + bob)
     }

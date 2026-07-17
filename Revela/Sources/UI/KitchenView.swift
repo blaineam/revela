@@ -68,6 +68,7 @@ struct KitchenView: View {
 /// Warm plaster wall, baseboard, and worn wood floor — somebody lives here.
 private struct RoomBackground: View {
     var lampGlow: Bool = true
+    var corridor: Bool = false
 
     var body: some View {
         GeometryReader { geo in
@@ -153,6 +154,25 @@ private struct RoomBackground: View {
                                startPoint: .top, endPoint: .bottom)
                     .frame(height: 34)
                     .offset(y: floorTop)
+
+                if corridor {
+                    // A hallway, not a wall: side walls turn toward you and
+                    // a ceiling band closes the top.
+                    HStack {
+                        LinearGradient(colors: [.black.opacity(0.5), .clear],
+                                       startPoint: .leading, endPoint: .trailing)
+                            .frame(width: geo.size.width * 0.09)
+                        Spacer()
+                        LinearGradient(colors: [.clear, .black.opacity(0.5)],
+                                       startPoint: .leading, endPoint: .trailing)
+                            .frame(width: geo.size.width * 0.09)
+                    }
+                    .frame(height: floorTop)
+                    LinearGradient(colors: [Color(red: 0.10, green: 0.08, blue: 0.06),
+                                            .clear],
+                                   startPoint: .top, endPoint: .bottom)
+                        .frame(height: geo.size.height * 0.07)
+                }
 
                 // Room vignette: corners fall away
                 RadialGradient(colors: [.clear, .black.opacity(0.42)],
@@ -408,22 +428,53 @@ private struct SnakePlant: View {
     }
 }
 
-/// The greenery flanking the fridge — it fills in as the studio matures.
+/// The greenery flanking the fridge: a pot at the base with a vine that
+/// climbs the fridge's side, higher with every developed roll.
 private struct FloraColumn: View {
     let stage: Int
     let leading: Bool
 
     var body: some View {
-        HStack(alignment: .bottom, spacing: -14) {
-            if leading {
-                PottedPlant(stage: stage)
-                if stage >= 3 { SnakePlant().padding(.bottom, 2) }
-            } else {
-                if stage >= 2 { SnakePlant().padding(.bottom, 2) }
-                if stage >= 3 { PottedPlant(stage: stage - 2) }
-                if stage < 2 { Color.clear.frame(width: 54, height: 10) }
+        if leading || stage >= 2 {
+            ZStack(alignment: .bottom) {
+                if stage >= 1 {
+                    ClimbingVine(height: min(120 + CGFloat(stage) * 70, 380),
+                                 leaning: leading ? 1 : -1)
+                        .offset(x: leading ? 14 : -14)
+                }
+                PottedPlant(stage: min(stage, 2))
+            }
+        } else {
+            Color.clear.frame(width: 46, height: 10)
+        }
+    }
+}
+
+/// A vine climbing up alongside the fridge.
+private struct ClimbingVine: View {
+    let height: CGFloat
+    let leaning: CGFloat   // 1 = climbs up the right side of its pot
+
+    var body: some View {
+        ZStack(alignment: .bottom) {
+            // Stem
+            Capsule()
+                .fill(Color(red: 0.20, green: 0.32, blue: 0.17))
+                .frame(width: 3, height: height)
+            // Leaves alternating up the stem
+            ForEach(0..<Int(height / 26), id: \.self) { i in
+                Ellipse()
+                    .fill(LinearGradient(colors: [Color(red: 0.26, green: 0.42, blue: 0.22),
+                                                  Color(red: 0.15, green: 0.27, blue: 0.13)],
+                                         startPoint: .top, endPoint: .bottom))
+                    .frame(width: 15, height: 21)
+                    .rotationEffect(.degrees(Double(i % 2 == 0 ? 46 : -46) * leaning))
+                    .offset(x: CGFloat(i % 2 == 0 ? 9 : -9) * leaning,
+                            y: -CGFloat(i) * 24 - 12)
             }
         }
+        .ruffleable()
+        .shadow(color: .black.opacity(0.35), radius: 3, y: 2)
     }
 }
 
@@ -459,55 +510,47 @@ private struct FridgeBody: View {
         .frame(maxWidth: 316)
     }
 
-    /// The cabinet is a box, not a poster: a lit top and a shaded right
-    /// side recede behind the front.
+    /// The cabinet is a box, not a poster: the back shell is a rounded copy
+    /// offset up-right, so the depth follows the retro corners with no gaps.
     private func cabinetDepth(size: CGSize) -> some View {
-        let d: CGFloat = 15
-        return ZStack(alignment: .topLeading) {
-            // Top face
-            Path { p in
-                p.move(to: CGPoint(x: 8, y: 0))
-                p.addLine(to: CGPoint(x: 8 + d, y: -d))
-                p.addLine(to: CGPoint(x: size.width + d - 8, y: -d))
-                p.addLine(to: CGPoint(x: size.width - 8, y: 0))
-                p.closeSubpath()
-            }
-            .fill(LinearGradient(colors: [Color(red: 0.85, green: 0.92, blue: 0.87),
-                                          mint],
-                                 startPoint: .top, endPoint: .bottom))
-            // Right side face
-            Path { p in
-                p.move(to: CGPoint(x: size.width - 1, y: 4))
-                p.addLine(to: CGPoint(x: size.width + d - 1, y: 4 - d))
-                p.addLine(to: CGPoint(x: size.width + d - 1, y: size.height - 26))
-                p.addLine(to: CGPoint(x: size.width - 1, y: size.height - 8))
-                p.closeSubpath()
-            }
-            .fill(mintDark.opacity(0.75))
-            .overlay(
-                Path { p in
-                    p.move(to: CGPoint(x: size.width - 1, y: 4))
-                    p.addLine(to: CGPoint(x: size.width + d - 1, y: 4 - d))
-                    p.addLine(to: CGPoint(x: size.width + d - 1, y: size.height - 26))
-                    p.addLine(to: CGPoint(x: size.width - 1, y: size.height - 8))
-                    p.closeSubpath()
-                }
-                .fill(.black.opacity(0.28))
+        RoundedRectangle(cornerRadius: 22)
+            .fill(
+                LinearGradient(colors: [Color(red: 0.86, green: 0.93, blue: 0.88),
+                                        mintDark.opacity(0.85),
+                                        Color(red: 0.30, green: 0.40, blue: 0.34)],
+                               startPoint: .top, endPoint: .bottomTrailing)
             )
-        }
+            .offset(x: 13, y: -11)
     }
 
     private func interior(size: CGSize) -> some View {
         RoundedRectangle(cornerRadius: 22)
             .fill(
-                LinearGradient(colors: [Color(red: 0.16, green: 0.15, blue: 0.13),
-                                        Color(red: 0.09, green: 0.085, blue: 0.075)],
+                // A fridge liner, not a void: warm cream, shaded at the walls
+                LinearGradient(colors: [Color(red: 0.82, green: 0.81, blue: 0.75),
+                                        Color(red: 0.70, green: 0.69, blue: 0.63)],
                                startPoint: .top, endPoint: .bottom)
             )
+            .overlay {
+                // Side-wall shading boxes the space in
+                HStack {
+                    LinearGradient(colors: [.black.opacity(0.30), .clear],
+                                   startPoint: .leading, endPoint: .trailing)
+                        .frame(width: 26)
+                    Spacer()
+                    LinearGradient(colors: [.clear, .black.opacity(0.34)],
+                                   startPoint: .leading, endPoint: .trailing)
+                        .frame(width: 26)
+                }
+                LinearGradient(colors: [.black.opacity(0.3), .clear],
+                               startPoint: .top, endPoint: .bottom)
+                    .frame(height: 30)
+                    .frame(maxHeight: .infinity, alignment: .top)
+            }
             .overlay(alignment: .top) {
-                // Interior lamp glow
+                // Interior lamp
                 Ellipse()
-                    .fill(Theme.amber.opacity(doorOpen ? 0.32 : 0))
+                    .fill(Theme.amber.opacity(doorOpen ? 0.4 : 0))
                     .frame(width: size.width * 0.9, height: 90)
                     .blur(radius: 32)
                     .offset(y: -16)
@@ -516,23 +559,23 @@ private struct FridgeBody: View {
             .overlay {
                 VStack(spacing: 0) {
                     ForEach(Array(stride(from: 0, to: FilmStock.catalog.count, by: 3)), id: \.self) { row in
-                        HStack(alignment: .bottom, spacing: 10) {
-                            ForEach(FilmStock.catalog[row..<min(row + 3, FilmStock.catalog.count)]) { stock in
-                                FilmBoxView(stock: stock)
-                                    .onTapGesture {
-                                        guard doorOpen else { return }
-                                        Haptics.detent()
-                                        selected = stock
-                                    }
+                        ZStack(alignment: .bottom) {
+                            // The shelf itself: a surface with depth
+                            FridgeShelfSurface()
+                                .padding(.horizontal, 7)
+                            HStack(alignment: .bottom, spacing: 10) {
+                                ForEach(FilmStock.catalog[row..<min(row + 3, FilmStock.catalog.count)]) { stock in
+                                    FilmBoxView(stock: stock)
+                                        .onTapGesture {
+                                            guard doorOpen else { return }
+                                            Haptics.detent()
+                                            selected = stock
+                                        }
+                                }
                             }
+                            .padding(.bottom, 9)
                         }
                         .frame(maxHeight: .infinity, alignment: .bottom)
-                        // Glass shelf under each row
-                        Rectangle()
-                            .fill(LinearGradient(colors: [.white.opacity(0.35), .white.opacity(0.08)],
-                                                 startPoint: .top, endPoint: .bottom))
-                            .frame(height: 3)
-                            .padding(.horizontal, 8)
                     }
                 }
                 .padding(.vertical, 14)
@@ -871,6 +914,42 @@ private struct FridgeNote: View {
     }
 }
 
+/// A glass fridge shelf with an actual surface: top plane, front lip,
+/// and the shadow the shelf casts into the box below.
+private struct FridgeShelfSurface: View {
+    var body: some View {
+        VStack(spacing: 0) {
+            // Top plane, receding
+            ShelfPlane()
+                .fill(LinearGradient(colors: [.white.opacity(0.42), .white.opacity(0.16)],
+                                     startPoint: .top, endPoint: .bottom))
+                .frame(height: 9)
+            // Front lip
+            Rectangle()
+                .fill(LinearGradient(colors: [.white.opacity(0.5), .white.opacity(0.2)],
+                                     startPoint: .top, endPoint: .bottom))
+                .frame(height: 2.5)
+            // Cast shadow under the shelf
+            LinearGradient(colors: [.black.opacity(0.32), .clear],
+                           startPoint: .top, endPoint: .bottom)
+                .frame(height: 10)
+        }
+        .allowsHitTesting(false)
+    }
+}
+
+private struct ShelfPlane: Shape {
+    func path(in rect: CGRect) -> Path {
+        var p = Path()
+        p.move(to: CGPoint(x: rect.minX + 9, y: rect.minY))
+        p.addLine(to: CGPoint(x: rect.maxX - 9, y: rect.minY))
+        p.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
+        p.addLine(to: CGPoint(x: rect.minX, y: rect.maxY))
+        p.closeSubpath()
+        return p
+    }
+}
+
 private struct PolaroidMagnet: View {
     var body: some View {
         VStack(spacing: 3) {
@@ -886,35 +965,23 @@ private struct PolaroidMagnet: View {
     }
 }
 
-/// A box of film on the fridge shelf, drawn as an actual box: front face,
-/// a lit cardboard top, and a shaded side that continues the artwork.
+/// A box of film with honest depth: the back of the box is a rounded copy
+/// offset up-right, so the extrusion follows the corners without gaps.
 struct FilmBoxView: View {
     let stock: FilmStock
-
-    private let w: CGFloat = 70
-    private let h: CGFloat = 62
-    private let d: CGFloat = 8   // box depth, receding up-right
+    private let d: CGFloat = 6
 
     var body: some View {
-        ZStack(alignment: .topLeading) {
-            // Top face: catching the fridge lamp
-            BoxTopFace(w: w, h: h, d: d)
+        ZStack(alignment: .bottomLeading) {
+            RoundedRectangle(cornerRadius: 3)
                 .fill(LinearGradient(colors: [Color(red: 0.98, green: 0.95, blue: 0.88),
-                                              Color(red: 0.86, green: 0.82, blue: 0.72)],
-                                     startPoint: .top, endPoint: .bottom))
-                .overlay(BoxTopFace(w: w, h: h, d: d).stroke(.black.opacity(0.18), lineWidth: 0.7))
-
-            // Side face: the artwork wraps around, in shadow
-            BoxSideFace(w: w, h: h, d: d)
-                .fill(LinearGradient(colors: stock.swatch,
-                                     startPoint: .top, endPoint: .bottom))
-                .overlay(BoxSideFace(w: w, h: h, d: d).fill(.black.opacity(0.45)))
-
+                                              Color(red: 0.45, green: 0.42, blue: 0.34)],
+                                     startPoint: .top, endPoint: .bottomTrailing))
+                .frame(width: 70, height: 62)
+                .offset(x: d, y: -d)
             frontFace
-                .frame(width: w, height: h)
-                .offset(y: d)
         }
-        .frame(width: w + d, height: h + d)
+        .frame(width: 70 + d, height: 62 + d)
         .shadow(color: .black.opacity(0.5), radius: 3, x: 2, y: 3)
     }
 
@@ -931,7 +998,6 @@ struct FilmBoxView: View {
                         .padding(3)
                 }
                 .overlay(alignment: .top) {
-                    // Seam under the lid
                     Rectangle().fill(.black.opacity(0.25)).frame(height: 1.5)
                 }
             VStack(spacing: 1) {
@@ -950,8 +1016,8 @@ struct FilmBoxView: View {
             .background(Color(red: 0.93, green: 0.89, blue: 0.8))
             .foregroundStyle(Theme.ink)
         }
-        .clipShape(UnevenRoundedRectangle(topLeadingRadius: 1, bottomLeadingRadius: 3,
-                                          bottomTrailingRadius: 3, topTrailingRadius: 1))
+        .frame(width: 70, height: 62)
+        .clipShape(RoundedRectangle(cornerRadius: 3))
     }
 
     private var kindLine: String {
@@ -962,34 +1028,6 @@ struct FilmBoxView: View {
         case .instant: return "INSTANT FILM"
         case .cine: return "MOTION PICTURE FILM"
         }
-    }
-}
-
-/// Top of the box: a parallelogram receding up-right by the box depth.
-private struct BoxTopFace: Shape {
-    let w: CGFloat, h: CGFloat, d: CGFloat
-    func path(in rect: CGRect) -> Path {
-        var p = Path()
-        p.move(to: CGPoint(x: 0, y: d))          // front-top-left
-        p.addLine(to: CGPoint(x: d, y: 0))       // back-top-left
-        p.addLine(to: CGPoint(x: w + d, y: 0))   // back-top-right
-        p.addLine(to: CGPoint(x: w, y: d))       // front-top-right
-        p.closeSubpath()
-        return p
-    }
-}
-
-/// Right side of the box, between the front and the receded back edge.
-private struct BoxSideFace: Shape {
-    let w: CGFloat, h: CGFloat, d: CGFloat
-    func path(in rect: CGRect) -> Path {
-        var p = Path()
-        p.move(to: CGPoint(x: w, y: d))              // front-top-right
-        p.addLine(to: CGPoint(x: w + d, y: 0))       // back-top-right
-        p.addLine(to: CGPoint(x: w + d, y: h))       // back-bottom-right
-        p.addLine(to: CGPoint(x: w, y: h + d))       // front-bottom-right
-        p.closeSubpath()
-        return p
     }
 }
 
@@ -1584,7 +1622,7 @@ private struct ShelfFloor: View {
 
     var body: some View {
         ZStack {
-            RoomBackground(lampGlow: true)
+            RoomBackground(lampGlow: true, corridor: true)
 
             VStack(spacing: 0) {
                 StringLights()
@@ -1869,15 +1907,25 @@ private enum ShelfSlot: Identifiable {
 
 private struct WoodPlank: View {
     var body: some View {
-        RoundedRectangle(cornerRadius: 3)
-            .fill(LinearGradient(colors: [Color(red: 0.42, green: 0.29, blue: 0.16),
-                                          Color(red: 0.30, green: 0.20, blue: 0.11)],
-                                 startPoint: .top, endPoint: .bottom))
-            .frame(height: 12)
-            .overlay(alignment: .top) {
-                Rectangle().fill(.white.opacity(0.15)).frame(height: 1.5)
-            }
-            .padding(.bottom, 26)
+        VStack(spacing: 0) {
+            // Top surface, catching the light — the plane things stand on
+            ShelfPlane()
+                .fill(LinearGradient(colors: [Color(red: 0.56, green: 0.41, blue: 0.25),
+                                              Color(red: 0.47, green: 0.33, blue: 0.19)],
+                                     startPoint: .top, endPoint: .bottom))
+                .frame(height: 8)
+            // Front edge board
+            RoundedRectangle(cornerRadius: 2)
+                .fill(LinearGradient(colors: [Color(red: 0.42, green: 0.29, blue: 0.16),
+                                              Color(red: 0.30, green: 0.20, blue: 0.11)],
+                                     startPoint: .top, endPoint: .bottom))
+                .frame(height: 11)
+            // Shadow cast below
+            LinearGradient(colors: [.black.opacity(0.3), .clear],
+                           startPoint: .top, endPoint: .bottom)
+                .frame(height: 9)
+        }
+        .padding(.bottom, 18)
     }
 }
 
@@ -1895,37 +1943,49 @@ private struct ShelfItemView: View {
     }
 
     private var photoBox: some View {
-        ZStack(alignment: .topLeading) {
-            // Lit lid top and shaded right side make it a box on a shelf
-            BoxTopFace(w: 96, h: 70, d: 7)
-                .fill(LinearGradient(colors: [Color(red: 0.93, green: 0.89, blue: 0.78),
-                                              Color(red: 0.80, green: 0.75, blue: 0.62)],
-                                     startPoint: .top, endPoint: .bottom))
-            BoxSideFace(w: 96, h: 63, d: 7)
-                .fill(Color(red: 0.58, green: 0.52, blue: 0.41))
-
-            VStack(spacing: 0) {
-                RoundedRectangle(cornerRadius: 3)
-                    .fill(LinearGradient(colors: [Color(red: 0.85, green: 0.79, blue: 0.66),
-                                                  Color(red: 0.72, green: 0.66, blue: 0.53)],
-                                         startPoint: .top, endPoint: .bottom))
-                    .frame(width: 96, height: 18)
-                    .shadow(color: .black.opacity(0.3), radius: 1, y: 1)
-                RoundedRectangle(cornerRadius: 3)
-                    .fill(Color(red: 0.78, green: 0.72, blue: 0.59))
-                    .frame(width: 90, height: 52)
-                    .overlay {
-                        Text("\(roll.stock.name)\n\(roll.loadedAt.formatted(.dateTime.month(.abbreviated).day())) · \(roll.shotsUsed)")
-                            .font(.custom("Noteworthy-Bold", size: 11))
-                            .multilineTextAlignment(.center)
-                            .foregroundStyle(Color(red: 0.25, green: 0.18, blue: 0.12))
-                            .rotationEffect(.degrees(-2))
-                    }
-            }
-            .offset(y: 7)
+        ZStack(alignment: .bottomLeading) {
+            // The back of the box: a rounded copy offset up-right, lid and
+            // all, so the depth has no seams.
+            boxSilhouette(fill: LinearGradient(
+                colors: [Color(red: 0.93, green: 0.89, blue: 0.78),
+                         Color(red: 0.50, green: 0.45, blue: 0.35)],
+                startPoint: .top, endPoint: .bottomTrailing))
+                .offset(x: 6, y: -6)
+            boxFront
         }
-        .frame(width: 103, height: 77)
+        .frame(width: 102, height: 76)
         .shadow(color: .black.opacity(0.45), radius: 4, y: 3)
+    }
+
+    /// The exact outline of lid + box, used for the extruded back.
+    private func boxSilhouette(fill: LinearGradient) -> some View {
+        VStack(spacing: 0) {
+            RoundedRectangle(cornerRadius: 3).fill(fill)
+                .frame(width: 96, height: 18)
+            RoundedRectangle(cornerRadius: 3).fill(fill)
+                .frame(width: 90, height: 52)
+        }
+    }
+
+    private var boxFront: some View {
+        VStack(spacing: 0) {
+            RoundedRectangle(cornerRadius: 3)
+                .fill(LinearGradient(colors: [Color(red: 0.85, green: 0.79, blue: 0.66),
+                                              Color(red: 0.72, green: 0.66, blue: 0.53)],
+                                     startPoint: .top, endPoint: .bottom))
+                .frame(width: 96, height: 18)
+                .shadow(color: .black.opacity(0.3), radius: 1, y: 1)
+            RoundedRectangle(cornerRadius: 3)
+                .fill(Color(red: 0.78, green: 0.72, blue: 0.59))
+                .frame(width: 90, height: 52)
+                .overlay {
+                    Text("\(roll.stock.name)\n\(roll.loadedAt.formatted(.dateTime.month(.abbreviated).day())) · \(roll.shotsUsed)")
+                        .font(.custom("Noteworthy-Bold", size: 11))
+                        .multilineTextAlignment(.center)
+                        .foregroundStyle(Color(red: 0.25, green: 0.18, blue: 0.12))
+                        .rotationEffect(.degrees(-2))
+                }
+        }
     }
 
     private func envelope(ready: Date) -> some View {

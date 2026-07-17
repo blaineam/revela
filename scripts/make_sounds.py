@@ -416,48 +416,48 @@ def make_clock_tick():
 
 
 def make_rustle():
-    """Leaves complaining politely."""
-    dur = 0.4
+    """Leaves murmuring, soft as a curtain."""
+    dur = 0.55
     n = int(SR * dur)
-    base = bandpass(noise(dur), 1400, 4200)
+    base = bandpass(noise(dur), 700, 2200)
     out = []
     for i in range(n):
         p2 = i / n
-        am = 0.5 + 0.5 * math.sin(2 * math.pi * 13 * p2)
-        out.append(base[i] * am * math.sin(math.pi * min(1, p2 * 1.2)))
+        am = 0.65 + 0.35 * math.sin(2 * math.pi * 7 * p2)
+        out.append(base[i] * am * math.sin(math.pi * min(1, p2 * 1.05)) ** 1.6)
     return out
 
 
 def _bark(f0, dur, strength):
-    """One woof: a low buzzy glottal source with falling pitch, mostly
-    breath-noise, shaped through chest and mouth formants, with heavy
-    roughness. Low and airy is what reads as dog."""
+    """One woof, built like a throat: a glottal pulse train with per-cycle
+    pitch jitter (the roughness that separates animals from oscillators),
+    drowned in breath noise and shaped through chest/mouth formants."""
     n = int(SR * dur)
-    raw = []
-    phase = 0.0
-    for i in range(n):
+    source = [0.0] * n
+    i = 0
+    while i < n:
         p2 = i / n
-        f = f0 * (1.0 - 0.42 * p2)              # pitch FALLS hard
-        phase += f / SR
-        saw = 2.0 * (phase % 1.0) - 1.0
-        raw.append(saw * 0.8 + random.uniform(-1, 1) * 1.1)   # noise-dominant
-    chest = bandpass(raw, 160, 600)              # the body of the woof
-    mouth = bandpass(raw, 700, 1500)             # the "uh" opening
+        f = f0 * (1.0 - 0.35 * p2)
+        period = max(8, int(SR / f * (1 + random.uniform(-0.10, 0.10))))
+        for j in range(min(period, n - i)):
+            source[i + j] += math.exp(-j / (period * 0.22))
+        i += period
+    f1 = bandpass([source[i] * 0.9 + random.uniform(-1, 1) * 0.95 for i in range(n)], 320, 900)
+    f2 = bandpass(source, 950, 1900)
     out = []
     for i in range(n):
         p2 = i / n
-        env = min(1.0, i / (SR * 0.005)) * math.exp(-p2 * 4.4)
-        rough = 0.68 + 0.32 * math.sin(2 * math.pi * 62 * i / SR)
-        out.append((chest[i] * 1.2 + mouth[i] * 0.55) * env * rough * strength)
+        env = min(1.0, i / (SR * 0.006)) * math.exp(-p2 * 4.6)
+        out.append((f1[i] * 1.3 + f2[i] * 0.55) * env * strength)
     return out
 
 
 def make_dog_yip():
     """A friendly double woof."""
-    s = silence(0.52)
-    mix(s, gain(burst(0.04, 300, 1200, 0.012), 0.5), 0.0)     # breath onset
-    mix(s, _bark(235, 0.19, 1.0), 0.02)
-    mix(s, _bark(258, 0.16, 0.62), 0.27)
+    s = silence(0.55)
+    mix(s, gain(burst(0.05, 250, 1000, 0.014), 0.45), 0.0)
+    mix(s, _bark(300, 0.18, 1.0), 0.02)
+    mix(s, _bark(330, 0.15, 0.6), 0.27)
     return s
 
 
@@ -540,7 +540,7 @@ def main():
     write_wav(f"{out}/jar_rattle.wav", make_jar_rattle(), peak=0.4)
     write_wav(f"{out}/book_thump.wav", make_book_thump(), peak=0.5)
     write_wav(f"{out}/clock_tick.wav", make_clock_tick(), peak=0.32)
-    write_wav(f"{out}/rustle.wav", make_rustle(), peak=0.3)
+    write_wav(f"{out}/rustle.wav", make_rustle(), peak=0.17)
     write_wav(f"{out}/dog_yip.wav", make_dog_yip(), peak=0.5)
     write_wav(f"{out}/dog_jingle.wav", make_dog_jingle(), peak=0.3)
     write_wav(f"{out}/gears.wav", make_gears(), peak=0.4)

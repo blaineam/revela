@@ -1,6 +1,24 @@
 # Changelog
 
 ## 0.3.0 — unreleased · "the lived-in pass"
+- Depth done right: all extrusions (fridge cabinet, photo boxes, film
+  boxes) now use rounded back-copy shells that follow the retro corners —
+  no more parallelogram gaps; the fridge's back is rounded like its front.
+- The fridge interior is a fridge: cream liner with shaded walls, and each
+  glass shelf has a top plane, front lip, and cast shadow that the film
+  boxes actually stand on.
+- Wood planks gained a standing surface + edge + shadow; the shelf hall is
+  now a corridor (side walls turning toward you, ceiling band) since it
+  extends sideways bay by bay.
+- Vines climb the fridge flanks, higher with every developed roll, instead
+  of pots crowding the floor.
+- Collars drawn perpendicular to the neck on both animals (a band around a
+  neck, not a sticker on a cheek).
+- The woof is now a jittered glottal pulse train — per-cycle pitch
+  randomness, breath-heavy, chest+mouth formants. (Sampled audio was
+  considered and rejected: the good barks on Wikimedia are CC BY-SA, which
+  is a bundling headache for a paid app; synthesis stays licensing-clean.)
+- Plant rustle softened to a curtain murmur.
 - Universal app: iPad joins (full-screen, all orientations on iPad; iPhone
   stays a portrait camera body); scene elements scale to the space.
 - The load ritual is a desk: viewed top-down on warm wood with your laptop,
