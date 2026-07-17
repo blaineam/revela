@@ -1,6 +1,15 @@
 # Changelog
 
 ## 0.3.0 — unreleased · "the lived-in pass"
+- Depth pass: gyro parallax across the whole kitchen (wall furniture, fridge,
+  plant, shelf contents drift at different depths as you tilt the phone),
+  perspective wood floor with converging seams, surface speckle on wall/
+  floor/fridge enamel, ambient occlusion at the wall-floor line, room
+  vignette, contact shadows planting every object.
+- Knick-knacks: the radio (it's what's playing), cookie jar, mugs, leaning
+  books between your rolls; string lights over the shelf; wall clock,
+  framed print, and a braided rug in the fridge room. The empty shelf is
+  furnished too.
 - Motion scenes: hold the shutter to film (24 fps; Super 8 stock runs at 18).
   Scenes count as exposures, develop through the full film pipeline frame by
   frame with dancing grain, and come back silent (authentic) or with mic

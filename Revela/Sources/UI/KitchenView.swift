@@ -84,6 +84,10 @@ private struct RoomBackground: View {
                     }
                 }
 
+                // Surface grain on the wall
+                Speckle(density: 900, lightAlpha: 0.022, darkAlpha: 0.045, seed: 0xA11)
+                    .frame(height: floorTop)
+
                 // Baseboard
                 Rectangle()
                     .fill(LinearGradient(colors: [Color(red: 0.32, green: 0.25, blue: 0.18),
@@ -91,20 +95,62 @@ private struct RoomBackground: View {
                                          startPoint: .top, endPoint: .bottom))
                     .frame(height: 14)
                     .offset(y: floorTop - 14)
+                    .overlay(alignment: .top) {
+                        Rectangle().fill(.white.opacity(0.12)).frame(height: 1)
+                            .offset(y: floorTop - 14)
+                    }
 
-                // Wood floor
-                VStack(spacing: 2) {
-                    ForEach(0..<5, id: \.self) { i in
-                        Rectangle()
-                            .fill(LinearGradient(
-                                colors: [Color(red: 0.30 - Double(i) * 0.02, green: 0.21 - Double(i) * 0.015, blue: 0.13 - Double(i) * 0.01),
-                                         Color(red: 0.26 - Double(i) * 0.02, green: 0.18 - Double(i) * 0.015, blue: 0.11 - Double(i) * 0.01)],
-                                startPoint: .leading, endPoint: .trailing))
-                            .frame(maxHeight: .infinity)
+                // Perspective wood floor: boards rush toward you, seams
+                // converge on a vanishing point behind the baseboard.
+                Canvas { context, size in
+                    let fh = size.height - floorTop
+                    guard fh > 0 else { return }
+                    let vp = CGPoint(x: size.width / 2, y: floorTop - fh * 2.2)
+
+                    // Boards: nearer rows are taller and lighter
+                    var y = floorTop
+                    var rowH: CGFloat = fh * 0.10
+                    var i = 0
+                    while y < size.height {
+                        let t = (y - floorTop) / fh
+                        let base = 0.24 + 0.10 * t
+                        context.fill(Path(CGRect(x: 0, y: y, width: size.width, height: rowH + 1)),
+                                     with: .color(Color(red: base + 0.05, green: base * 0.72,
+                                                        blue: base * 0.45)))
+                        context.fill(Path(CGRect(x: 0, y: y, width: size.width, height: 1.5)),
+                                     with: .color(.black.opacity(0.35)))
+                        y += rowH
+                        rowH *= 1.55
+                        i += 1
+                    }
+
+                    // Converging seams
+                    for k in stride(from: -3, through: 3, by: 1) {
+                        let bottomX = size.width / 2 + CGFloat(k) * size.width * 0.24
+                        var path = Path()
+                        path.move(to: CGPoint(x: bottomX, y: size.height))
+                        path.addLine(to: vp)
+                        context.clip(to: Path(CGRect(x: 0, y: floorTop, width: size.width, height: fh)))
+                        context.stroke(path, with: .color(.black.opacity(0.22)), lineWidth: 1.2)
                     }
                 }
-                .frame(height: geo.size.height - floorTop)
-                .offset(y: floorTop)
+
+                // Grain on the floor too
+                Speckle(density: 350, lightAlpha: 0.02, darkAlpha: 0.05, seed: 0xF10)
+                    .frame(height: geo.size.height - floorTop)
+                    .offset(y: floorTop)
+
+                // Ambient occlusion where wall meets floor
+                LinearGradient(colors: [.black.opacity(0.32), .clear],
+                               startPoint: .top, endPoint: .bottom)
+                    .frame(height: 34)
+                    .offset(y: floorTop)
+
+                // Room vignette: corners fall away
+                RadialGradient(colors: [.clear, .black.opacity(0.42)],
+                               center: .init(x: 0.5, y: 0.45),
+                               startRadius: geo.size.width * 0.42,
+                               endRadius: geo.size.width * 1.05)
             }
         }
         .ignoresSafeArea()
@@ -160,21 +206,40 @@ private struct FridgeFloor: View {
         ZStack {
             RoomBackground()
 
+            // Wall furniture, drifting a touch slower than the fridge
+            GeometryReader { geo in
+                WallClock()
+                    .position(x: geo.size.width * 0.82, y: geo.size.height * 0.20)
+                FramedMiniPrint()
+                    .position(x: geo.size.width * 0.16, y: geo.size.height * 0.24)
+            }
+            .parallax(4)
+
             VStack(spacing: 12) {
                 FloorHint(label: "SWIPE UP · THE SHELF", up: true, action: onNavigateUp)
                     .padding(.top, 62)
 
                 Spacer(minLength: 8)
 
-                HStack(alignment: .bottom, spacing: 0) {
-                    PottedPlant()
-                        .frame(width: 54)
-                        .padding(.bottom, 4)
-                    FridgeBody(doorAngle: $doorAngle, selected: $selected, magnets: magnets)
-                        .padding(.horizontal, 8)
-                    Color.clear.frame(width: 54)
+                ZStack(alignment: .bottom) {
+                    // The rug the fridge stands on
+                    BraidedRug()
+                        .frame(width: 330, height: 100)
+                        .offset(y: 34)
+                        .parallax(7)
+
+                    HStack(alignment: .bottom, spacing: 0) {
+                        PottedPlant()
+                            .frame(width: 54)
+                            .padding(.bottom, 4)
+                            .parallax(13)
+                        FridgeBody(doorAngle: $doorAngle, selected: $selected, magnets: magnets)
+                            .padding(.horizontal, 8)
+                            .parallax(9)
+                        Color.clear.frame(width: 54)
+                    }
+                    .padding(.horizontal, 16)
                 }
-                .padding(.horizontal, 16)
 
                 Text(doorOpen ? "Pick a box." : "Film keeps best in the fridge.")
                     .font(Theme.edge(12))
@@ -356,6 +421,10 @@ private struct FridgeBody: View {
                 LinearGradient(colors: [mint, mintDark],
                                startPoint: .topLeading, endPoint: .bottomTrailing)
             )
+            .overlay {
+                Speckle(density: 400, lightAlpha: 0.05, darkAlpha: 0.03, seed: 0xD00)
+                    .clipShape(RoundedRectangle(cornerRadius: 22))
+            }
             .overlay {
                 RoundedRectangle(cornerRadius: 22)
                     .strokeBorder(
@@ -952,36 +1021,56 @@ private struct ShelfFloor: View {
             RoomBackground(lampGlow: true)
 
             VStack(spacing: 0) {
+                StringLights()
+                    .padding(.top, 54)
+                    .parallax(4)
+
                 Text("THE SHELF")
                     .font(Theme.display(22))
                     .foregroundStyle(Theme.paper)
-                    .padding(.top, 70)
+                    .padding(.top, 2)
                     .padding(.bottom, 8)
 
                 if shelfRolls.isEmpty {
                     Spacer()
-                    Text("Nothing up here yet.\nFinish a roll and it lands on the shelf.")
+                    // Even an empty shelf is somebody's shelf.
+                    VStack(spacing: 0) {
+                        HStack(alignment: .bottom, spacing: 26) {
+                            RadioKnickknack()
+                            BookStackKnickknack()
+                            CookieJarKnickknack()
+                        }
+                        .padding(.bottom, 6)
+                        WoodPlank()
+                    }
+                    .padding(.horizontal, 34)
+                    .parallax(8)
+                    Text("Nothing of yours up here yet.\nFinish a roll and it lands on the shelf.")
                         .multilineTextAlignment(.center)
                         .font(Theme.edge(13))
                         .foregroundStyle(Theme.silver)
+                        .padding(.top, 4)
                     Spacer()
                 } else {
                     ScrollView {
                         VStack(spacing: 0) {
                             ForEach(Array(stride(from: 0, to: shelfRolls.count, by: 3)), id: \.self) { row in
                                 HStack(alignment: .bottom, spacing: 18) {
+                                    shelfDecor(row: row / 3, leading: true)
                                     ForEach(shelfRolls[row..<min(row + 3, shelfRolls.count)]) { roll in
                                         ShelfItemView(roll: roll)
                                             .onTapGesture { open(roll) }
                                     }
+                                    shelfDecor(row: row / 3, leading: false)
                                 }
                                 .frame(maxWidth: .infinity)
                                 .padding(.bottom, 6)
                                 WoodPlank()
                             }
                         }
-                        .padding(.horizontal, 20)
+                        .padding(.horizontal, 14)
                         .padding(.top, 16)
+                        .parallax(8)
                     }
                 }
 
@@ -1004,6 +1093,19 @@ private struct ShelfFloor: View {
             store.developIfReady()
         case .loaded:
             break
+        }
+    }
+
+    /// The clutter that makes a shelf yours — different every row.
+    @ViewBuilder
+    private func shelfDecor(row: Int, leading: Bool) -> some View {
+        switch (row % 3, leading) {
+        case (0, true): MugKnickknack()
+        case (0, false): RadioKnickknack()
+        case (1, true): BookStackKnickknack()
+        case (1, false): MugKnickknack(tint: Color(red: 0.62, green: 0.42, blue: 0.34))
+        case (2, true): CookieJarKnickknack()
+        default: Color.clear.frame(width: 22, height: 10)
         }
     }
 }
