@@ -8,6 +8,7 @@ struct ContentView: View {
     @ObservedObject private var lab = LabRouter.shared
     @State private var showPetShowcase = false
     @State private var showPropShowcase = false
+    @State private var showProjectionDemo = false
     @State private var envelopeDemo: Roll?
 
     var body: some View {
@@ -31,6 +32,7 @@ struct ContentView: View {
         }
         .fullScreenCover(isPresented: $lab.isOpen) {
             LabView()
+                .environmentObject(store)
         }
         #if DEBUG
         .fullScreenCover(isPresented: $showPetShowcase) {
@@ -39,8 +41,12 @@ struct ContentView: View {
         .fullScreenCover(isPresented: $showPropShowcase) {
             PropShowcaseView()
         }
+        .fullScreenCover(isPresented: $showProjectionDemo) {
+            ProjectorScreenView()
+        }
         .fullScreenCover(item: $envelopeDemo) { roll in
             EnvelopeRevealView(roll: roll, onOpened: {})
+                .environmentObject(store)
         }
         #endif
         .overlay(alignment: .top) {
@@ -71,6 +77,11 @@ struct ContentView: View {
             }
             if ProcessInfo.processInfo.arguments.contains("-showProps") {
                 showPropShowcase = true
+            }
+            if ProcessInfo.processInfo.arguments.contains("-showProjection") {
+                ProjectionState.shared.show(image: UIImage(named: "FinderDemo"),
+                                            player: nil, caption: "")
+                showProjectionDemo = true
             }
             if ProcessInfo.processInfo.arguments.contains("-showDropOff") {
                 var demo = Roll.new(stock: FilmStock.catalog[4], capacity: 24,

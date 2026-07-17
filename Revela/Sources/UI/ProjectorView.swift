@@ -23,6 +23,7 @@ struct ProjectorView: View {
     /// Sound is on an AirPlay speaker but no screen is attached — the one
     /// situation that reads as "AirPlay does nothing."
     @State private var audioOnlyAirPlay = false
+    @State private var showMirrorHelp = false
     /// Set the moment the room is left — the delayed "projector on" work
     /// checks it so the fan can never start after the door closes.
     @State private var left = false
@@ -120,6 +121,61 @@ struct ProjectorView: View {
                 advance(-1)
             }
         }
+        .overlay {
+            if showMirrorHelp {
+                mirrorHelp
+                    .transition(.opacity)
+            }
+        }
+        .animation(.easeInOut(duration: 0.25), value: showMirrorHelp)
+    }
+
+    /// iOS gives no button that starts Screen Mirroring for us — so the
+    /// projectionist's card walks you through the one that exists.
+    private var mirrorHelp: some View {
+        ZStack {
+            Color.black.opacity(0.72).ignoresSafeArea()
+                .onTapGesture { showMirrorHelp = false }
+            VStack(spacing: 18) {
+                Text("PUT THE SHOW ON THE TV")
+                    .font(Theme.edge(13))
+                    .foregroundStyle(Theme.amber)
+                VStack(alignment: .leading, spacing: 14) {
+                    Label("Swipe down from the top-right corner",
+                          systemImage: "arrow.down.right.circle")
+                    Label("Tap Screen Mirroring", systemImage: "rectangle.on.rectangle")
+                    Label("Choose your TV or Mac", systemImage: "tv")
+                }
+                .font(Theme.edge(12))
+                .foregroundStyle(Theme.paper)
+                Text("The projector takes the screen from there —\nwhite sheet, dust in the beam, the works.")
+                    .font(Theme.edge(10))
+                    .multilineTextAlignment(.center)
+                    .foregroundStyle(Theme.silver.opacity(0.7))
+                HStack(spacing: 10) {
+                    Text("reel sound only:")
+                        .font(Theme.edge(9))
+                        .foregroundStyle(Theme.silver.opacity(0.5))
+                    AirPlayButton()
+                        .frame(width: 34, height: 34)
+                        .background(.white.opacity(0.08), in: Circle())
+                }
+                Button {
+                    showMirrorHelp = false
+                } label: {
+                    Text("Back to the couch")
+                        .font(Theme.edge(12))
+                        .foregroundStyle(Theme.darkroom)
+                        .padding(.horizontal, 20)
+                        .padding(.vertical, 10)
+                        .background(Theme.amber, in: Capsule())
+                }
+            }
+            .padding(28)
+            .background(Color(red: 0.13, green: 0.10, blue: 0.08),
+                        in: RoundedRectangle(cornerRadius: 18))
+            .padding(.horizontal, 30)
+        }
     }
 
     private var slide: some View {
@@ -176,10 +232,18 @@ struct ProjectorView: View {
                 .foregroundStyle(Theme.silver.opacity(0.7))
                 .contentTransition(.numericText())
             Spacer()
-            // Put it on the TV
-            AirPlayButton()
-                .frame(width: 38, height: 38)
-                .background(.white.opacity(0.08), in: Circle())
+            // Put it on the TV — the honest way
+            Button {
+                Haptics.detent()
+                showMirrorHelp = true
+            } label: {
+                Image(systemName: "tv.badge.wifi")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(Theme.amber)
+                    .padding(10)
+                    .background(.white.opacity(0.08), in: Circle())
+            }
+            .accessibilityLabel("Put the show on your TV")
             Button {
                 autoAdvance.toggle()
                 Haptics.detent()

@@ -32,7 +32,7 @@ struct CameraView: View {
             }
         }
         .onDisappear { camera.stop() }
-        .sheet(isPresented: $showKitchen) { KitchenView() }
+        .sheet(isPresented: $showKitchen) { KitchenView().environmentObject(store) }
         .confirmationDialog("Rewind early?", isPresented: $confirmRewind,
                             titleVisibility: .visible) {
             Button("Rewind — surrender unshot frames", role: .destructive) {

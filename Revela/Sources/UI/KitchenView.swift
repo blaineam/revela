@@ -378,17 +378,17 @@ private struct FridgeFloor: View {
                         withAnimation(.spring(duration: 0.6)) { hallIndex = 0 }
                     }
                     .scaleEffect(0.82)
-                    .position(x: geo.size.width * 0.17, y: wall.y(0.10, 250))
+                    .position(x: geo.size.width * 0.17, y: wall.y(0.115, 250))
                 }
                 WallClock()
-                    .position(x: geo.size.width * 0.84, y: wall.y(0.145, 175))
+                    .position(x: geo.size.width * 0.84, y: wall.y(0.175, 175))
                 CalendarPad()
                     .onTapGesture {
                         Haptics.detent()
                         SoundEngine.shared.play(.photoFlip, volume: 0.4)
                         showCalendar = true
                     }
-                    .position(x: geo.size.width * 0.46, y: wall.y(0.15, 165))
+                    .position(x: geo.size.width * 0.46, y: wall.y(0.18, 165))
                 Group {
                     if let wall = wallPhoto {
                         FramedUserPhoto(roll: wall.roll, frame: wall.frame, maxSide: 66) {
@@ -399,14 +399,14 @@ private struct FridgeFloor: View {
                         FramedMiniPrint()
                     }
                 }
-                .position(x: geo.size.width * 0.30, y: wall.y(0.165, 155))
+                .position(x: geo.size.width * 0.30, y: wall.y(0.195, 155))
                 if let second = wallPhoto2 {
                     FramedUserPhoto(roll: second.roll, frame: second.frame, maxSide: 52) {
                         PickupRouter.shared.selection = MagnetSelection(
                             roll: second.roll, frame: second.frame, framed: true)
                     }
                     .rotationEffect(.degrees(-2))
-                    .position(x: geo.size.width * 0.63, y: wall.y(0.09, 260))
+                    .position(x: geo.size.width * 0.63, y: wall.y(0.115, 260))
                 }
             }
             .parallax(4)
@@ -459,7 +459,7 @@ private struct FridgeFloor: View {
 
         }
 
-        .sheet(isPresented: $showCalendar) { MonthCalendarView() }
+        .sheet(isPresented: $showCalendar) { MonthCalendarView().environmentObject(store) }
         .onAppear {
             household.syncWithProgress(developedRolls: developedRolls)
             activeDog = household.pickDog()
@@ -476,9 +476,10 @@ private struct FridgeFloor: View {
         .onChange(of: household.dogsEnabled) { _, _ in
             activeDog = household.pickDog()
         }
-        .sheet(isPresented: $showManual) { ManualView() }
+        .sheet(isPresented: $showManual) { ManualView().environmentObject(store) }
         .sheet(item: $selected) { stock in
             StockDetailView(stock: stock)
+                .environmentObject(store)
                 .presentationDetents([.large])
         }
     }
@@ -486,6 +487,13 @@ private struct FridgeFloor: View {
     /// The spilled photos (and the note) flat on the floorboards.
     private var fallenOnFloor: some View {
         GeometryReader { geo in
+            if magnets.isEmpty {
+                PolaroidMagnet()
+                    .rotationEffect(.degrees(28))
+                    .rotation3DEffect(.degrees(62), axis: (x: 1, y: 0, z: 0),
+                                      perspective: 0.55)
+                    .position(x: geo.size.width * 0.36, y: geo.size.height * 0.85)
+            }
             ForEach(Array(magnets.enumerated()), id: \.element.frame.id) { i, item in
                 MagnetPhoto(roll: item.roll, frame: item.frame)
                     .rotationEffect(.degrees([24.0, -38, 51, -19][i % 4]))
@@ -1098,9 +1106,12 @@ private struct FridgeBody: View {
 
             // The user's own prints, pinned with magnets
             if magnets.isEmpty {
-                PolaroidMagnet()
-                    .rotationEffect(.degrees(-7))
-                    .offset(x: -size.width * 0.24, y: -size.height * 0.12)
+                if !magnetsFallen {
+                    PolaroidMagnet()
+                        .rotationEffect(.degrees(-7))
+                        .offset(x: -size.width * 0.24, y: -size.height * 0.12)
+                        .transition(.opacity)
+                }
             } else {
                 if !magnetsFallen {
                     ForEach(Array(magnets.enumerated()), id: \.element.frame.id) { i, item in
@@ -2242,6 +2253,7 @@ private struct ShelfFloor: View {
                     openRoll = roll
                 }
             }
+            .environmentObject(store)
         }
     }
 

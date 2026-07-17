@@ -116,6 +116,7 @@ struct PhotoStackView: View {
         }
         .fullScreenCover(isPresented: $showProjector) {
             ProjectorView(roll: roll)
+                .environmentObject(store)
         }
         .confirmationDialog("Toss this print?", isPresented: $confirmToss,
                             titleVisibility: .visible) {
