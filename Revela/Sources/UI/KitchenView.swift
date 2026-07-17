@@ -265,7 +265,8 @@ private struct FridgeFloor: View {
     @State private var showCalendar = false
     @State private var magnetSpots: [CGSize] = []
     @State private var magnetAngles: [Double] = []
-    @State private var magnetsFallen = false
+    @State private var magnetsFallen = false   // mounted on the floor layer?
+    @State private var magnetsLanded = false   // animated: false = up at the door, true = on the floor
     @State private var flyingBack = false
 
     @ObservedObject private var household = PetHousehold.shared
@@ -317,7 +318,9 @@ private struct FridgeFloor: View {
             // to the floor, and they'll try again once it's shut.
             if angle < -8, flyingBack {
                 flyingBack = false
-                withAnimation(.spring(duration: 0.4, bounce: 0.2)) { magnetsFallen = true }
+                // Caught mid-climb — drop back to the floor and retry later.
+                if !magnetsFallen { magnetsFallen = true }
+                withAnimation(.spring(duration: 0.4, bounce: 0.2)) { magnetsLanded = true }
                 scheduleMagnetRecovery(after: 4)
             }
         }
@@ -532,9 +535,11 @@ private struct FridgeFloor: View {
                                           perspective: 0.55)
                         .position(x: geo.size.width * 0.62, y: geo.size.height * 0.875)
                 }
-                // Drops down from the door and fades in; flies back up on the
-                // return — a fall and a climb, never a teleport.
-                .transition(.fallFromFridge)
+                // The whole spill mounts UP at the door (offset, faded) and
+                // the animated `magnetsLanded` flag tweens it down onto the
+                // floor — an explicit fall, not a transition that can skip.
+                .offset(y: magnetsLanded ? 0 : -geo.size.height * 0.42)
+                .opacity(magnetsLanded ? 1 : 0)
             }
         }
     }
@@ -542,7 +547,13 @@ private struct FridgeFloor: View {
     /// Everything drops; recovery keeps RETRYING until the photos actually
     /// make it home to a closed door.
     private func fallMagnets() {
-        withAnimation(.spring(duration: 0.6, bounce: 0.28)) { magnetsFallen = true }
+        // Mount UP at the door (no animation), then on the next runloop let
+        // it tween DOWN to the floor — that guarantees a visible fall.
+        magnetsFallen = true
+        magnetsLanded = false
+        DispatchQueue.main.async {
+            withAnimation(.spring(duration: 0.6, bounce: 0.28)) { magnetsLanded = true }
+        }
         scheduleMagnetRecovery(after: 6)
     }
 
@@ -554,8 +565,10 @@ private struct FridgeFloor: View {
                 return
             }
             flyingBack = true
-            withAnimation(.spring(duration: 0.6, bounce: 0.2)) { magnetsFallen = false }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) {
+            // Fly back UP to the door, THEN unmount once it's home.
+            withAnimation(.spring(duration: 0.6, bounce: 0.15)) { magnetsLanded = false }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.65) {
+                magnetsFallen = false
                 flyingBack = false
             }
         }
@@ -1302,26 +1315,6 @@ private struct DoorFlip<Front: View, Back: View>: View, Animatable {
 }
 
 /// One of the user's developed frames, pinned under a magnet dot.
-/// Photos leaving the fridge: they start up at the door, upright and unseen,
-/// then drop into place on the floor (and reverse to fly home).
-private struct FallFromFridge: ViewModifier {
-    let lifted: Bool
-    func body(content: Content) -> some View {
-        content
-            .offset(y: lifted ? -180 : 0)
-            .rotation3DEffect(.degrees(lifted ? -40 : 0), axis: (x: 1, y: 0, z: 0),
-                              perspective: 0.55)
-            .opacity(lifted ? 0 : 1)
-    }
-}
-
-private extension AnyTransition {
-    static var fallFromFridge: AnyTransition {
-        .modifier(active: FallFromFridge(lifted: true),
-                  identity: FallFromFridge(lifted: false))
-    }
-}
-
 private struct MagnetPhoto: View {
     @EnvironmentObject private var store: RollStore
     let roll: Roll

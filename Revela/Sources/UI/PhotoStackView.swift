@@ -670,6 +670,7 @@ struct PrintPickupOverlay: View {
     @State private var held = false
     @State private var dragOffset: CGSize = .zero
     @State private var showShare = false
+    @State private var confirmDelete = false
 
     @State private var zoomScale: CGFloat = 1
     @State private var lastZoom: CGFloat = 1
@@ -702,21 +703,12 @@ struct PrintPickupOverlay: View {
                 .shadow(color: .black.opacity(0.55), radius: 16, y: 10)
                 .gesture(pickupGestures)
 
-            // Rotate + share, out of the way in the corner
+            // Share stays up top; the destructive/transform pair sits along
+            // the bottom — bin far LEFT, rotate far RIGHT — never neighbors,
+            // matching the open-box stack.
             VStack {
                 HStack {
                     Spacer()
-                    Button {
-                        SoundEngine.shared.play(.windTick, volume: 0.7)
-                        Haptics.detent()
-                        store.rotateFrame(rollID: selection.roll.id, frameID: selection.frame.id)
-                    } label: {
-                        Image(systemName: "rotate.right")
-                            .font(.system(size: 16, weight: .semibold))
-                            .foregroundStyle(Theme.paper)
-                            .padding(10)
-                            .background(.black.opacity(0.45), in: Circle())
-                    }
                     Button {
                         showShare = true
                     } label: {
@@ -729,9 +721,35 @@ struct PrintPickupOverlay: View {
                     .accessibilityLabel("Share photo")
                 }
                 Spacer()
+                HStack {
+                    Button {
+                        confirmDelete = true
+                    } label: {
+                        Image(systemName: "trash")
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundStyle(Theme.stopBath.opacity(0.9))
+                            .padding(12)
+                            .background(.black.opacity(0.45), in: Circle())
+                    }
+                    .accessibilityLabel("Delete this photo")
+                    Spacer()
+                    Button {
+                        SoundEngine.shared.play(.windTick, volume: 0.7)
+                        Haptics.detent()
+                        store.rotateFrame(rollID: selection.roll.id, frameID: selection.frame.id)
+                    } label: {
+                        Image(systemName: "rotate.right")
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundStyle(Theme.silver)
+                            .padding(12)
+                            .background(.black.opacity(0.45), in: Circle())
+                    }
+                    .accessibilityLabel("Rotate this photo")
+                }
             }
-            .padding(.horizontal, 20)
+            .padding(.horizontal, 24)
             .padding(.top, 16)
+            .padding(.bottom, 40)
             .opacity(held ? Double(1 - dragProgress) : 0)
         }
         .onAppear {
@@ -740,6 +758,25 @@ struct PrintPickupOverlay: View {
         }
         .sheet(isPresented: $showShare) {
             ActivityShareSheet(items: [store.developedURL(selection.roll, frame: selection.frame)])
+        }
+        .confirmationDialog("Delete this photo?", isPresented: $confirmDelete,
+                            titleVisibility: .visible) {
+            Button("Delete everywhere", role: .destructive) { deletePhoto(alsoLibrary: true) }
+            Button("Delete from Revela only") { deletePhoto(alsoLibrary: false) }
+            Button("Keep it", role: .cancel) {}
+        } message: {
+            Text("“Delete everywhere” also removes it from your Photos library.")
+        }
+    }
+
+    private func deletePhoto(alsoLibrary: Bool) {
+        SoundEngine.shared.play(.bookThump, volume: 0.5)
+        Haptics.detent()
+        store.deleteFrame(rollID: selection.roll.id, frameID: selection.frame.id,
+                          alsoLibrary: alsoLibrary)
+        withAnimation(.easeOut(duration: 0.3)) { held = false }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+            router.selection = nil
         }
     }
 
