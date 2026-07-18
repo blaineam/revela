@@ -8,7 +8,9 @@ struct CameraView: View {
     @ObservedObject var camera: CameraController
     let roll: Roll
 
-    @State private var showKitchen = false
+    /// The studio sheet is NOT private state: the lab has to be able to see
+    /// it and stand it down before presenting itself. See LabRouter.open().
+    @ObservedObject private var lab = LabRouter.shared
     @State private var confirmRewind = false
     @State private var shutterProgress: Double = 0
     @State private var advanceNeeded = false
@@ -32,7 +34,10 @@ struct CameraView: View {
             }
         }
         .onDisappear { camera.stop() }
-        .sheet(isPresented: $showKitchen) { KitchenView().environmentObject(store) }
+        .sheet(isPresented: $lab.studioOpen,
+               onDismiss: { LabRouter.shared.studioDidDismiss() }) {
+            KitchenView().environmentObject(store)
+        }
         .confirmationDialog("Rewind early?", isPresented: $confirmRewind,
                             titleVisibility: .visible) {
             Button("Rewind — surrender unshot frames", role: .destructive) {
@@ -216,7 +221,7 @@ struct CameraView: View {
             HStack {
                 Button {
                     Haptics.detent()
-                    showKitchen = true
+                    lab.studioOpen = true
                 } label: {
                     VStack(spacing: 3) {
                         Image(systemName: "refrigerator")

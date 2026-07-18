@@ -31,7 +31,8 @@ struct ContentView: View {
         .fullScreenCover(item: $store.mailOffRoll) { roll in
             DropOffView(roll: roll)
         }
-        .fullScreenCover(isPresented: $lab.isOpen) {
+        .fullScreenCover(isPresented: $lab.isOpen,
+                         onDismiss: { LabRouter.shared.labDidDismiss() }) {
             LabView()
                 .environmentObject(store)
         }
