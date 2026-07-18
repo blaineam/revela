@@ -41,6 +41,8 @@ rolls and a red glow appears at the end of the hall — **The Lab**, a safelight
 where you develop photos from your own library into any stock, trays and agitation and
 all. Movie reels shoot at 24 (or Super-8-style 18) fps with optional vinyl-character
 sound, and finished rolls project to the TV over AirPlay as a true second screen.
+Projector night isn't limited to Revela's own rolls — load photos or videos from your
+library straight into the carousel and they go out to the TV alongside the roll.
 
 ## Website & release
 - Homepage: https://wemiller.com/apps/revela/ (source: blaineam.github.io repo, `apps/revela/`)

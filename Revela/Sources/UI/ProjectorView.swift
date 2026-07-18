@@ -27,8 +27,10 @@ struct ProjectorView: View {
     /// Set the moment the room is left — the delayed "projector on" work
     /// checks it so the fan can never start after the door closes.
     @State private var left = false
-
-    private var frames: [Frame] { roll.frames }
+    /// What's loaded in the carousel. Starts as the roll, and grows with
+    /// anything carried in from the library.
+    @State private var reel: [ProjectorSlide] = []
+    @State private var showLibraryPicker = false
 
     var body: some View {
         GeometryReader { geo in
@@ -90,7 +92,20 @@ struct ProjectorView: View {
             }
         }
         .statusBarHidden()
+        .sheet(isPresented: $showLibraryPicker) {
+            LibraryPicker { picked in
+                guard !picked.isEmpty else { return }
+                let wasEmpty = reel.isEmpty
+                reel.append(contentsOf: picked)
+                // Go straight to the first thing they brought in — nobody
+                // loads a slide to keep watching the previous one.
+                show(index: wasEmpty ? 0 : reel.count - picked.count, chunk: false)
+                scheduleAuto()
+            }
+            .ignoresSafeArea()
+        }
         .onAppear {
+            if reel.isEmpty { reel = rollReel() }
             show(index: 0, chunk: false)
             // Settle in: the lamp dims, then the projector clatters to life.
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
@@ -112,6 +127,7 @@ struct ProjectorView: View {
             timer?.invalidate()
             player?.pause()
             ProjectionState.shared.clear()
+            LibraryStaging.clear()
         }
         .contentShape(Rectangle())
         .onTapGesture { location in
@@ -198,7 +214,7 @@ struct ProjectorView: View {
                     // the sheet (the mount hides the rest of the lamp) —
                     // cropping someone's picture is not an option.
                     Group {
-                        if let frame = frames[safe: index], frame.isVideo {
+                        if let slide = reel[safe: index], slide.isVideo {
                             if let player {
                                 PlayerLayerView(player: player, gravity: .resizeAspect)
                             }
@@ -218,8 +234,9 @@ struct ProjectorView: View {
                 .animation(.linear(duration: 0.12), value: lampDip)
             }
             .overlay(alignment: .bottomTrailing) {
-                Text("\(roll.stock.name) · \(index + 1)")
+                Text(reel[safe: index]?.caption ?? "")
                     .font(Theme.edge(9))
+                    .lineLimit(1)
                     .foregroundStyle(Color(white: 0.45))
                     .padding(8)
                     .opacity(projectorOn ? 1 : 0)
@@ -241,8 +258,21 @@ struct ProjectorView: View {
                     .padding(10)
                     .background(.white.opacity(0.08), in: Circle())
             }
+            // Anything from the library goes in the carousel too — the
+            // projector doesn't care where a picture was developed.
+            Button {
+                Haptics.detent()
+                showLibraryPicker = true
+            } label: {
+                Image(systemName: "photo.on.rectangle.angled")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(Theme.silver)
+                    .padding(10)
+                    .background(.white.opacity(0.08), in: Circle())
+            }
+            .accessibilityLabel("Load photos or videos from your library")
             Spacer()
-            Text("\(index + 1) / \(frames.count)")
+            Text("\(index + 1) / \(reel.count)")
                 .font(Theme.edge(12))
                 .foregroundStyle(Theme.silver.opacity(0.7))
                 .contentTransition(.numericText())
@@ -307,8 +337,8 @@ struct ProjectorView: View {
     }
 
     private func advance(_ direction: Int) {
-        guard !frames.isEmpty else { return }
-        let next = (index + direction + frames.count) % frames.count
+        guard !reel.isEmpty else { return }
+        let next = (index + direction + reel.count) % reel.count
         SoundEngine.shared.play(.kachunk)
         Haptics.advance()
         withAnimation(.linear(duration: 0.12)) { lampDip = true }
@@ -319,30 +349,40 @@ struct ProjectorView: View {
         scheduleAuto()
     }
 
+    /// The roll, as slides. Library pickups get appended to this.
+    private func rollReel() -> [ProjectorSlide] {
+        roll.frames.map { frame in
+            ProjectorSlide(
+                id: frame.id,
+                url: store.developedURL(roll, frame: frame),
+                isVideo: frame.isVideo,
+                caption: "\(roll.stock.name) · \(frame.index)")
+        }
+    }
+
     private func show(index newIndex: Int, chunk: Bool) {
         index = newIndex
         image = nil
         player?.pause()
         player = nil
-        guard let frame = frames[safe: newIndex] else { return }
-        if frame.isVideo {
-            let p = AVPlayer(url: store.videoURL(roll, index: frame.index))
+        guard let slide = reel[safe: newIndex] else { return }
+        if slide.isVideo {
+            let p = AVPlayer(url: slide.url)
             p.isMuted = false
             p.allowsExternalPlayback = true
             p.usesExternalPlaybackWhileExternalScreenIsActive = true
             p.play()
             player = p
-            ProjectionState.shared.show(image: nil, player: p,
-                                        caption: "\(roll.stock.name) · \(newIndex + 1)")
+            ProjectionState.shared.show(image: nil, player: p, caption: slide.caption)
         } else {
-            let url = store.frameURL(roll, index: frame.index)
+            let url = slide.url
             Task {
                 let loaded = await Task.detached {
                     ImageLoading.downsampled(url: url, maxDimension: 2200)
                 }.value
                 image = loaded
                 ProjectionState.shared.show(image: loaded, player: nil,
-                                            caption: "\(roll.stock.name) · \(newIndex + 1)")
+                                            caption: slide.caption)
             }
         }
     }
@@ -353,7 +393,7 @@ struct ProjectorView: View {
         timer = Timer.scheduledTimer(withTimeInterval: 7, repeats: true) { _ in
             DispatchQueue.main.async {
                 // Let a movie scene finish its own show
-                if let frame = frames[safe: index], frame.isVideo { return }
+                if let slide = reel[safe: index], slide.isVideo { return }
                 advance(1)
             }
         }

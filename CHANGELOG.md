@@ -1,6 +1,20 @@
 # Changelog
 
 ## unreleased · "the studio, closer up"
+- Projector night takes anything: a library button in the projector's controls
+  opens the system photo picker, and whatever you choose — photos or videos —
+  drops into the carousel beside the roll and goes out to the TV with it. The
+  picker runs out of process, so Revela never asks for your library and only
+  ever sees the pictures you hand it.
+- The dog no longer bolts when you pet him. He used to trot a third of the room
+  away from your finger, which read as a startled animal; now he pants, wags
+  and bounces where he stands. He still wanders on his own time.
+- Tapping The Lab from inside the studio goes to the darkroom, full stop. It
+  used to do nothing at all until you tapped CAMERA, which then dumped you into
+  the lab by way of the wrong room. Leaving the lab puts you back in the studio
+  you came from.
+- The CAMERA button moved to the top right of the studio: it was parked on top
+  of "The Lab" neon and covering all but its first letter.
 - Lab prints hang FROM the wire now — it threads through each clothespin peg
   instead of the prints floating below a disconnected line.
 - Fridge magnets sit in the door's lower two-thirds: they no longer creep up
