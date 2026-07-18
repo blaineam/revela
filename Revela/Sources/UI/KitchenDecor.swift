@@ -580,7 +580,7 @@ struct RoamingDog: View {
                 // it, the positioned wrapper spans the whole floor and the
                 // dog inhales every tap in the room.
                 .contentShape(Rectangle().inset(by: 6))
-                .onTapGesture { pet(width: geo.size.width) }
+                .onTapGesture { pet() }
                 .offset(y: hop ? -14 : 0)
                 .position(x: x, y: geo.size.height - 66)
                 .task { await roam(width: geo.size.width) }
@@ -591,28 +591,22 @@ struct RoamingDog: View {
         .allowsHitTesting(true)
     }
 
-    private func pet(width: CGFloat) {
+    private func pet() {
         SoundEngine.shared.play(.dogPant, volume: 0.45)
         Haptics.advance()
         excited = true
         DispatchQueue.main.asyncAfter(deadline: .now() + 2.4) { excited = false }
 
-        // A seated dog stays seated: happy pant, big wag, nothing else.
+        // A petted dog is a HAPPY dog, and happy dogs don't bolt. He answers
+        // where he stands — pant, big wag, one bounce on the spot — and that
+        // is the whole of it. He never relocates on a touch: being moved
+        // across the room by a hand reads as a startled animal fleeing, which
+        // is the opposite of the affection being offered.
         guard !sitting else { return }
 
         withAnimation(.spring(duration: 0.22, bounce: 0.6)) { hop = true }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.22) {
             withAnimation(.spring(duration: 0.3, bounce: 0.4)) { hop = false }
-        }
-        // A pet is also a polite "excuse me" — he trots a few steps on,
-        // but ONLY if he wasn't already mid-stride (double-driving the
-        // walk is what made him teleport).
-        guard !fleeing, !walking else { return }
-        Task {
-            try? await Task.sleep(for: .seconds(0.5))
-            guard !walking, !hop else { return }
-            let step: CGFloat = 130 * (x > width / 2 ? -1 : 1)
-            await walk(to: min(width - 60, max(60, x + step)), speed: 90)
         }
     }
 
