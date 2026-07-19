@@ -313,7 +313,13 @@ private struct FridgeFloor: View {
         .tabViewStyle(.page(indexDisplayMode: .never))
         .ignoresSafeArea()
         .onChange(of: labUnlocked) { _, unlocked in
-            if unlocked { UserDefaults.standard.set(true, forKey: "labUnlockedOnce") }
+            if unlocked {
+                UserDefaults.standard.set(true, forKey: "labUnlockedOnce")
+                Ledger.shared.record(.darkroomFound)
+            }
+        }
+        .onAppear {
+            if labUnlocked { Ledger.shared.record(.darkroomFound) }
         }
         .onChange(of: store.rolls.reduce(0) { $0 + $1.frames.count }) { _, _ in
             // A deleted photo must not leave an empty frame or magnet —

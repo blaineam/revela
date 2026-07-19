@@ -99,6 +99,7 @@ final class RollStore: ObservableObject {
                             reelSeconds: reelSeconds)
         try? fm.createDirectory(at: rollDir(roll.id), withIntermediateDirectories: true)
         update(roll)
+        Ledger.shared.record(.rollLoaded)
         rememberLoadSettings(stockID: stock.id, capacity: capacity, honest: honest,
                              audioMode: audioMode, service: service,
                              reelSeconds: reelSeconds)
@@ -158,6 +159,7 @@ final class RollStore: ObservableObject {
         }
         roll.frames.append(frame)
         update(roll)
+        Ledger.shared.record(.frameExposed)
         if roll.isFull {
             dropOff(roll)
         }
@@ -179,6 +181,7 @@ final class RollStore: ObservableObject {
         }
         roll.frames.append(frame)
         update(roll)
+        Ledger.shared.record(.frameExposed)
         if roll.isFull {
             dropOff(roll)
         }
@@ -201,6 +204,9 @@ final class RollStore: ObservableObject {
     private func dropOff(_ roll: Roll) {
         var roll = roll
         roll.opened = false   // sealed until the reveal
+        // Stamped now, not at develop: the carry is time in the CAMERA, and
+        // the lab's own wait must not inflate it.
+        roll.droppedOffAt = Date()
         if roll.honest {
             let ready = Date().addingTimeInterval(roll.service.interval)
             roll.status = .atLab(ready: ready)
@@ -300,6 +306,15 @@ final class RollStore: ObservableObject {
         done.opened = false
         done.receivedAt = Date()
         update(done)
+        // Into the ledger, once per roll, before any of it can be deleted.
+        Ledger.shared.fileOnce(roll: done.id, .rollDeveloped(.init(
+            stockID: done.stockID,
+            frames: done.frames.count,
+            honest: done.honest,
+            shotToTheEnd: done.isFull,
+            service: done.service,
+            isReel: done.reelSeconds != nil,
+            carryDays: done.carryDays ?? 0)))
         developingRollIDs.remove(roll.id)
         developProgress[roll.id] = nil
 
@@ -362,6 +377,8 @@ final class RollStore: ObservableObject {
             try? data.write(to: frameURL(roll, index: frame.index), options: .atomic)
         }
         update(roll)
+        Ledger.shared.fileOnce(roll: roll.id, .handDeveloped(
+            stockID: stock.id, frames: developedFrames.count))
     }
 
     /// Turn a crooked frame upright: rotate the developed file 90° clockwise

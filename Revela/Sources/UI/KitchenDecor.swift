@@ -744,6 +744,7 @@ final class PetHousehold: ObservableObject {
         let d = UserDefaults.standard
         d.set(ownedDogs.map(\.rawValue), forKey: "pets.ownedDogs")
         d.set(ownedCats.map(\.rawValue), forKey: "pets.ownedCats")
+        Ledger.shared.record(.petsRegistered(total: ownedDogs.count + ownedCats.count))
     }
 
     func pickDog() -> DogBreed? { dogsEnabled ? ownedDogs.randomElement() : nil }

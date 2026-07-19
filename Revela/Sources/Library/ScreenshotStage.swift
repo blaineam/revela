@@ -83,6 +83,32 @@ enum ScreenshotStage {
         store.adopt(box)
 
         PetHousehold.shared.syncWithProgress(developedRolls: 4)
+        stageLedger()
+    }
+
+    /// A ledger part-way through: some entries filed, some still pencil, so
+    /// the page shows both states. Demo-only — a real ledger is only ever
+    /// written by real use.
+    private static var ledgerStaged = false
+
+    static func stageLedger() {
+        guard !ledgerStaged else { return }
+        ledgerStaged = true
+        let roll = LedgerEvent.RollRecord(stockID: "sungold200", frames: 24,
+                                          honest: true, shotToTheEnd: true,
+                                          service: .sendAway, isReel: false,
+                                          carryDays: 5)
+        var events: [LedgerEvent] = [.darkroomFound, .trayAgitatedInFull,
+                                     .handDeveloped(stockID: "portrait400", frames: 4),
+                                     .projectorRunCompleted,
+                                     .petsRegistered(total: 2)]
+        for _ in 0..<5 { events.append(.rollDeveloped(roll)) }
+        for stock in ["chrome25", "chrome64", "velvet50", "panchro400"] {
+            events.append(.rollDeveloped(LedgerEvent.RollRecord(
+                stockID: stock, frames: 12, honest: false, shotToTheEnd: false,
+                service: .rush, isReel: false, carryDays: 1)))
+        }
+        Ledger.shared.stageForScreenshots(events)
     }
 
     /// The first developed, opened roll — the demo photo box.

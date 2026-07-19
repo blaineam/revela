@@ -92,9 +92,12 @@ struct Roll: Codable, Identifiable {
     var opened: Bool = true
     /// The day the developed roll actually came back.
     var receivedAt: Date?
+    /// The day the roll went in — how long it rode in the camera is
+    /// `droppedOffAt − loadedAt`, and the lab's own wait doesn't count.
+    var droppedOffAt: Date?
 
     enum CodingKeys: String, CodingKey {
-        case id, stockID, capacity, honest, audioMode, service, loadedAt, status, frames, reelSeconds, opened, receivedAt
+        case id, stockID, capacity, honest, audioMode, service, loadedAt, status, frames, reelSeconds, opened, receivedAt, droppedOffAt
     }
 
     init(id: UUID, stockID: String, capacity: Int, honest: Bool, audioMode: AudioMode,
@@ -120,6 +123,14 @@ struct Roll: Codable, Identifiable {
         reelSeconds = try c.decodeIfPresent(Double.self, forKey: .reelSeconds)
         opened = try c.decodeIfPresent(Bool.self, forKey: .opened) ?? true
         receivedAt = try c.decodeIfPresent(Date.self, forKey: .receivedAt)
+        droppedOffAt = try c.decodeIfPresent(Date.self, forKey: .droppedOffAt)
+    }
+
+    /// How long the roll rode in the camera before it went in, in whole days.
+    /// Nil until it's been dropped off — never guessed.
+    var carryDays: Int? {
+        guard let droppedOffAt else { return nil }
+        return max(0, Int(droppedOffAt.timeIntervalSince(loadedAt) / 86_400))
     }
 
     var stock: FilmStock { FilmStock.stock(for: stockID) }

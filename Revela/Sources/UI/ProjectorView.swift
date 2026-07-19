@@ -31,6 +31,11 @@ struct ProjectorView: View {
     /// anything carried in from the library.
     @State private var reel: [ProjectorSlide] = []
     @State private var showLibraryPicker = false
+    /// Which of the BOX's own slides have been on the screen tonight —
+    /// library pickups ride along but don't count toward seeing the roll.
+    @State private var seenRollSlides: Set<Int> = []
+    @State private var rollSlideCount = 0
+    @State private var nightFiled = false
 
     var body: some View {
         GeometryReader { geo in
@@ -106,6 +111,7 @@ struct ProjectorView: View {
         }
         .onAppear {
             if reel.isEmpty { reel = rollReel() }
+            rollSlideCount = roll.frames.count
             show(index: 0, chunk: false)
             // Settle in: the lamp dims, then the projector clatters to life.
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
@@ -349,6 +355,16 @@ struct ProjectorView: View {
         scheduleAuto()
     }
 
+    /// A projector night counts once every slide the box came with has been
+    /// up on the screen — first to last, in whatever order you got there.
+    private func noteSlideSeen(_ i: Int) {
+        guard !nightFiled, rollSlideCount > 0, i < rollSlideCount else { return }
+        seenRollSlides.insert(i)
+        guard seenRollSlides.count >= rollSlideCount else { return }
+        nightFiled = true
+        Ledger.shared.record(.projectorRunCompleted)
+    }
+
     /// The roll, as slides. Library pickups get appended to this.
     private func rollReel() -> [ProjectorSlide] {
         roll.frames.map { frame in
@@ -362,6 +378,7 @@ struct ProjectorView: View {
 
     private func show(index newIndex: Int, chunk: Bool) {
         index = newIndex
+        noteSlideSeen(newIndex)
         image = nil
         player?.pause()
         player = nil

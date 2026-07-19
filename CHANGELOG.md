@@ -1,6 +1,26 @@
 # Changelog
 
 ## unreleased · "the studio, closer up"
+- **A ledger is kept in the darkroom.** Section 7 of the owner's manual opens a
+  ruled logbook page: running totals of what you've actually done with this
+  camera, and sixteen entries that get stamped FILED as you earn them —
+  First Light, The Covenant, Cold Storage, Safelight, Projectionist, The
+  Archive, and the rest. Entries you haven't reached are in pencil with their
+  standing, so nothing is hidden behind a mystery.
+- This is the first thing in Revela that **remembers**. Every other number in
+  the app has always counted what's on the shelf right now, so throwing away a
+  box quietly undid it. The ledger only ever goes up: it's a separate record
+  that a deleted roll cannot reach, and it has no way to be decremented even
+  by mistake.
+- **No Game Center, no account, no network.** The ledger is a file in Revela's
+  own container. Nothing about it is uploaded, and there is no code in the app
+  that could — the whole reason it was built this way rather than on Apple's
+  achievement service. "No account, no server, no tracking" stays true.
+- If you were already using Revela, the ledger opens from the boxes still on
+  your shelf and starts everything else at zero. It never guesses at a past it
+  wasn't there for — a roll dropped off before this release has no recorded
+  carry time, so it counts as none rather than as a number invented from the
+  lab's own wait.
 - Projector night takes anything: a library button in the projector's controls
   opens the system photo picker, and whatever you choose — photos or videos —
   drops into the carousel beside the roll and goes out to the TV with it. The

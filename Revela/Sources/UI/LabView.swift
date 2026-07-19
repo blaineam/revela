@@ -525,6 +525,9 @@ struct LabView: View {
     private func checkDone() {
         guard stage == .developing, revealProgress >= 0.999,
               processedCount == negatives.count else { return }
+        // `agitation` climbs by finger and nothing else, so reaching 1.0 here
+        // is by definition a tray worked all the way round by hand.
+        Ledger.shared.record(.trayAgitatedInFull)
         SoundEngine.shared.play(.windThrow, volume: 0.6)
         withAnimation(.spring(duration: 0.5)) { stage = .scanning }
         runScanner()

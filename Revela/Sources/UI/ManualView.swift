@@ -12,6 +12,8 @@ struct ManualView: View {
     @State private var autoReload = RollStore.autoReloadEnabled
     @State private var restoring = false
     @State private var restoreStatus = ""
+    @ObservedObject private var ledger = Ledger.shared
+    @State private var showLedger = false
 
     private let paper = Color(red: 0.93, green: 0.90, blue: 0.82)
     private let ink = Color(red: 0.24, green: 0.20, blue: 0.16)
@@ -138,6 +140,29 @@ struct ManualView: View {
                     Text("Prints live in boxes on the shelf. Flick through them like you mean it; they are made of sturdier stuff than pixels. The projector is for evenings with people you like.")
                 }
 
+                section("7 · THE LEDGER") {
+                    VStack(alignment: .leading, spacing: 14) {
+                        Text("A book is kept in the darkroom. It records what you have actually done with this camera — rolls developed, frames printed, stocks tried — and it does not forget when you throw a box away.")
+                        Button {
+                            showLedger = true
+                        } label: {
+                            HStack(spacing: 8) {
+                                Text("Open the darkroom ledger")
+                                    .font(Theme.edge(12))
+                                Text("\(ledger.earnedCount)/\(Achievement.catalog.count)")
+                                    .font(Theme.edge(11))
+                                    .monospacedDigit()
+                                    .opacity(0.7)
+                            }
+                        }
+                        .buttonStyle(.bordered)
+                        .tint(ink)
+                        Text("The ledger is written and read on this device only. There is no account behind it, nothing is uploaded, and no other person or company is ever told what it says.")
+                            .font(.system(size: 12))
+                            .foregroundStyle(ink.opacity(0.65))
+                    }
+                }
+
                 Text("No. 001 · Printed where the light is safe")
                     .font(Theme.edge(8))
                     .foregroundStyle(ink.opacity(0.4))
@@ -166,6 +191,7 @@ struct ManualView: View {
             }
             .padding(14)
         }
+        .sheet(isPresented: $showLedger) { LedgerView() }
         .preferredColorScheme(.light)
     }
 

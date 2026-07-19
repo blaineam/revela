@@ -11,6 +11,7 @@ struct ContentView: View {
     @State private var showProjectionDemo = false
     @State private var theaterRoll: Roll?
     @State private var envelopeDemo: Roll?
+    @State private var showLedger = false
 
     var body: some View {
         Group {
@@ -54,7 +55,14 @@ struct ContentView: View {
             EnvelopeRevealView(roll: roll, onOpened: {})
                 .environmentObject(store)
         }
+        .fullScreenCover(isPresented: $showLedger) { LedgerView() }
         #endif
+        // Something newly filed says so in Revela's own hand — a card on
+        // stationery, not a system banner. Never over the finder: a stamp
+        // must not interrupt a shot.
+        .overlay(alignment: .top) {
+            if store.currentRoll == nil { LedgerStampCard() }
+        }
         .overlay(alignment: .top) {
             #if DEBUG
             if ProcessInfo.processInfo.arguments.contains("-probeGroup") {
@@ -69,6 +77,12 @@ struct ContentView: View {
             // The camera session waits for the camera screen — no early
             // permission prompt, no hot sensor in the kitchen.
             SoundEngine.shared.prepare()
+            // Anyone who was here before the ledger existed gets it opened
+            // from what is still genuinely on the shelf — once, quietly.
+            Ledger.shared.seedFromExistingShelf(
+                store.rolls,
+                labUnlocked: UserDefaults.standard.bool(forKey: "labUnlockedOnce"),
+                pets: PetHousehold.shared.ownedDogs.count + PetHousehold.shared.ownedCats.count)
             // Anything the share extension dropped off overnight comes in
             // with us (scenePhase onChange misses the LAUNCH transition).
             LabRouter.shared.drainSharedInbox()
@@ -103,12 +117,17 @@ struct ContentView: View {
                 }
             case "envelope":
                 envelopeDemo = ScreenshotStage.demoEnvelope(in: store)
+            case "ledger":
+                showLedger = true
             case "theater":
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
                     theaterRoll = ScreenshotStage.demoBox(in: store)
                 }
             default:
                 break
+            }
+            if ProcessInfo.processInfo.arguments.contains("-showLedger") {
+                showLedger = true
             }
             if ProcessInfo.processInfo.arguments.contains("-showDropOff") {
                 var demo = Roll.new(stock: FilmStock.catalog[4], capacity: 24,
