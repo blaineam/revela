@@ -24,6 +24,10 @@ SCHEME="Revela"
 PROJECT="Revela.xcodeproj"
 ROUTE_FLAG="RVRoute"
 
+# iPadOS prints the foreground app's own name in the status bar; naming it here
+# keeps the shared status-bar guard focused on OTHER apps' breadcrumbs.
+export CAP_APP_NAME="Revela"
+
 DEVICES=(
     "iPhone 17 Pro Max:iphone-6.9"
     "iPad Pro 13-inch (M5):ipad-13"
