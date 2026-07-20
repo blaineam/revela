@@ -58,8 +58,11 @@ struct KitchenView: View {
         .background(Theme.darkroom)
         .ignoresSafeArea()
         .onAppear { floor = initialFloor }
-        .overlay(alignment: .topLeading) {
-            // Film's loaded — the camera is one tap away.
+        .overlay(alignment: .topTrailing) {
+            // Film's loaded — the camera is one tap away. It hangs on the
+            // RIGHT: the top-left corner is spoken for by the lab's neon
+            // ("The Lab" script + arrow), and a capsule sitting on top of
+            // the signage was covering all but its first letter.
             if store.currentRoll != nil {
                 Button {
                     Haptics.detent()
@@ -76,7 +79,7 @@ struct KitchenView: View {
                     .background(Theme.amber, in: Capsule())
                     .shadow(color: .black.opacity(0.4), radius: 4, y: 2)
                 }
-                .padding(.leading, 16)
+                .padding(.trailing, 16)
                 .padding(.top, 54)
             }
         }
@@ -310,7 +313,13 @@ private struct FridgeFloor: View {
         .tabViewStyle(.page(indexDisplayMode: .never))
         .ignoresSafeArea()
         .onChange(of: labUnlocked) { _, unlocked in
-            if unlocked { UserDefaults.standard.set(true, forKey: "labUnlockedOnce") }
+            if unlocked {
+                UserDefaults.standard.set(true, forKey: "labUnlockedOnce")
+                Ledger.shared.record(.darkroomFound)
+            }
+        }
+        .onAppear {
+            if labUnlocked { Ledger.shared.record(.darkroomFound) }
         }
         .onChange(of: store.rolls.reduce(0) { $0 + $1.frames.count }) { _, _ in
             // A deleted photo must not leave an empty frame or magnet —
@@ -2487,11 +2496,13 @@ private struct ShelfFloorPage: View {
             }
 
             // This bay's greenery — short trailers up by the lights, never
-            // over the boxes
+            // over the boxes. It keeps to the LEFT of the bay: the top-right
+            // is where the CAMERA button hangs whenever film is loaded, and
+            // vines through a control read as a rendering bug.
             if growth >= 2, index % 2 == 0 {
                 GeometryReader { geo in
                     SwayingHangingPlant(stage: min(growth, 6))
-                        .position(x: geo.size.width * (index % 4 == 0 ? 0.92 : 0.08), y: 96)
+                        .position(x: geo.size.width * (index % 4 == 0 ? 0.08 : 0.20), y: 96)
                 }
                 .parallax(5)
             }

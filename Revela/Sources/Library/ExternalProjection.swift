@@ -25,6 +25,9 @@ final class ProjectionState: ObservableObject {
         self.caption = caption
         self.active = true
         slideTick += 1
+        // A slide actually reaching a second screen is the achievement — a
+        // display merely being plugged in is not.
+        if externalConnected { Ledger.shared.record(.televisionNight) }
     }
 
     func clear() {

@@ -7,18 +7,71 @@ final class LabRouter: ObservableObject {
     static let shared = LabRouter()
     @Published var isOpen = false
     @Published var handedIn: [Data] = []
+
+    /// The studio sheet lives HERE rather than in CameraView's private state.
+    /// Both the studio and the lab are root-level modals, and only one thing
+    /// can own "what is presented" if the handoff between them is to be
+    /// sequenced correctly — see `open()`.
+    @Published var studioOpen = false
+
+    /// A lab entry that arrived while the studio sheet was still on screen,
+    /// waiting for that sheet to finish going away.
+    private var labWaitsForStudio = false
+
+    /// You walked into the darkroom FROM the studio, so "back to the studio"
+    /// has to mean the studio — not the camera you happened to be holding
+    /// before that. Set when the studio steps aside, honoured on the way out.
+    private var studioWaitsForLab = false
+
     private init() {}
 
     /// You stepped through a DOOR — the room fades up from darkness like
     /// eyes adjusting, it doesn't slide in like a sheet of paper. The
     /// system modal animation is suppressed; LabView fades itself in.
+    ///
+    /// The lab's cover hangs off the ROOT view, but the darkroom door that
+    /// opens it is inside the studio, which is itself a sheet the root is
+    /// already presenting. Asking the root for a second modal while the
+    /// first is still up (or still dismissing) gets the request silently
+    /// dropped — the symptom being a lab that never appears until some
+    /// later state change happens to flush it. So: dismiss the studio, and
+    /// present the lab only once the sheet has actually gone.
     func open() {
+        guard !studioOpen else {
+            labWaitsForStudio = true
+            studioWaitsForLab = true
+            studioOpen = false          // `studioDidDismiss()` takes it from here
+            return
+        }
+        present()
+    }
+
+    /// The studio sheet finished dismissing — the only safe moment to raise
+    /// whatever was queued behind it.
+    func studioDidDismiss() {
+        guard labWaitsForStudio else { return }
+        labWaitsForStudio = false
+        present()
+    }
+
+    /// The lab's cover finished dismissing — same rule in the other
+    /// direction: put the studio back only now that the screen is free.
+    func labDidDismiss() {
+        guard studioWaitsForLab else { return }
+        studioWaitsForLab = false
+        studioOpen = true
+    }
+
+    private func present() {
         var t = Transaction()
         t.disablesAnimations = true
         withTransaction(t) { isOpen = true }
     }
 
     func close() {
+        labWaitsForStudio = false
+        // `close()` is the deliberate exit, so the studio does come back if
+        // that's where you came in from — `labDidDismiss()` handles it.
         var t = Transaction()
         t.disablesAnimations = true
         withTransaction(t) { isOpen = false }
@@ -472,6 +525,9 @@ struct LabView: View {
     private func checkDone() {
         guard stage == .developing, revealProgress >= 0.999,
               processedCount == negatives.count else { return }
+        // `agitation` climbs by finger and nothing else, so reaching 1.0 here
+        // is by definition a tray worked all the way round by hand.
+        Ledger.shared.record(.trayAgitatedInFull)
         SoundEngine.shared.play(.windThrow, volume: 0.6)
         withAnimation(.spring(duration: 0.5)) { stage = .scanning }
         runScanner()

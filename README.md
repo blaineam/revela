@@ -21,7 +21,10 @@ ritual of finishing your roll before you see a single frame.
   (`FilmRenderer`). Captures are stored latent (as they came off the sensor) and only
   developed when the roll comes back.
 - `Revela/Sources/Models` — rolls, stocks, and `RollStore` (JSON index + frame files in
-  Documents, reveal-day notifications).
+  Documents, reveal-day notifications). Also `Ledger` — the app's only *lifetime*
+  record (`Documents/ledger.json`), monotonic by construction, and `Achievements`,
+  whose rules are built from a requirement vocabulary that must hand back the ledger
+  satisfying it. That is what makes `test_everyAchievementIsAttainable` possible.
 - `Revela/Sources/Capture` — AVFoundation capture at max sensor dimensions, quality-first.
 - `Revela/Sources/UI` — SwiftUI: viewfinder, the Fridge, the Shelf, reveal day.
 
@@ -33,6 +36,13 @@ xcodebuild -project Revela.xcodeproj -scheme Revela \
   -derivedDataPath /tmp/revela-dd build
 ```
 
+Tests (the ledger's monotonicity and every achievement's attainability):
+```sh
+xcodebuild test -project Revela.xcodeproj -scheme Revela \
+  -destination 'platform=iOS Simulator,name=iPhone 17 Pro' \
+  -derivedDataPath /tmp/revela-build
+```
+
 ## The studio
 Rolls come home to a place, not a list: a humming mint fridge of film boxes, shelves of
 photo boxes down a corridor, a wall calendar with reveal days circled in pen, a radio,
@@ -41,6 +51,15 @@ rolls and a red glow appears at the end of the hall — **The Lab**, a safelight
 where you develop photos from your own library into any stock, trays and agitation and
 all. Movie reels shoot at 24 (or Super-8-style 18) fps with optional vinyl-character
 sound, and finished rolls project to the TV over AirPlay as a true second screen.
+Projector night isn't limited to Revela's own rolls — load photos or videos from your
+library straight into the carousel and they go out to the TV alongside the roll.
+
+A book is kept in the darkroom: **the ledger**, reached from section 7 of the owner's
+manual. It is the one thing in Revela that remembers — rolls developed, frames printed,
+stocks tried, trays agitated — and unlike every other number in the app it doesn't drop
+when you throw a box away. Sixteen entries get filed in it over a long acquaintance.
+There is no Game Center behind it, no account, and no network call: the ledger is a
+file in this app's own container and nothing reads it but this app.
 
 ## Website & release
 - Homepage: https://wemiller.com/apps/revela/ (source: blaineam.github.io repo, `apps/revela/`)
