@@ -43,6 +43,15 @@
   handoff is gone — one owner, no jump).
 - Tap a waiting hourglass for a comic-burst callout of the time left — "6m",
   "3h", "2d" — so you can see the wait at a glance.
+- The hourglass callout no longer wraps its time onto separate lines: the
+  burst now sizes itself to the label, so "soon" and "<1m" read as one word
+  inside one badge instead of a letter-tall smudge on the shelf.
+- Color stocks got their depth back. The zero-boost RAW develop was honest
+  but *flat* — the baseline contrast a lab scanner adds was missing, so
+  Portrait 400 (and friends) came out milky. Developing now starts from a
+  fixed, deterministic "scan" curve (same for every frame — still none of
+  Apple's adaptive look) before the stock's own emulsion takes over, and
+  Portrait 400's curve was retuned from velvet-flat toward velvet-rich.
 - Book knick-knacks are solid — the spine gradient used to be part-transparent
   and let the wall show through.
 

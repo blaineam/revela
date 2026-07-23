@@ -2677,6 +2677,8 @@ struct HourglassTimer: View {
     let progress: Double
     /// When the roll comes home. nil while actively developing (any moment now).
     var ready: Date? = nil
+    /// Keeps the callout up permanently — prop-showcase screenshots only.
+    var pinCallout = false
     @State private var wobble = false
     @State private var showCallout = false
 
@@ -2743,7 +2745,10 @@ struct HourglassTimer: View {
                 withAnimation(.easeOut(duration: 0.25)) { showCallout = false }
             }
         }
-        .onAppear { wobble = true }
+        .onAppear {
+            wobble = true
+            if pinCallout { showCallout = true }
+        }
     }
 }
 
@@ -2756,7 +2761,9 @@ private struct ComicCallout: View {
         Text(text)
             .font(Theme.display(17))
             .foregroundStyle(Theme.darkroom)
-            .padding(.horizontal, 13)
+            .lineLimit(1)
+            .fixedSize()
+            .padding(.horizontal, 15)
             .padding(.vertical, 7)
             .background {
                 Burst()

@@ -48,6 +48,23 @@ final class FilmRenderer {
             raw.localToneMapAmount = 0     // no HDR local tone mapping
             if raw.isSharpnessSupported { raw.sharpnessAmount = 0 }
             if var out = raw.outputImage {
+                // The zero-boost demosaic is honest but *flat* — the baseline
+                // tone response a lab scanner (or the ISP) would add is
+                // missing, and every stock recipe was tuned against normal-
+                // contrast input. Restore that baseline deterministically —
+                // a fixed gentle S-curve plus vibrance, the same for every
+                // frame — so the stock's curve starts from a proper scan,
+                // not a washed-out one. (Adaptive per-scene boost stays off.)
+                out = out.applyingFilter("CIToneCurve", parameters: [
+                    "inputPoint0": CIVector(x: 0.00, y: 0.00),
+                    "inputPoint1": CIVector(x: 0.25, y: 0.205),
+                    "inputPoint2": CIVector(x: 0.50, y: 0.50),
+                    "inputPoint3": CIVector(x: 0.75, y: 0.795),
+                    "inputPoint4": CIVector(x: 1.00, y: 1.00),
+                ])
+                out = out.applyingFilter("CIVibrance", parameters: [
+                    "inputAmount": 0.22,
+                ])
                 // Whether CIRAWFilter applies the DNG's EXIF orientation
                 // varies by format (ProRAW: yes; some Bayer DNGs: no).
                 // Applying it blindly rotated every ProRAW frame 90° — so
