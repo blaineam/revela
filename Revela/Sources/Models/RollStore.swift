@@ -14,6 +14,9 @@ import CoreImage
 final class RollStore: ObservableObject {
     @Published private(set) var rolls: [Roll] = []
     @Published private(set) var developingRollIDs: Set<UUID> = []
+    /// Rolls fully developed this install. The completed, valuable outcome —
+    /// shooting frames isn't it; getting them back off the film is.
+    @Published private(set) var rollsDeveloped = 0
     /// Set when an honest roll heads to the lab — the cue for the mail-off ritual.
     @Published var mailOffRoll: Roll?
     /// Bumped whenever a frame's pixels change on disk (rotation) — views
@@ -340,7 +343,7 @@ final class RollStore: ObservableObject {
             }
             self.update(live)
         }
-        _ = developedCount
+        if developedCount > 0 { rollsDeveloped += 1 }
     }
 
     // MARK: - Reveal day notification

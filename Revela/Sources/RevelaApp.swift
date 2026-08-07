@@ -1,15 +1,27 @@
 import SwiftUI
+import MillerKit
 
 @main
 struct RevelaApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @StateObject private var store = RollStore()
+    // .utility gates: 10 launches / 7 days / 3 developed rolls. Revela is
+    // deliberately slow — a roll takes real time to come back — so the gates
+    // are the patient ones.
+    @StateObject private var rating = RatingManager(gates: .utility)
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {
         WindowGroup {
             ContentView()
                 .environmentObject(store)
+                .environmentObject(rating)
+                .task { rating.recordLaunch() }
+                // A developed roll is the payoff this app is built around.
+                .onChange(of: store.rollsDeveloped) { _, _ in
+                    rating.recordSignificantAction()
+                }
+                .requestReviewAfterSuccess(rating, when: store.rollsDeveloped > 0)
                 .preferredColorScheme(.dark)
                 .onChange(of: scenePhase) { _, phase in
                     switch phase {
