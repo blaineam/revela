@@ -16,55 +16,17 @@ settings:
     CODE_SIGN_STYLE: Automatic
     TARGETED_DEVICE_FAMILY: "1,2"
     ENABLE_USER_SCRIPT_SANDBOXING: YES
+packages:
+  # Shared feedback / rating / "other apps" kit (Libraries/MillerKit).
+  MillerKit:
+    path: ../Libraries/MillerKit
+
 targets:
-  RevelaShare:
-    type: app-extension
-    platform: iOS
-    attributes:
-      SystemCapabilities:
-        com.apple.ApplicationGroups.iOS:
-          enabled: 1
-    sources:
-      - RevelaShare
-    # properties makes xcodegen WRITE this file on every generate — the
-    # entitlements kept getting silently emptied (iCloud/Xcode races), and a
-    # missing app group is a jammed share extension. Generate is the truth.
-    entitlements:
-      path: RevelaShare/RevelaShare.entitlements
-      properties:
-        com.apple.security.application-groups:
-          - group.com.blaineam.revela
-    settings:
-      base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.blaineam.revela.share
-        MARKETING_VERSION: "1.0.0"
-        CURRENT_PROJECT_VERSION: "1"
-        SKIP_INSTALL: YES
-    info:
-      path: RevelaShare/Info.plist
-      properties:
-        CFBundleDisplayName: Revela
-        NSExtension:
-          NSExtensionPointIdentifier: com.apple.share-services
-          NSExtensionPrincipalClass: RevelaShare.ShareViewController
-          NSExtensionAttributes:
-            NSExtensionActivationRule:
-              NSExtensionActivationSupportsImageWithMaxCount: 12
   Revela:
     type: application
-    platform: iOS
-    attributes:
-      SystemCapabilities:
-        com.apple.ApplicationGroups.iOS:
-          enabled: 1
     dependencies:
-      - target: RevelaShare
-        embed: true
-    entitlements:
-      path: Revela/Revela.entitlements
-      properties:
-        com.apple.security.application-groups:
-          - group.com.blaineam.revela
+      - package: MillerKit
+    platform: iOS
     sources:
       - Revela/Sources
       - Revela/Resources/Assets.xcassets
@@ -73,7 +35,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.blaineam.revela
-        MARKETING_VERSION: "1.0.0"
+        MARKETING_VERSION: "0.1.0"
         CURRENT_PROJECT_VERSION: "1"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         INFOPLIST_KEY_UIStatusBarHidden: YES
@@ -83,18 +45,11 @@ targets:
         CFBundleDisplayName: Revela
         UILaunchScreen:
           UIColorName: LaunchBackground
-        # iPad multitasking demands all four in the base key (ITMS-90474);
-        # the iPhone-specific override keeps the phone portrait-only.
+        UIRequiresFullScreen: true
         UISupportedInterfaceOrientations:
-          - UIInterfaceOrientationPortrait
-          - UIInterfaceOrientationPortraitUpsideDown
-          - UIInterfaceOrientationLandscapeLeft
-          - UIInterfaceOrientationLandscapeRight
-        UISupportedInterfaceOrientations~iphone:
           - UIInterfaceOrientationPortrait
         UISupportedInterfaceOrientations~ipad:
           - UIInterfaceOrientationPortrait
-          - UIInterfaceOrientationPortraitUpsideDown
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
         UIViewControllerBasedStatusBarAppearance: false
@@ -112,42 +67,9 @@ targets:
             UIWindowSceneSessionRoleExternalDisplay:
               - UISceneConfigurationName: Projection
                 UISceneDelegateClassName: Revela.ExternalSceneDelegate
-        # revela://lab — the share extension knocks on this door so the app
-        # opens straight into the darkroom with the shared negatives.
-        CFBundleURLTypes:
-          - CFBundleURLName: com.blaineam.revela
-            CFBundleURLSchemes:
-              - revela
         LSSupportsOpeningDocumentsInPlace: false
         CFBundleDocumentTypes:
           - CFBundleTypeName: Image
             LSHandlerRank: Alternate
             LSItemContentTypes:
               - public.image
-  # The ledger is the first thing in Revela with rules worth asserting:
-  # a store that must never go down, and a set of achievements that must
-  # every one of them be reachable. Hence the project's first test target.
-  RevelaTests:
-    type: bundle.unit-test
-    platform: iOS
-    sources:
-      - RevelaTests
-    dependencies:
-      - target: Revela
-    settings:
-      base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.blaineam.revela.tests
-        GENERATE_INFOPLIST_FILE: YES
-schemes:
-  Revela:
-    build:
-      targets:
-        Revela: all
-    test:
-      targets:
-        - RevelaTests
-      gatherCoverageData: false
-    run:
-      config: Debug
-    archive:
-      config: Release

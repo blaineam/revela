@@ -1,5 +1,6 @@
 import SwiftUI
 
+import MillerKit
 /// The instruction manual booklet — found by long-pressing the REVELA badge
 /// on the fridge, the way real manuals live in the drawer nobody opens.
 /// Quiet settings live between the care instructions.
@@ -161,6 +162,17 @@ struct ManualView: View {
                             .font(.system(size: 12))
                             .foregroundStyle(ink.opacity(0.65))
                     }
+                }
+
+                // Uses the booklet's own `section()` helper and the Rows
+                // variants so the shared kit inherits Revela's paper styling
+                // rather than dropping a stock Form section into it.
+                section("Write to the darkroom") {
+                    SupportRows(app: .revela)
+                }
+
+                section("If Revela earned it") {
+                    LoveThisAppRows(app: .revela)
                 }
 
                 Text("No. 001 · Printed where the light is safe")
