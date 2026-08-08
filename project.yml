@@ -23,7 +23,8 @@ settings:
 packages:
   # Shared feedback / rating / "other apps" kit (Libraries/MillerKit).
   MillerKit:
-    path: ../Libraries/MillerKit
+    url: https://github.com/blaineam/MillerKit
+    from: "1.0.0"
 
 targets:
   Revela:
@@ -41,8 +42,8 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.blaineam.revela
-        MARKETING_VERSION: "0.1.0"
-        CURRENT_PROJECT_VERSION: "1"
+        MARKETING_VERSION: "1.1.0"
+        CURRENT_PROJECT_VERSION: "23"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         INFOPLIST_KEY_UIStatusBarHidden: YES
     info:

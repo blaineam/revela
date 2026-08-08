@@ -38,7 +38,12 @@ film,camera,analog,vintage,grain,35mm,retro,disposable,dispo,darkroom,slide,cine
 Shoot a roll of film the honest way: no preview, real develop times, and an envelope worth waiting for.
 
 ## whats_new
-First roll. Welcome to the studio.
+Revela now speaks your language:
+
+• Full localization into eight languages — Japanese, German, French, Spanish, Korean, Portuguese (Brazil), Simplified Chinese, and Italian.
+• New Feedback & Support: contact the developer and leave a rating right from the owner's manual.
+• RAW develop gets its scan curve back, and the callout badge now sizes to its label.
+• Reliability fixes and polish throughout the studio.
 
 ## marketing_url
 https://wemiller.com/apps/revela/
