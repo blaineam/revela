@@ -1,6 +1,7 @@
 name: Revela
 options:
   bundleIdPrefix: com.blaineam
+  developmentLanguage: en
   deploymentTarget:
     iOS: "18.0"
   createIntermediateGroups: true
@@ -16,6 +17,9 @@ settings:
     CODE_SIGN_STYLE: Automatic
     TARGETED_DEVICE_FAMILY: "1,2"
     ENABLE_USER_SCRIPT_SANDBOXING: YES
+    # In-app localization: let the compiler extract Swift string literals into
+    # the string catalog workflow (xcodebuild -exportLocalizations).
+    SWIFT_EMIT_LOC_STRINGS: YES
 packages:
   # Shared feedback / rating / "other apps" kit (Libraries/MillerKit).
   MillerKit:
@@ -30,6 +34,8 @@ targets:
     sources:
       - Revela/Sources
       - Revela/Resources/Assets.xcassets
+      - Revela/Resources/Localizable.xcstrings
+      - Revela/Resources/InfoPlist.xcstrings
       - path: Revela/Resources/Sounds
         buildPhase: resources
     settings:
