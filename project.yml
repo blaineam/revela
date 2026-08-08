@@ -43,12 +43,16 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.blaineam.revela
         MARKETING_VERSION: "1.1.0"
-        CURRENT_PROJECT_VERSION: "23"
+        CURRENT_PROJECT_VERSION: "26"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         INFOPLIST_KEY_UIStatusBarHidden: YES
     info:
       path: Revela/Resources/Info.plist
       properties:
+        # Version keys must reference the build settings — a literal here ships
+        # a hardcoded 1.0 binary (ITMS-90186/90062, the failed 1.1.0 deliveries).
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleDisplayName: Revela
         UILaunchScreen:
           UIColorName: LaunchBackground
