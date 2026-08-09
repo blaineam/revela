@@ -38,10 +38,12 @@ film,camera,analog,vintage,grain,35mm,retro,disposable,dispo,darkroom,slide,cine
 Shoot a roll of film the honest way: no preview, real develop times, and an envelope worth waiting for.
 
 ## whats_new
-Revela now speaks your language:
+Corrected the in-app Privacy Policy and Support links. Both pointed at pages that no longer existed, so neither one opened. They now reach the real privacy policy and a support mailbox that is actually read.
 
-• Full localization into eight languages — Japanese, German, French, Spanish, Korean, Portuguese (Brazil), Simplified Chinese, and Italian.
-• New Feedback & Support: contact the developer and leave a rating right from the owner's manual.
+Also in this update:
+• Revela now speaks your language — full localization into eight languages: Japanese, German, French, Spanish, Korean, Portuguese (Brazil), Simplified Chinese, and Italian.
+• Feedback & Support now lives in the owner's manual, so you can write in or leave a rating without leaving the app.
+• The owner's manual shows the correct version and build number.
 • RAW develop gets its scan curve back, and the callout badge now sizes to its label.
 • Reliability fixes and polish throughout the studio.
 
