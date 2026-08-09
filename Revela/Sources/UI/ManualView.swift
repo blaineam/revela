@@ -175,6 +175,13 @@ struct ManualView: View {
                     LoveThisAppRows(app: .revela)
                 }
 
+                // The booklet carried no version or privacy row at all.
+                // AboutRows is the container-agnostic variant, so it inherits
+                // the paper styling here the same way SupportRows does above.
+                section("8 · COLOPHON") {
+                    AboutRows(app: .revela)
+                }
+
                 Text("No. 001 · Printed where the light is safe")
                     .font(Theme.edge(8))
                     .foregroundStyle(ink.opacity(0.4))
