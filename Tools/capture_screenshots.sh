@@ -27,6 +27,9 @@ ROUTE_FLAG="RVRoute"
 # iPadOS prints the foreground app's own name in the status bar; naming it here
 # keeps the shared status-bar guard focused on OTHER apps' breadcrumbs.
 export CAP_APP_NAME="Revela"
+# The lab scene draws a nav back-chevron high enough to enter the default 6%
+# OCR band — narrow it (Kern precedent).
+export CAP_STATUSBAR_STRIP=0.03
 
 DEVICES=(
     "iPhone 17 Pro Max:iphone-6.9"
@@ -55,11 +58,11 @@ for entry in "${DEVICES[@]}"; do
     # Pristine container each run — stale demo rolls would sidestep seeding.
     xcrun simctl uninstall "$UDID" "$BUNDLE_ID" > /dev/null 2>&1 || true
     cap_build_install "$UDID" "$PROJECT" "$SCHEME" "$BUNDLE_ID" \
-        "$PROJECT_ROOT/.build-screenshots-$OUTPUT_KEY"
+        "/tmp/revela-shots-dd-$OUTPUT_KEY"
 
     seed_bool() { cap_seed_bool "$UDID" "$BUNDLE_ID" "$1" "$2"; }
     launch()    { cap_launch    "$UDID" "$BUNDLE_ID" "$1" "$ROUTE_FLAG"; }
-    shot()      { sleep 2.2; cap_screenshot "$UDID" "$DEVICE_OUT/$1.png"; }
+    shot()      { sleep 2.2; cap_screenshot "$UDID" "$SCENE_OUT/$1.png"; }
 
     # Deterministic, PII-free demo content (bundled art only).
     seed_bool RVDemo true
@@ -70,6 +73,9 @@ for entry in "${DEVICES[@]}"; do
     done
 
     # 1. The studio — the mint fridge, the neon, the room
+    # Full store scene set, replayable per locale (extra launch args ride
+    # via CAP_EXTRA_LAUNCH_ARGS in cap_launch; SCENE_OUT is the output dir).
+    capture_scenes() {
     launch "studio";   shot "01-studio"
     # 2. The fridge open — twelve stocks on the shelves
     launch "fridge";   shot "02-fridge"
@@ -85,20 +91,24 @@ for entry in "${DEVICES[@]}"; do
     launch "lab";      shot "07-lab"
     # 8. Projector night — the home theater
     launch "theater";  shot "08-theater"
+    }
 
+    SCENE_OUT="$DEVICE_OUT"
+    capture_scenes
 
-    # Localized hero captures for the OS 27 creative-asset variants
-    # (CAP_LOCALES=big8): the banner scenes per listing locale into
-    # <rawKey>/<locale>/ — cap_launch appends CAP_EXTRA_LAUNCH_ARGS.
-    if [[ "$OUTPUT_KEY" == iphone* ]] && [ -n "$(cap_locales)" ]; then
+    # Localized store sets (CAP_LOCALES=big8): the FULL scene list per listing
+    # locale into <rawKey>/<locale>/ on every device leg — these become each
+    # locale's App Store screenshots after framing.
+    if [ -n "$(cap_locales)" ]; then
         for LOCALE in $(cap_locales); do
             echo "  — locale $LOCALE"
-            mkdir -p "$DEVICE_OUT/$LOCALE"
             export CAP_EXTRA_LAUNCH_ARGS="$(cap_locale_args "$LOCALE")"
-            launch "studio"; sleep 2.2; cap_screenshot "$UDID" "$DEVICE_OUT/$LOCALE/01-studio.png"
-            launch "fridge"; sleep 2.2; cap_screenshot "$UDID" "$DEVICE_OUT/$LOCALE/02-fridge.png"
-            unset CAP_EXTRA_LAUNCH_ARGS
+            SCENE_OUT="$DEVICE_OUT/$LOCALE"
+            mkdir -p "$SCENE_OUT"
+            capture_scenes
         done
+        unset CAP_EXTRA_LAUNCH_ARGS
+        SCENE_OUT="$DEVICE_OUT"
     fi
 
     cap_teardown "$UDID" "$BUNDLE_ID"
