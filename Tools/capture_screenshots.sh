@@ -86,6 +86,21 @@ for entry in "${DEVICES[@]}"; do
     # 8. Projector night — the home theater
     launch "theater";  shot "08-theater"
 
+
+    # Localized hero captures for the OS 27 creative-asset variants
+    # (CAP_LOCALES=big8): the banner scenes per listing locale into
+    # <rawKey>/<locale>/ — cap_launch appends CAP_EXTRA_LAUNCH_ARGS.
+    if [[ "$OUTPUT_KEY" == iphone* ]] && [ -n "$(cap_locales)" ]; then
+        for LOCALE in $(cap_locales); do
+            echo "  — locale $LOCALE"
+            mkdir -p "$DEVICE_OUT/$LOCALE"
+            export CAP_EXTRA_LAUNCH_ARGS="$(cap_locale_args "$LOCALE")"
+            launch "studio"; sleep 2.2; cap_screenshot "$UDID" "$DEVICE_OUT/$LOCALE/01-studio.png"
+            launch "fridge"; sleep 2.2; cap_screenshot "$UDID" "$DEVICE_OUT/$LOCALE/02-fridge.png"
+            unset CAP_EXTRA_LAUNCH_ARGS
+        done
+    fi
+
     cap_teardown "$UDID" "$BUNDLE_ID"
 done
 
