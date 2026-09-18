@@ -4,7 +4,7 @@
 <!-- Lengths are enforced by ASC. Keep within the limits noted. -->
 
 ## name
-Revela – Vintage Film Camera
+Revela Vintage Film Camera
 
 ## subtitle
 Shoot film. Wait for it.

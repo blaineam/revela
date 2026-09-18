@@ -5,7 +5,7 @@
      source-hashes: name=baeb4d302dde subtitle=e7259fa3eec4 description=21ac57ccad11 keywords=1bd03db22504 promotional_text=48557f74e91d whats_new=8cf7392706ee -->
 
 ## name
-Revela – 빈티지 필름 카메라
+Revela 빈티지 필름 카메라
 
 ## subtitle
 필름으로 찍고, 기다리세요

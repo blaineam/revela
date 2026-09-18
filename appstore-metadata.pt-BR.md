@@ -5,7 +5,7 @@
      source-hashes: name=baeb4d302dde subtitle=e7259fa3eec4 description=21ac57ccad11 keywords=1bd03db22504 promotional_text=48557f74e91d whats_new=8cf7392706ee -->
 
 ## name
-Revela – Câmera Vintage
+Revela Câmera Vintage
 
 ## subtitle
 Filme analógico. Espere.
