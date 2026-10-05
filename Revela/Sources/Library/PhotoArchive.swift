@@ -3,6 +3,7 @@ import Photos
 import ImageIO
 import AVFoundation
 import UIKit
+import CoreImage
 
 /// The Photos library as a durable home for finished rolls.
 ///
@@ -64,7 +65,27 @@ enum PhotoArchive {
 
     // MARK: - Stamping (lossless — the pixels are never re-encoded)
 
-    /// Write the identity into a developed still's EXIF UserComment in place.
+    /// The image with the identity in its EXIF UserComment, ready to be
+    /// encoded. Prints carry their identity from the moment they're written:
+    /// the encode that makes the print (develop, rotate) is the one that
+    /// writes the identity, so nothing is ever re-encoded just to stamp it.
+    static func stamping(_ image: CIImage, identityJSON json: String?) -> CIImage {
+        guard let json else { return image }
+        var props = image.properties
+        var exif = props[kCGImagePropertyExifDictionary as String] as? [String: Any] ?? [:]
+        exif[kCGImagePropertyExifUserComment as String] = json
+        props[kCGImagePropertyExifDictionary as String] = exif
+        return image.settingProperties(props)
+    }
+
+    /// Write the identity into an already-encoded still's EXIF UserComment in
+    /// place, without touching the compressed image data.
+    ///
+    /// The file's existing metadata is copied, the UserComment set on the
+    /// copy, and the whole tree handed to `CGImageDestinationCopyImageSource`
+    /// as a *replacement* (merge off). Merging looks like the obvious route
+    /// but ImageIO silently drops a merged exif:UserComment for HEIC (it
+    /// works for JPEG) — while a full replacement round-trips for both.
     static func stamp(stillAt url: URL, identityJSON json: String) {
         guard let src = CGImageSourceCreateWithURL(url as CFURL, nil),
               let type = CGImageSourceGetType(src) else { return }
@@ -73,22 +94,21 @@ enum PhotoArchive {
         guard let dest = CGImageDestinationCreateWithURL(
             tmp as CFURL, type, CGImageSourceGetCount(src), nil) else { return }
 
-        let meta = CGImageMetadataCreateMutable()
-        if let tag = CGImageMetadataTagCreate(
+        let meta = CGImageSourceCopyMetadataAtIndex(src, 0, nil)
+            .flatMap { CGImageMetadataCreateMutableCopy($0) } ?? CGImageMetadataCreateMutable()
+        guard let tag = CGImageMetadataTagCreate(
             kCGImageMetadataNamespaceExif, kCGImageMetadataPrefixExif,
-            "UserComment" as CFString, .string, json as CFString) {
-            CGImageMetadataSetTagWithPath(meta, nil, "exif:UserComment" as CFString, tag)
-        }
+            "UserComment" as CFString, .string, json as CFString),
+              CGImageMetadataSetTagWithPath(meta, nil, "exif:UserComment" as CFString, tag)
+        else { return }
         let options: [CFString: Any] = [
-            kCGImageDestinationMergeMetadata: true,
+            kCGImageDestinationMergeMetadata: false,
             kCGImageDestinationMetadata: meta,
         ]
         if CGImageDestinationCopyImageSource(dest, src, options as CFDictionary, nil) {
-            try? FileManager.default.removeItem(at: url)
-            try? FileManager.default.moveItem(at: tmp, to: url)
-        } else {
-            try? FileManager.default.removeItem(at: tmp)
+            _ = try? FileManager.default.replaceItemAt(url, withItemAt: tmp)
         }
+        try? FileManager.default.removeItem(at: tmp)
     }
 
     /// The identity as writer metadata for a developed movie.

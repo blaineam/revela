@@ -58,9 +58,7 @@ final class PhotoArchiveTests: XCTestCase {
 
     // MARK: - Stamping
 
-    /// `identityKnownBroken` scopes the expected failure to the two identity
-    /// assertions only, so the pixel and temp-file checks still guard HEIC.
-    private func assertLosslessStamp(_ data: Data, ext: String, identityKnownBroken: Bool = false,
+    private func assertLosslessStamp(_ data: Data, ext: String,
                                      file: StaticString = #filePath, line: UInt = #line) throws {
         let dir = try Fixtures.tempDirectory()
         defer { try? FileManager.default.removeItem(at: dir) }
@@ -72,16 +70,9 @@ final class PhotoArchiveTests: XCTestCase {
         PhotoArchive.stamp(stillAt: url, identityJSON: json)
 
         let stamped = try Data(contentsOf: url)
-        let checkIdentity = {
-            XCTAssertEqual(Fixtures.userComment(of: url), json, file: file, line: line)
-            XCTAssertEqual(PhotoArchive.identity(fromImageData: stamped)?.frameID, frame.id,
-                           file: file, line: line)
-        }
-        if identityKnownBroken {
-            XCTExpectFailure("HEIC loses the EXIF UserComment identity on stamp", failingBlock: checkIdentity)
-        } else {
-            checkIdentity()
-        }
+        XCTAssertEqual(Fixtures.userComment(of: url), json, file: file, line: line)
+        XCTAssertEqual(PhotoArchive.identity(fromImageData: stamped)?.frameID, frame.id,
+                       file: file, line: line)
         let before = try XCTUnwrap(Fixtures.rgba(of: data))
         let after = try XCTUnwrap(Fixtures.rgba(of: stamped))
         XCTAssertEqual(after.width, before.width, file: file, line: line)
@@ -98,11 +89,22 @@ final class PhotoArchiveTests: XCTestCase {
     }
 
     func test_stampingAHEICIsLossless() throws {
-        // KNOWN BUG (reported, not fixed here): for HEIC,
-        // CGImageDestinationCopyImageSource succeeds and keeps the pixels but
-        // silently drops the merged exif:UserComment — every developed print
-        // is HEIC, so stills never carry their identity into Photos.
-        try assertLosslessStamp(Fixtures.heicData(), ext: "heic", identityKnownBroken: true)
+        // Regression: a *merged* exif:UserComment was silently dropped for
+        // HEIC (pixels kept, identity gone). Every developed print is HEIC.
+        try assertLosslessStamp(Fixtures.heicData(), ext: "heic")
+    }
+
+    func test_restampingAHEICReplacesTheIdentity() throws {
+        let dir = try Fixtures.tempDirectory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let url = dir.appendingPathComponent("frame-01.heic")
+        try Fixtures.heicData().write(to: url)
+        let (roll, frame) = sampleRoll()
+        let other = Frame(id: UUID(), index: 8, capturedAt: Date(), isRaw: false)
+        PhotoArchive.stamp(stillAt: url, identityJSON: PhotoArchive.identityJSON(roll: roll, frame: frame)!)
+        PhotoArchive.stamp(stillAt: url, identityJSON: PhotoArchive.identityJSON(roll: roll, frame: other)!)
+        let identity = PhotoArchive.identity(fromImageData: try Data(contentsOf: url))
+        XCTAssertEqual(identity?.frameID, other.id)
     }
 
     func test_restampingReplacesTheIdentity() throws {

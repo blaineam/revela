@@ -43,8 +43,8 @@ final class DevelopPipelineTests: XCTestCase {
     }
 
     /// "Restore boxes from Photos" finds stills by the identity in their
-    /// EXIF UserComment, written by `PhotoArchive.stamp(stillAt:)` after the
-    /// develop. Developed prints are HEIC.
+    /// EXIF UserComment, written by the develop's own HEIC encode
+    /// (`FilmRenderer.develop(identityJSON:)`). Developed prints are HEIC.
     @MainActor
     func test_developedPrintsCarryTheirIdentity() async throws {
         let shelf = try Shelf(self)
@@ -54,11 +54,6 @@ final class DevelopPipelineTests: XCTestCase {
         await waitForDevelop(store)
         let roll = try XCTUnwrap(store.rolls.first)
         let data = try Data(contentsOf: store.frameURL(roll, index: 1))
-        // KNOWN BUG (reported, not fixed here): ImageIO's lossless
-        // CGImageDestinationCopyImageSource returns true for HEIC but drops
-        // the merged exif:UserComment, so developed HEIC prints carry no
-        // identity and Photos restore cannot rebuild still rolls. JPEG works.
-        XCTExpectFailure("HEIC prints lose the EXIF identity stamp (PhotoArchive.stamp)")
         let identity = PhotoArchive.identity(fromImageData: data)
         XCTAssertEqual(identity?.rollID, roll.id)
         XCTAssertEqual(identity?.frameID, roll.frames.first?.id)

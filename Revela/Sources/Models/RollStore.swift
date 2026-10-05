@@ -315,16 +315,15 @@ final class RollStore: ObservableObject {
 
             guard let data = try? Data(contentsOf: latent) else { continue }
             let isRaw = frame.isRaw
+            // Identity rides inside the print — that's what makes the Photos
+            // album a real archive. It's written by the develop's own encode.
+            let json = PhotoArchive.identityJSON(roll: roll, frame: frame)
             let rendered = await Task.detached(priority: .userInitiated) {
-                FilmRenderer.shared.develop(latent: data, isRaw: isRaw, stock: stock)
+                FilmRenderer.shared.develop(latent: data, isRaw: isRaw, stock: stock,
+                                            identityJSON: json)
             }.value
             if let rendered {
                 try? rendered.write(to: out, options: .atomic)
-                // Identity rides inside the print — that's what makes the
-                // Photos album a real archive.
-                if let json = PhotoArchive.identityJSON(roll: roll, frame: frame) {
-                    PhotoArchive.stamp(stillAt: out, identityJSON: json)
-                }
                 developedCount += 1
                 // The negative served its purpose — a 48 MP ProRAW latent is
                 // ~75 MB, and the developed frame keeps full resolution.
@@ -430,11 +429,9 @@ final class RollStore: ObservableObject {
                 if isVideo {
                     await Self.rotateVideo(at: url)
                 } else {
-                    Self.rotateImage(at: url)
-                    // Re-encoding dropped the identity — write it back.
-                    if let identityJSON {
-                        PhotoArchive.stamp(stillAt: url, identityJSON: identityJSON)
-                    }
+                    // Rotation re-encodes anyway — that encode carries the
+                    // identity, so it's never lost and never stamped twice.
+                    Self.rotateImage(at: url, identityJSON: identityJSON)
                 }
             }.value
             // …then the bookkeeping comes home.
@@ -457,10 +454,10 @@ final class RollStore: ObservableObject {
         }
     }
 
-    nonisolated static func rotateImage(at url: URL) {
+    nonisolated static func rotateImage(at url: URL, identityJSON: String? = nil) {
         guard let data = try? Data(contentsOf: url),
               let image = CIImage(data: data, options: [.applyOrientationProperty: true]) else { return }
-        let rotated = image.oriented(.right)
+        let rotated = PhotoArchive.stamping(image.oriented(.right), identityJSON: identityJSON)
         let context = CIContext()
         if let out = context.heifRepresentation(of: rotated, format: .RGBA8,
                                                 colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!,

@@ -29,11 +29,17 @@ final class FilmRenderer {
     /// RAW latents are the preferred path: the Bayer DNG is demosaiced with a
     /// neutral render — no boost, no sharpening — so the stock's curve, not
     /// Apple's ISP, decides the character of the photo.
-    func develop(latent data: Data, isRaw: Bool, stock: FilmStock) -> Data? {
+    ///
+    /// `identityJSON`, when given, is written into the print's EXIF
+    /// UserComment by this same encode — the Photos archive's identity costs
+    /// no second pass over the file.
+    func develop(latent data: Data, isRaw: Bool, stock: FilmStock,
+                 identityJSON: String? = nil) -> Data? {
         guard var image = decodeLatent(data, isRaw: isRaw) else { return nil }
         image = image.transformed(by: .init(translationX: -image.extent.origin.x,
                                             y: -image.extent.origin.y))
-        let developed = apply(stock: stock, to: image)
+        let developed = PhotoArchive.stamping(apply(stock: stock, to: image),
+                                              identityJSON: identityJSON)
         return context.heifRepresentation(
             of: developed,
             format: .RGBA8,

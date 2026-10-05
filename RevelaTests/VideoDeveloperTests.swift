@@ -187,11 +187,7 @@ final class VideoDeveloperTests: XCTestCase {
 
         let data = try Data(contentsOf: url)
         XCTAssertEqual(Fixtures.pixelSize(of: data), CGSize(width: 40, height: 80))
-        // KNOWN BUG: the re-stamp after rotation goes through
-        // PhotoArchive.stamp, which drops the UserComment on HEIC.
-        XCTExpectFailure("HEIC loses the EXIF identity stamp (PhotoArchive.stamp)") {
-            XCTAssertEqual(PhotoArchive.identity(fromImageData: data)?.frameID, frame.id,
-                           "rotation re-encodes, so the identity must be written back")
-        }
+        XCTAssertEqual(PhotoArchive.identity(fromImageData: data)?.frameID, frame.id,
+                       "rotation re-encodes, so the identity must be written back")
     }
 }
