@@ -3,10 +3,10 @@
 // undeclared: soren's bare `run Revela` executes EVERY declared suite, and
 // captures aren't a release gate.
 //
-// Not declared yet: a `share-extension` build check. The RevelaShare target,
-// its App Group entitlements and the revela:// URL scheme are not in
-// project.yml (dropped by 4e92318), so there is nothing to build. Add the
-// check, and an inbox hand-off test, when they are restored.
+// The RevelaShare extension builds with the app (embedded), so `ios`/`ipad`
+// cover it; ShareExtensionTests asserts the embed, the App Group inbox
+// hand-off, the revela:// door and the iPad orientation keys, so a
+// project.yml rewrite that drops them again (as 4e92318 did) goes red.
 
 // Diagnostics collection (`simctl diagnose`) can stall for its full 10-minute
 // timeout on a shared simulator after a green run — skip it.

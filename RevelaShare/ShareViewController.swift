@@ -4,8 +4,6 @@ import UniformTypeIdentifiers
 /// The darkroom's night slot: media shared from any app is dropped into
 /// the App Group inbox; the main app collects it into the Lab on next open.
 final class ShareViewController: UIViewController {
-    private static let groupID = "group.com.blaineam.revela"
-
     private let card = UIView()
     private let label = UILabel()
 
@@ -18,7 +16,8 @@ final class ShareViewController: UIViewController {
         card.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(card)
 
-        label.text = "Dropping at the darkroom…"
+        label.text = String(localized: "Dropping at the darkroom…",
+                            comment: "Share extension card while shared photos are being copied in")
         label.textColor = UIColor(red: 0.94, green: 0.91, blue: 0.84, alpha: 1)
         label.font = UIFont(name: "Courier", size: 15) ?? .systemFont(ofSize: 15)
         label.numberOfLines = 0
@@ -47,7 +46,8 @@ final class ShareViewController: UIViewController {
             .filter { $0.hasItemConformingToTypeIdentifier(UTType.image.identifier) }
         guard !providers.isEmpty else { finish(count: 0, hadImages: false); return }
         guard let inbox = Self.inboxURL() else {
-            label.text = "The darkroom slot is jammed —\nreinstall Revela and try again."
+            label.text = String(localized: "The darkroom slot is jammed —\nreinstall Revela and try again.",
+                                comment: "Share extension error: the shared App Group container is unavailable")
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) { [weak self] in
                 self?.extensionContext?.completeRequest(returningItems: nil)
             }
@@ -56,7 +56,11 @@ final class ShareViewController: UIViewController {
 
         let group = DispatchGroup()
         let counter = SavedCounter()
-        for provider in providers {
+        // Named so the app's drain (which sorts by name) hands the negatives
+        // over in the order they were shared.
+        let batch = Int(Date().timeIntervalSince1970 * 1000)
+        for (position, provider) in providers.enumerated() {
+            let prefix = String(format: "%013ld-%03ld-", batch, position)
             group.enter()
             // The abstract "public.image" often fails to LOAD even when the
             // provider conforms to it — load the provider's own concrete
@@ -68,7 +72,7 @@ final class ShareViewController: UIViewController {
             provider.loadFileRepresentation(forTypeIdentifier: typeID) { url, _ in
                 if let url {
                     let ext = url.pathExtension.isEmpty ? "jpg" : url.pathExtension
-                    let dest = inbox.appendingPathComponent(UUID().uuidString + "." + ext)
+                    let dest = inbox.appendingPathComponent(prefix + UUID().uuidString + "." + ext)
                     if (try? FileManager.default.copyItem(at: url, to: dest)) != nil {
                         counter.increment()
                         group.leave()
@@ -80,7 +84,7 @@ final class ShareViewController: UIViewController {
                     defer { group.leave() }
                     guard let data else { return }
                     let ext = UTType(typeID)?.preferredFilenameExtension ?? "jpg"
-                    let dest = inbox.appendingPathComponent(UUID().uuidString + "." + ext)
+                    let dest = inbox.appendingPathComponent(prefix + UUID().uuidString + "." + ext)
                     if (try? data.write(to: dest)) != nil {
                         counter.increment()
                     }
@@ -94,12 +98,18 @@ final class ShareViewController: UIViewController {
 
     private func finish(count: Int, hadImages: Bool) {
         if count > 0 {
-            label.text = "\(count == 1 ? "One negative" : "\(count) negatives") dropped at the darkroom.\n\nRevela develops them the moment\nyou open it."
+            label.text = count == 1
+                ? String(localized: "One negative dropped at the darkroom.\n\nRevela develops it the moment\nyou open it.",
+                         comment: "Share extension: one photo was handed to Revela")
+                : String(localized: "\(count) negatives dropped at the darkroom.\n\nRevela develops them the moment\nyou open it.",
+                         comment: "Share extension: several photos were handed to Revela (count is always 2 or more)")
             openHostApp()
         } else if hadImages {
-            label.text = "Couldn't carry those in —\ntry sharing them again."
+            label.text = String(localized: "Couldn't carry those in —\ntry sharing them again.",
+                                comment: "Share extension error: the shared photos could not be copied")
         } else {
-            label.text = "Nothing Revela can develop here."
+            label.text = String(localized: "Nothing Revela can develop here.",
+                                comment: "Share extension: nothing shareable (no images) was handed over")
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.8) { [weak self] in
             self?.extensionContext?.completeRequest(returningItems: nil)
@@ -111,7 +121,7 @@ final class ShareViewController: UIViewController {
     /// context first (some hosts honor it), then the responder-chain door.
     /// If neither works, the card already told them the negatives are safe.
     private func openHostApp() {
-        guard let url = URL(string: "revela://lab") else { return }
+        let url = DarkroomSlot.labURL
         if let context = extensionContext {
             context.open(url) { [weak self] opened in
                 if !opened {
@@ -123,12 +133,15 @@ final class ShareViewController: UIViewController {
         }
     }
 
+    /// The fallback must reach the UIApplication itself — performing
+    /// `openURL:` on the first responder that merely answers the selector
+    /// does nothing while looking like success.
     private func responderChainOpen(_ url: URL) {
         let selector = NSSelectorFromString("openURL:")
         var responder: UIResponder? = self
         while let current = responder {
-            if current.responds(to: selector) {
-                current.perform(selector, with: url)
+            if let app = current as? UIApplication, app.responds(to: selector) {
+                _ = app.perform(selector, with: url)
                 return
             }
             responder = current.next
@@ -136,9 +149,7 @@ final class ShareViewController: UIViewController {
     }
 
     static func inboxURL() -> URL? {
-        guard let container = FileManager.default
-            .containerURL(forSecurityApplicationGroupIdentifier: groupID) else { return nil }
-        let inbox = container.appendingPathComponent("DarkroomInbox", isDirectory: true)
+        guard let inbox = DarkroomSlot.sharedInbox() else { return nil }
         try? FileManager.default.createDirectory(at: inbox, withIntermediateDirectories: true)
         return inbox
     }

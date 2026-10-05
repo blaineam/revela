@@ -83,6 +83,19 @@ final class LabRouter: ObservableObject {
         withTransaction(t) { isOpen = false }
     }
 
+    /// Every URL Revela is opened with comes through here: the share
+    /// extension's knock (revela://lab) collects the night slot and opens
+    /// the darkroom; a file handed over from another app ("Open in Revela")
+    /// goes straight onto the bench.
+    func handle(url: URL) {
+        if url.scheme?.lowercased() == DarkroomSlot.urlScheme {
+            drainSharedInbox()
+            if url.host?.lowercased() == "lab", !isOpen { open() }
+        } else if url.isFileURL {
+            receive(url: url)
+        }
+    }
+
     func receive(url: URL) {
         let needsAccess = url.startAccessingSecurityScopedResource()
         defer { if needsAccess { url.stopAccessingSecurityScopedResource() } }
@@ -94,9 +107,7 @@ final class LabRouter: ObservableObject {
     /// Collect anything the share extension left in the App Group inbox —
     /// negatives dropped at the darkroom's night slot.
     func drainSharedInbox() {
-        guard let inbox = inboxURL ?? FileManager.default.containerURL(
-            forSecurityApplicationGroupIdentifier: "group.com.blaineam.revela")?
-            .appendingPathComponent("DarkroomInbox", isDirectory: true) else { return }
+        guard let inbox = inboxURL ?? DarkroomSlot.sharedInbox() else { return }
         // Ensure the slot exists — this also materializes the group
         // container the very first time, so the extension always has a home.
         try? FileManager.default.createDirectory(at: inbox, withIntermediateDirectories: true)

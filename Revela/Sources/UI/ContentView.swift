@@ -67,7 +67,7 @@ struct ContentView: View {
             #if DEBUG
             if ProcessInfo.processInfo.arguments.contains("-probeGroup") {
                 Text(FileManager.default.containerURL(
-                    forSecurityApplicationGroupIdentifier: "group.com.blaineam.revela")?.path ?? "GROUP NIL")
+                    forSecurityApplicationGroupIdentifier: DarkroomSlot.appGroupID)?.path ?? "GROUP NIL")
                     .font(.system(size: 10)).foregroundStyle(.red)
                     .background(.white).padding(.top, 60)
             }
@@ -148,13 +148,6 @@ struct ContentView: View {
                 envelopeDemo = demo
             }
             #endif
-        }
-        .onOpenURL { url in
-            // The share extension knocks (revela://lab): straight to the
-            // darkroom with whatever it just dropped in the night slot.
-            if url.scheme == "revela" {
-                LabRouter.shared.drainSharedInbox()
-            }
         }
     }
 }

@@ -20,6 +20,11 @@ settings:
     # In-app localization: let the compiler extract Swift string literals into
     # the string catalog workflow (xcodebuild -exportLocalizations).
     SWIFT_EMIT_LOC_STRINGS: YES
+    # One version for the app AND its share extension — an embedded
+    # extension whose version/build differs from its app's is flagged on
+    # upload (ITMS-90473). Bump here; every target inherits it.
+    MARKETING_VERSION: "1.1.1"
+    CURRENT_PROJECT_VERSION: "28"
 packages:
   # Shared feedback / rating / "other apps" kit (Libraries/MillerKit).
   MillerKit:
@@ -27,11 +32,61 @@ packages:
     from: "1.1.0"
 
 targets:
+  # "Open in Revela" from any share sheet: drops the shared photos into the
+  # App Group inbox (DarkroomInbox) and knocks on revela://lab. Dropped from
+  # this file by the 4e92318 project.yml rewrite (shipped 1.1.0/1.1.1 without
+  # it); restored from bfe3811.
+  RevelaShare:
+    type: app-extension
+    platform: iOS
+    attributes:
+      SystemCapabilities:
+        com.apple.ApplicationGroups.iOS:
+          enabled: 1
+    sources:
+      - RevelaShare
+      # The App Group / inbox / URL constants, shared with the app.
+      - Revela/Sources/Shared
+    # properties makes xcodegen WRITE this file on every generate — the
+    # entitlements kept getting silently emptied (iCloud/Xcode races), and a
+    # missing app group is a jammed share extension. Generate is the truth.
+    entitlements:
+      path: RevelaShare/RevelaShare.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.com.blaineam.revela
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.blaineam.revela.share
+        SKIP_INSTALL: YES
+    info:
+      path: RevelaShare/Info.plist
+      properties:
+        CFBundleDisplayName: Revela
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.share-services
+          NSExtensionPrincipalClass: RevelaShare.ShareViewController
+          NSExtensionAttributes:
+            NSExtensionActivationRule:
+              NSExtensionActivationSupportsImageWithMaxCount: 12
   Revela:
     type: application
+    platform: iOS
+    attributes:
+      SystemCapabilities:
+        com.apple.ApplicationGroups.iOS:
+          enabled: 1
     dependencies:
       - package: MillerKit
-    platform: iOS
+      - target: RevelaShare
+        embed: true
+    entitlements:
+      path: Revela/Revela.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.com.blaineam.revela
     sources:
       - Revela/Sources
       - Revela/Resources/Assets.xcassets
@@ -42,8 +97,6 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.blaineam.revela
-        MARKETING_VERSION: "1.1.1"
-        CURRENT_PROJECT_VERSION: "28"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         INFOPLIST_KEY_UIStatusBarHidden: YES
     info:
@@ -56,11 +109,19 @@ targets:
         CFBundleDisplayName: Revela
         UILaunchScreen:
           UIColorName: LaunchBackground
-        UIRequiresFullScreen: true
+        # No UIRequiresFullScreen: iPad windowing / Split View (ec5d6af).
+        # iPad multitasking demands all four in the base key (ITMS-90474);
+        # the iPhone-specific override keeps the phone portrait-only.
         UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UISupportedInterfaceOrientations~iphone:
           - UIInterfaceOrientationPortrait
         UISupportedInterfaceOrientations~ipad:
           - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
         UIViewControllerBasedStatusBarAppearance: false
@@ -78,6 +139,12 @@ targets:
             UIWindowSceneSessionRoleExternalDisplay:
               - UISceneConfigurationName: Projection
                 UISceneDelegateClassName: Revela.ExternalSceneDelegate
+        # revela://lab — the share extension knocks on this door so the app
+        # opens straight into the darkroom with the shared negatives.
+        CFBundleURLTypes:
+          - CFBundleURLName: com.blaineam.revela
+            CFBundleURLSchemes:
+              - revela
         LSSupportsOpeningDocumentsInPlace: false
         CFBundleDocumentTypes:
           - CFBundleTypeName: Image

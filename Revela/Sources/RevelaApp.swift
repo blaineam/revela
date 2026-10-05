@@ -36,9 +36,9 @@ struct RevelaApp: App {
                     }
                 }
                 .onOpenURL { url in
-                    // Photos handed to Revela from other apps head straight
-                    // for the darkroom.
-                    LabRouter.shared.receive(url: url)
+                    // Photos handed to Revela from other apps, and the share
+                    // extension's knock, both head straight for the darkroom.
+                    LabRouter.shared.handle(url: url)
                 }
         }
     }

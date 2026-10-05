@@ -1,6 +1,15 @@
 # Changelog
 
 ## unreleased · "the studio, closer up"
+- **"Revela" is back in the share sheet.** Share up to 12 photos from Photos
+  or any app and they're dropped at the darkroom: Revela opens straight into
+  the lab with them on the bench (or collects them the next time you open it).
+  The share extension shipped in 1.0.0 and was lost from the project in 1.1.0
+  along with its App Group and the revela:// link it uses to open the app; all
+  three are restored. Its messages are translated into all eight languages, and
+  a shared batch now arrives in the order you picked it.
+- iPad windowing is back: Revela resizes freely and joins Split View again
+  (1.1.0 had quietly re-locked it to full screen), in any orientation.
 - **A ledger is kept in the darkroom.** Section 7 of the owner's manual opens a
   ruled logbook page: running totals of what you've actually done with this
   camera, and sixteen entries that get stamped FILED as you earn them —

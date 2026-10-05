@@ -1,0 +1,324 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "%lld negatives dropped at the darkroom.\n\nRevela develops them the moment\nyou open it." : {
+      "comment" : "Share extension: several photos were handed to Revela (count is always 2 or more)",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Negative liegen in der Dunkelkammer.\n\nRevela entwickelt sie, sobald\ndu die App öffnest."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld negativos dejados en el cuarto oscuro.\n\nRevela los revela en cuanto\nabras la app."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld négatifs déposés à la chambre noire.\n\nRevela les développe dès que\nvous ouvrez l'app."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld negativi lasciati in camera oscura.\n\nRevela li sviluppa appena\napri l'app."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ネガを %lld 枚、暗室に預けました。\n\nRevela を開けば\nすぐに現像します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "네거티브 %lld장을 암실에 맡겼습니다.\n\nRevela를 열면\n바로 현상합니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld negativos deixados na câmara escura.\n\nO Revela revela assim que\nvocê abrir o app."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已把 %lld 张底片送进暗房。\n\n打开 Revela，\n立刻为你冲洗。"
+          }
+        }
+      }
+    },
+    "Couldn't carry those in —\ntry sharing them again." : {
+      "comment" : "Share extension error: the shared photos could not be copied",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die ließen sich nicht hineintragen —\nteile sie noch einmal."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudieron llevar dentro —\nvuelve a compartirlas."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de les faire entrer —\npartagez-les à nouveau."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non è stato possibile portarle dentro —\nprova a condividerle di nuovo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "運び込めませんでした —\nもう一度共有してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "들여오지 못했습니다 —\n다시 공유해 보세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não deu para levar para dentro —\ntente compartilhar de novo."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没能把它们带进来——\n请再分享一次。"
+          }
+        }
+      }
+    },
+    "Dropping at the darkroom…" : {
+      "comment" : "Share extension card while shared photos are being copied in",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ab in die Dunkelkammer …"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dejándolas en el cuarto oscuro…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dépôt à la chambre noire…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Consegna in camera oscura…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暗室に預けています…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "암실에 맡기는 중…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deixando na câmara escura…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在送往暗房…"
+          }
+        }
+      }
+    },
+    "Nothing Revela can develop here." : {
+      "comment" : "Share extension: nothing shareable (no images) was handed over",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hier ist nichts, was Revela entwickeln kann."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aquí no hay nada que Revela pueda revelar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rien que Revela puisse développer ici."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qui non c'è niente che Revela possa sviluppare."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revela で現像できるものがありません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revela가 현상할 수 있는 것이 없습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nada aqui que o Revela possa revelar."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这里没有 Revela 能冲洗的东西。"
+          }
+        }
+      }
+    },
+    "One negative dropped at the darkroom.\n\nRevela develops it the moment\nyou open it." : {
+      "comment" : "Share extension: one photo was handed to Revela",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Negativ liegt in der Dunkelkammer.\n\nRevela entwickelt es, sobald\ndu die App öffnest."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un negativo dejado en el cuarto oscuro.\n\nRevela lo revela en cuanto\nabras la app."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un négatif déposé à la chambre noire.\n\nRevela le développe dès que\nvous ouvrez l'app."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un negativo lasciato in camera oscura.\n\nRevela lo sviluppa appena\napri l'app."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ネガを 1 枚、暗室に預けました。\n\nRevela を開けば\nすぐに現像します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "네거티브 1장을 암실에 맡겼습니다.\n\nRevela를 열면\n바로 현상합니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Um negativo deixado na câmara escura.\n\nO Revela revela assim que\nvocê abrir o app."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已把 1 张底片送进暗房。\n\n打开 Revela，\n立刻为你冲洗。"
+          }
+        }
+      }
+    },
+    "The darkroom slot is jammed —\nreinstall Revela and try again." : {
+      "comment" : "Share extension error: the shared App Group container is unavailable",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Einwurf der Dunkelkammer klemmt —\ninstalliere Revela neu und versuch es noch mal."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La ranura del cuarto oscuro está atascada —\nreinstala Revela y vuelve a intentarlo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La fente de la chambre noire est coincée —\nréinstallez Revela et réessayez."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La fessura della camera oscura è inceppata —\nreinstalla Revela e riprova."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暗室の投入口が詰まっています —\nRevela を再インストールして、もう一度お試しください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "암실 투입구가 막혔습니다 —\nRevela를 다시 설치한 뒤 다시 시도하세요."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A abertura da câmara escura emperrou —\nreinstale o Revela e tente de novo."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暗房投递口卡住了——\n请重新安装 Revela 后再试一次。"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}
