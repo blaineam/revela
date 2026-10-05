@@ -36,12 +36,22 @@ xcodebuild -project Revela.xcodeproj -scheme Revela \
   -derivedDataPath /tmp/revela-dd build
 ```
 
-Tests (the ledger's monotonicity and every achievement's attainability):
+Tests (RevelaTests: the ledger, roll store persistence and lifecycle, the
+develop pipeline and its crash repair, the Photos archive identity, film cubes and
+renders, motion reels, the darkroom inbox) run through Soren — `ios`, `ipad` and
+the `l10n` string-catalog lint (see `soren.config.mjs`):
+```sh
+node ../_shared/soren/soren.mjs run Revela            # every suite
+node ../_shared/soren/soren.mjs run Revela ios l10n   # the quick pair
+```
+or directly:
 ```sh
 xcodebuild test -project Revela.xcodeproj -scheme Revela \
   -destination 'platform=iOS Simulator,name=iPhone 17 Pro' \
   -derivedDataPath /tmp/revela-build
 ```
+Tests never touch the real shelf: `RollStore(directory:ledger:defaults:)` takes a
+temp folder, a private defaults suite and an in-memory `Ledger`.
 
 ## The studio
 Rolls come home to a place, not a list: a humming mint fridge of film boxes, shelves of
