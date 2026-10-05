@@ -129,6 +129,82 @@ final class RollPersistenceTests: XCTestCase {
                        "loading alone must not rewrite the index")
     }
 
+    private func unreadableCopies(_ shelf: Shelf) throws -> [URL] {
+        try FileManager.default.contentsOfDirectory(at: shelf.dir, includingPropertiesForKeys: nil)
+            .filter { $0.lastPathComponent.hasPrefix("rolls.unreadable-") }
+    }
+
+    /// A corrupt index must survive the first mutation after launch: its
+    /// exact bytes are kept aside before anything can save over them.
+    @MainActor
+    func test_aCorruptIndexSurvivesALaterMutation() throws {
+        let shelf = try Shelf(self)
+        let corrupt = Data("{ not json".utf8)
+        try corrupt.write(to: shelf.indexURL)
+
+        let store = shelf.store()
+        XCTAssertTrue(store.rolls.isEmpty)
+        store.loadRoll(stock: panchro, capacity: 12, honest: false, service: .rush)
+
+        let copies = try unreadableCopies(shelf)
+        XCTAssertEqual(copies.count, 1, "the unreadable index is kept aside")
+        XCTAssertEqual(try Data(contentsOf: XCTUnwrap(copies.first)), corrupt,
+                       "byte for byte")
+        XCTAssertEqual(shelf.store().rolls.count, 1, "the new roll still saves")
+
+        // Relaunching over the same bad bytes doesn't pile up copies.
+        try corrupt.write(to: shelf.indexURL)
+        _ = shelf.store()
+        _ = shelf.store()
+        XCTAssertEqual(try unreadableCopies(shelf).count, 1)
+    }
+
+    /// A rolls.json from a newer Revela: unknown keys are ignored, and a
+    /// roll this build can't decode (an unknown status, say) costs only that
+    /// roll — never the whole shelf — and the original is kept verbatim.
+    @MainActor
+    func test_aNewerSchemaIndexDoesNotWipeTheShelf() throws {
+        let shelf = try Shelf(self)
+        let known = UUID(), future = UUID(), frameID = UUID()
+        let newer = """
+        [{"id":"\(known.uuidString)","stockID":"chrome25","capacity":12,"honest":true,
+          "service":"rush","loadedAt":700000000,"status":{"developed":{}},
+          "someFutureKey":{"nested":[1,2,3]},
+          "frames":[{"id":"\(frameID.uuidString)","index":1,"capturedAt":700000100,
+                     "futureFrameKey":"x"}]},
+         {"id":"\(future.uuidString)","stockID":"chrome25","capacity":12,"honest":true,
+          "service":"rush","loadedAt":700000000,"status":{"inTheMail":{}},
+          "frames":[]}]
+        """
+        let bytes = Data(newer.utf8)
+        try bytes.write(to: shelf.indexURL)
+
+        let store = shelf.store()
+        XCTAssertEqual(store.rolls.map(\.id), [known], "every readable roll is kept")
+        XCTAssertEqual(store.rolls.first?.frames.map(\.id), [frameID])
+
+        store.loadRoll(stock: panchro, capacity: 12, honest: false, service: .rush)
+        XCTAssertEqual(Set(shelf.store().rolls.map(\.id)).count, 2)
+        XCTAssertTrue(shelf.store().rolls.contains { $0.id == known })
+        let copies = try unreadableCopies(shelf)
+        XCTAssertEqual(copies.count, 1)
+        XCTAssertEqual(try Data(contentsOf: XCTUnwrap(copies.first)), bytes)
+    }
+
+    /// Unknown keys alone are not a decode failure — no backup, no loss.
+    @MainActor
+    func test_unknownKeysAloneAreReadCleanly() throws {
+        let shelf = try Shelf(self)
+        let id = UUID()
+        try Data("""
+        [{"id":"\(id.uuidString)","stockID":"chrome25","capacity":12,"honest":true,
+          "service":"rush","loadedAt":700000000,"status":{"loaded":{}},"frames":[],
+          "aKeyFromTheFuture":true}]
+        """.utf8).write(to: shelf.indexURL)
+        XCTAssertEqual(shelf.store().rolls.map(\.id), [id])
+        XCTAssertTrue(try unreadableCopies(shelf).isEmpty)
+    }
+
     @MainActor
     func test_noIndexIsAnEmptyShelf() throws {
         let shelf = try Shelf(self)

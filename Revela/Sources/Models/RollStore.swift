@@ -1,4 +1,5 @@
 import Foundation
+import os
 import SwiftUI
 import AVFoundation
 import CoreImage
@@ -8,6 +9,7 @@ import CoreImage
 ///
 /// Layout on disk (Documents/):
 ///   rolls.json                     — all roll metadata
+///   rolls.unreadable-<stamp>.json  — an index this build couldn't read, kept verbatim
 ///   rolls/<id>/latent-NN.heic      — capture as it came off the sensor
 ///   rolls/<id>/frame-NN.heic       — developed frame
 @MainActor
@@ -87,13 +89,78 @@ final class RollStore: ObservableObject {
 
     // MARK: - Lifecycle
 
+    /// Reads the shelf index. An index this build can't fully read — corrupt,
+    /// or written by a newer Revela — is never silently overwritten: its
+    /// exact bytes are copied aside first (`rolls.unreadable-<stamp>.json`),
+    /// and every roll that *can* be decoded is kept, so the next save only
+    /// ever loses what was already unreadable, and even that stays on disk.
     func load() {
-        guard let data = try? Data(contentsOf: indexURL),
-              let decoded = try? JSONDecoder().decode([Roll].self, from: data) else { return }
-        rolls = decoded
+        guard let data = try? Data(contentsOf: indexURL) else { return }
+        let decoder = JSONDecoder()
+        if let decoded = try? decoder.decode([Roll].self, from: data) {
+            rolls = decoded
+            return
+        }
+        // Partial recovery: decode roll by roll, skipping the ones that fail.
+        let recovered = (try? decoder.decode([Lossy<Roll>].self, from: data))?
+            .compactMap(\.value) ?? []
+        let backup = preserveUnreadableIndex(data)
+        // If the bytes couldn't be kept, never write over the only copy.
+        indexIsUnpreserved = backup == nil
+        Self.log.error("""
+            rolls.json could not be fully read; kept \(recovered.count, privacy: .public) \
+            roll(s), original preserved at \(backup?.lastPathComponent ?? "<copy failed>", privacy: .public)
+            """)
+        rolls = recovered
+    }
+
+    /// Set when an unreadable index couldn't be copied aside — saving would
+    /// destroy the only copy, so the index is left alone for this launch.
+    private var indexIsUnpreserved = false
+
+    private static let log = Logger(subsystem: "app.revela", category: "RollStore")
+
+    /// Decodes an element, or nil if it can't be — one bad roll mustn't
+    /// take the rest of the shelf down with it.
+    private struct Lossy<T: Decodable>: Decodable {
+        let value: T?
+        init(from decoder: Decoder) throws {
+            value = try? decoder.singleValueContainer().decode(T.self)
+        }
+    }
+
+    /// Copies an unreadable index aside, byte for byte, before anything can
+    /// save over it. Reuses an existing identical copy so a relaunch loop
+    /// doesn't pile up duplicates.
+    @discardableResult
+    private func preserveUnreadableIndex(_ data: Data) -> URL? {
+        let existing = (try? fm.contentsOfDirectory(at: docs, includingPropertiesForKeys: nil)) ?? []
+        if let same = existing.first(where: {
+            $0.lastPathComponent.hasPrefix("rolls.unreadable-")
+                && (try? Data(contentsOf: $0)) == data
+        }) {
+            return same
+        }
+        let stamp = ISO8601DateFormatter().string(from: Date())
+            .replacingOccurrences(of: ":", with: "-")
+        var url = docs.appendingPathComponent("rolls.unreadable-\(stamp).json")
+        if fm.fileExists(atPath: url.path) {
+            url = docs.appendingPathComponent("rolls.unreadable-\(stamp)-\(UUID().uuidString).json")
+        }
+        do {
+            try data.write(to: url, options: .withoutOverwriting)
+            return url
+        } catch {
+            Self.log.error("could not preserve unreadable rolls.json: \(error.localizedDescription, privacy: .public)")
+            return nil
+        }
     }
 
     private func save() {
+        guard !indexIsUnpreserved else {
+            Self.log.error("not saving: the unreadable rolls.json has no backup yet")
+            return
+        }
         guard let data = try? JSONEncoder().encode(rolls) else { return }
         try? data.write(to: indexURL, options: .atomic)
     }
