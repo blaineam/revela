@@ -6,14 +6,20 @@ import XCTest
 final class IdentityBackfillTests: XCTestCase {
 
     /// A developed roll whose prints are on disk with no identity — what
-    /// every still roll developed before f6dc2d8 looks like.
+    /// every still roll developed before f6dc2d8, and every Lab roll made
+    /// before Lab prints carried one, looks like.
     @MainActor
     private func shelfWithOldPrints(_ count: Int = 2) throws -> (Shelf, RollStore, Roll) {
         let shelf = try Shelf(self)
         let store = shelf.store()
-        store.addLabRoll(stock: FilmStock.stock(for: "chrome25"),
-                         developedFrames: (0..<count).map { _ in Fixtures.heicData() })
-        let roll = try XCTUnwrap(store.rolls.first)
+        let roll = Roll.labRoll(stock: FilmStock.stock(for: "chrome25"), prints: count)
+        store.adopt(roll)
+        try FileManager.default.createDirectory(
+            at: store.frameURL(roll, index: 1).deletingLastPathComponent(),
+            withIntermediateDirectories: true)
+        for frame in roll.frames {
+            try Fixtures.heicData().write(to: store.frameURL(roll, index: frame.index))
+        }
         for frame in roll.frames {
             XCTAssertNil(PhotoArchive.identity(ofStillAt: store.frameURL(roll, index: frame.index)),
                          "precondition: an old print has no identity")

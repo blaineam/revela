@@ -139,7 +139,11 @@ struct LabView: View {
     @State private var pickerItems: [PhotosPickerItem] = []
     @State private var negatives: [Data] = []
     @State private var chosenStock: FilmStock = FilmStock.catalog[4]
-    @State private var developed: [Data] = []
+    /// The roll these prints become, fixed before the first one develops so
+    /// each print carries its identity from its own encode.
+    @State private var plan: Roll?
+    /// Developed prints by frame index.
+    @State private var developed: [Int: Data] = [:]
     @State private var thumbs: [UIImage?] = []
     @State private var processedCount = 0
 
@@ -480,18 +484,23 @@ struct LabView: View {
         Haptics.advance()
         withAnimation(.spring(duration: 0.4)) { stage = .developing }
         thumbs = Array(repeating: nil, count: negatives.count)
-        developed = []
+        developed = [:]
         processedCount = 0
 
         let stock = chosenStock
         let inputs = negatives
+        let roll = Roll.labRoll(stock: stock, prints: inputs.count)
+        plan = roll
         Task {
             for (i, data) in inputs.enumerated() {
+                let frame = roll.frames[i]
+                let json = PhotoArchive.identityJSON(roll: roll, frame: frame)
                 let result = await Task.detached(priority: .userInitiated) {
-                    FilmRenderer.shared.develop(latent: data, isRaw: false, stock: stock)
+                    FilmRenderer.shared.develop(latent: data, isRaw: false, stock: stock,
+                                                identityJSON: json)
                 }.value
                 if let result {
-                    developed.append(result)
+                    developed[frame.index] = result
                     thumbs[i] = await Task.detached {
                         UIImage(data: result).flatMap { img in
                             let side: CGFloat = 220
@@ -574,7 +583,7 @@ struct LabView: View {
     }
 
     private func deliver() {
-        store.addLabRoll(stock: chosenStock, developedFrames: developed)
+        if let plan { store.addLabRoll(plan, prints: developed) }
         SoundEngine.shared.play(.stamp)
         Haptics.shutter()
         withAnimation(.spring(duration: 0.5)) { stage = .delivered }

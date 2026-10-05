@@ -18,6 +18,15 @@
   touched. Any of those prints that goes to Photos again (after a rotate, say)
   now carries what "Restore boxes from Photos" needs; copies already in your
   Photos library can't be changed by the app and keep what they were saved with.
+- **Prints made by hand in the Lab are archived like any developed roll.**
+  Each one carries its identity from the moment it's developed (written by
+  the develop itself, no second pass), marked as a Lab print, and the roll goes
+  to the Revela album in Photos under the same "Save to Photos" setting —
+  so "Restore boxes from Photos" now brings Lab rolls back too, as Lab rolls.
+  A finished Lab roll also counts as a developed roll for the rating prompt.
+  Lab prints already on the shelf get their identity in the same quiet,
+  lossless background pass (it runs once more for them); Lab rolls made before
+  this update aren't sent to Photos after the fact.
 - **A ledger is kept in the darkroom.** Section 7 of the owner's manual opens a
   ruled logbook page: running totals of what you've actually done with this
   camera, and sixteen entries that get stamped FILED as you earn them —

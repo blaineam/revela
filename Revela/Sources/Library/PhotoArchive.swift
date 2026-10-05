@@ -14,7 +14,8 @@ import CoreImage
 /// Photos" reads those identities back and rebuilds every box on the shelf.
 enum PhotoArchive {
 
-    /// Whether developed rolls are delivered to the Photos library at all.
+    /// Whether finished rolls — developed in the camera's lab or by hand in
+    /// the Lab — are delivered to the Photos library at all.
     static var saveToPhotosEnabled: Bool {
         get { UserDefaults.standard.object(forKey: "photos.save") as? Bool ?? true }
         set { UserDefaults.standard.set(newValue, forKey: "photos.save") }
@@ -35,6 +36,10 @@ enum PhotoArchive {
         let capacity: Int
         let loadedAt: Date
         let receivedAt: Date?
+        /// True for a print made in the Lab (a hand-developed roll). Absent —
+        /// not false — on camera rolls, so their identity bytes are exactly
+        /// what they always were, and older builds simply ignore the key.
+        var lab: Bool? = nil
     }
 
     private static var coderDates: JSONEncoder {
@@ -50,7 +55,8 @@ enum PhotoArchive {
             index: frame.index, capturedAt: frame.capturedAt,
             isVideo: frame.isVideo, honest: roll.honest,
             capacity: roll.capacity, loadedAt: roll.loadedAt,
-            receivedAt: roll.receivedAt)
+            receivedAt: roll.receivedAt,
+            lab: roll.handDeveloped ? true : nil)
         guard let data = try? coderDates.encode(identity) else { return nil }
         return String(data: data, encoding: .utf8)
     }
@@ -122,14 +128,19 @@ enum PhotoArchive {
     }
 
     /// Stamps a print that has no identity yet; one that already carries a
-    /// Revela identity is left exactly as it is. Lossless either way.
-    /// Returns true if the print was stamped.
+    /// Revela identity is left exactly as it is — with one exception: a Lab
+    /// print stamped (by the first backfill) with its own identity but no Lab
+    /// mark gets the mark, so a restore rebuilds it as a Lab roll. Lossless
+    /// either way. Returns true if the print was stamped.
     @discardableResult
     static func backfillIdentity(stillAt url: URL, identityJSON json: String) -> Bool {
-        guard FileManager.default.fileExists(atPath: url.path),
-              identity(ofStillAt: url) == nil else { return false }
+        guard FileManager.default.fileExists(atPath: url.path) else { return false }
+        if let existing = identity(ofStillAt: url) {
+            guard let wanted = decodeIdentity(json), wanted.lab == true,
+                  existing.lab != true, existing.frameID == wanted.frameID else { return false }
+        }
         stamp(stillAt: url, identityJSON: json)
-        return identity(ofStillAt: url) != nil
+        return identity(ofStillAt: url).map { $0.lab == decodeIdentity(json)?.lab } ?? false
     }
 
     /// The identity as writer metadata for a developed movie.
@@ -237,6 +248,8 @@ enum PhotoArchive {
                         frames: [])
         roll.opened = true
         roll.receivedAt = first.receivedAt ?? first.capturedAt
+        // Any one Lab print is enough: a roll is either all darkroom or none.
+        roll.handDeveloped = identities.contains { $0.lab == true }
         return roll
     }
 

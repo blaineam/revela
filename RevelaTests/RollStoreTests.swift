@@ -26,6 +26,12 @@ struct Shelf {
         RollStore(directory: dir, ledger: ledger, defaults: defaults)
     }
 
+    /// A store that delivers to Photos through `delivery` instead of the library.
+    func store(delivering delivery: @escaping RollStore.PhotoDelivery) -> RollStore {
+        RollStore(directory: dir, ledger: ledger, defaults: defaults,
+                  deliversToPhotos: true, photoDelivery: delivery)
+    }
+
     var indexURL: URL { dir.appendingPathComponent("rolls.json") }
     func rollDir(_ id: UUID) -> URL { dir.appendingPathComponent("rolls/\(id.uuidString)") }
     func exists(_ url: URL) -> Bool { FileManager.default.fileExists(atPath: url.path) }
@@ -710,9 +716,11 @@ final class LabRollTests: XCTestCase {
         let store = shelf.store()
         let prints = [Fixtures.heicData(width: 40, height: 30), Fixtures.jpegData()]
 
-        store.addLabRoll(stock: panchro, developedFrames: prints)
+        store.addLabRoll(Roll.labRoll(stock: panchro, prints: 2),
+                         prints: [1: prints[0], 2: prints[1]])
 
         let roll = try XCTUnwrap(store.rolls.first)
+        XCTAssertTrue(roll.handDeveloped)
         XCTAssertEqual(roll.status, .developed)
         XCTAssertFalse(roll.opened, "arrives in its envelope")
         XCTAssertNotNil(roll.receivedAt)
@@ -731,9 +739,11 @@ final class LabRollTests: XCTestCase {
     func test_anEmptyTrayMakesNoRoll() throws {
         let shelf = try Shelf(self)
         let store = shelf.store()
-        store.addLabRoll(stock: panchro, developedFrames: [])
+        store.addLabRoll(Roll.labRoll(stock: panchro, prints: 0), prints: [:])
+        store.addLabRoll(Roll.labRoll(stock: panchro, prints: 2), prints: [:])
         XCTAssertTrue(store.rolls.isEmpty)
         XCTAssertEqual(shelf.ledger.stats[.handDevelopedRolls], 0)
+        XCTAssertEqual(store.rollsDeveloped, 0)
     }
 }
 

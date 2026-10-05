@@ -40,6 +40,12 @@ final class RollStore: ObservableObject {
     private let deliversToPhotos: Bool?
     /// Off in tests: no notification-permission prompts from a test host.
     private let schedulesNotifications: Bool
+    /// Hands finished prints to the library. `PhotoSaver` in the app; tests
+    /// hand in a recorder so the delivery path runs without a Photos library.
+    typealias PhotoDelivery = (_ stills: [URL], _ movies: [URL],
+                               _ completion: @escaping ([String]) -> Void) -> Void
+    private let photoDelivery: PhotoDelivery
+    static let albumName = "Revela"
     private var docs: URL { directory ?? fm.urls(for: .documentDirectory, in: .userDomainMask)[0] }
     private var indexURL: URL { docs.appendingPathComponent("rolls.json") }
     private func rollDir(_ id: UUID) -> URL { docs.appendingPathComponent("rolls/\(id.uuidString)") }
@@ -71,17 +77,20 @@ final class RollStore: ObservableObject {
         defaults = .standard
         deliversToPhotos = nil
         schedulesNotifications = true
+        photoDelivery = { PhotoSaver.save(stills: $0, movies: $1, toAlbum: RollStore.albumName, completion: $2) }
         load()
     }
 
     /// Test seam: an isolated shelf. Production uses `init()`.
     init(directory: URL, ledger: Ledger, defaults: UserDefaults,
-         deliversToPhotos: Bool = false, schedulesNotifications: Bool = false) {
+         deliversToPhotos: Bool = false, schedulesNotifications: Bool = false,
+         photoDelivery: @escaping PhotoDelivery = { _, _, done in done([]) }) {
         self.directory = directory
         self.ledger = ledger
         self.defaults = defaults
         self.deliversToPhotos = deliversToPhotos
         self.schedulesNotifications = schedulesNotifications
+        self.photoDelivery = photoDelivery
         load()
     }
 
@@ -445,21 +454,28 @@ final class RollStore: ObservableObject {
         // Counted before (and regardless of) Photos delivery: with "save to
         // Photos" off, the early return below used to skip it entirely.
         if developedCount > 0 { rollsDeveloped += 1 }
+        deliverToPhotos(roll)
+    }
 
-        // Deliver everything to the one Revela album, and remember each
-        // asset's identity so deletion can reach the library later.
-        // Only frames not yet in the library — a repair re-develop must not
-        // deliver the whole roll to the album a second time.
+    /// Deliver a finished roll's prints to the one Revela album, and remember
+    /// each asset's identity so deletion can reach the library later. Camera
+    /// rolls and Lab rolls both come through here, under the one "Save to
+    /// Photos" setting. Only frames not yet in the library — a repair
+    /// re-develop must not deliver the whole roll to the album a second time.
+    private func deliverToPhotos(_ roll: Roll) {
+        guard savesToPhotos else { return }
         let stillFrames = roll.frames.filter { !$0.isVideo && $0.assetID == nil }
         let movieFrames = roll.frames.filter { $0.isVideo && $0.assetID == nil }
         let stills = stillFrames.map { frameURL(roll, index: $0.index) }
             .filter { fm.fileExists(atPath: $0.path) }
         let movies = movieFrames.map { videoURL(roll, index: $0.index) }
             .filter { fm.fileExists(atPath: $0.path) }
-        let orderedFrameIDs = (stillFrames + movieFrames).map(\.id)
+        // Only frames whose file is really there, in the order handed over —
+        // the ids that come back line up with these.
+        let orderedFrameIDs = stillFrames.filter { fm.fileExists(atPath: frameURL(roll, index: $0.index).path) }.map(\.id)
+            + movieFrames.filter { fm.fileExists(atPath: videoURL(roll, index: $0.index).path) }.map(\.id)
         let rollID = roll.id
-        guard savesToPhotos else { return }
-        PhotoSaver.save(stills: stills, movies: movies, toAlbum: "Revela") { [weak self] ids in
+        photoDelivery(stills, movies) { [weak self] ids in
             guard let self, var live = self.rolls.first(where: { $0.id == rollID }) else { return }
             for (frameID, assetID) in zip(orderedFrameIDs, ids) {
                 if let i = live.frames.firstIndex(where: { $0.id == frameID }) {
@@ -490,23 +506,29 @@ final class RollStore: ObservableObject {
     }
 
     /// A roll born in the darkroom: outside photos developed by hand.
-    /// Arrives on the shelf sealed in its envelope, like any other roll.
-    func addLabRoll(stock: FilmStock, developedFrames: [Data]) {
-        guard !developedFrames.isEmpty else { return }
-        var roll = Roll.new(stock: stock, capacity: developedFrames.count,
-                            honest: false, audioMode: .silent, service: .rush)
-        roll.status = .developed
-        roll.opened = false
-        roll.receivedAt = Date()
+    /// Arrives on the shelf sealed in its envelope, like any other roll, and
+    /// goes to Photos exactly as a developed camera roll does.
+    ///
+    /// `plan` is the roll fixed before developing (`Roll.labRoll`), and
+    /// `prints` the developed prints by frame index — each already carrying
+    /// its identity from its own encode (`PhotoArchive.identityJSON` of the
+    /// plan's frame, handed to `FilmRenderer.develop`). A print that failed
+    /// to develop is simply absent; its frame doesn't make the box.
+    func addLabRoll(_ plan: Roll, prints: [Int: Data]) {
+        var roll = plan
+        roll.frames = plan.frames.filter { prints[$0.index] != nil }
+        guard !roll.frames.isEmpty, !rolls.contains(where: { $0.id == plan.id }) else { return }
         try? fm.createDirectory(at: rollDir(roll.id), withIntermediateDirectories: true)
-        for (i, data) in developedFrames.enumerated() {
-            let frame = Frame(id: UUID(), index: i + 1, capturedAt: Date(), isRaw: false)
-            roll.frames.append(frame)
-            try? data.write(to: frameURL(roll, index: frame.index), options: .atomic)
+        for frame in roll.frames {
+            try? prints[frame.index]?.write(to: frameURL(roll, index: frame.index), options: .atomic)
         }
         update(roll)
         ledger.fileOnce(roll: roll.id, .handDeveloped(
-            stockID: stock.id, frames: developedFrames.count))
+            stockID: roll.stockID, frames: roll.frames.count))
+        // A finished roll is a finished roll: it counts toward the rating
+        // prompt the same as one back from the camera's lab.
+        rollsDeveloped += 1
+        deliverToPhotos(roll)
     }
 
     /// Turn a crooked frame upright: rotate the developed file 90° clockwise
@@ -543,9 +565,7 @@ final class RollStore: ObservableObject {
             // the wait doesn't read as a dead button.
             if isVideo { Haptics.detent() }
             guard savesToPhotos else { return }
-            PhotoSaver.save(stills: isVideo ? [] : [url],
-                            movies: isVideo ? [url] : [],
-                            toAlbum: "Revela") { [weak self] ids in
+            self.photoDelivery(isVideo ? [] : [url], isVideo ? [url] : []) { [weak self] ids in
                 guard let self,
                       var live = self.rolls.first(where: { $0.id == rollID }),
                       let i = live.frames.firstIndex(where: { $0.id == frameID }) else { return }
@@ -558,7 +578,10 @@ final class RollStore: ObservableObject {
     // MARK: - Identity backfill
 
     /// Set once every print on the shelf has been checked for its identity.
-    static let identityBackfillDoneKey = "printIdentityBackfill.v1"
+    /// v2: runs again for Lab prints — which had none at all, or (where v1
+    /// already ran) one without the Lab mark. Everything already right is
+    /// skipped, so the second pass only touches what's missing.
+    static let identityBackfillDoneKey = "printIdentityBackfill.v2"
 
     /// Serializes rewrites of a print file (rotation, identity stamp).
     let printGate = PrintFileGate()

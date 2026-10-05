@@ -95,9 +95,13 @@ struct Roll: Codable, Identifiable {
     /// The day the roll went in — how long it rode in the camera is
     /// `droppedOffAt − loadedAt`, and the lab's own wait doesn't count.
     var droppedOffAt: Date?
+    /// Made in the darkroom (the Lab) from outside photos, not shot on film
+    /// in the camera. Carried in every print's identity so a restore from
+    /// Photos rebuilds it as a Lab roll.
+    var handDeveloped: Bool = false
 
     enum CodingKeys: String, CodingKey {
-        case id, stockID, capacity, honest, audioMode, service, loadedAt, status, frames, reelSeconds, opened, receivedAt, droppedOffAt
+        case id, stockID, capacity, honest, audioMode, service, loadedAt, status, frames, reelSeconds, opened, receivedAt, droppedOffAt, handDeveloped
     }
 
     init(id: UUID, stockID: String, capacity: Int, honest: Bool, audioMode: AudioMode,
@@ -124,6 +128,20 @@ struct Roll: Codable, Identifiable {
         opened = try c.decodeIfPresent(Bool.self, forKey: .opened) ?? true
         receivedAt = try c.decodeIfPresent(Date.self, forKey: .receivedAt)
         droppedOffAt = try c.decodeIfPresent(Date.self, forKey: .droppedOffAt)
+        handDeveloped = try c.decodeIfPresent(Bool.self, forKey: .handDeveloped)
+            ?? looksHandDeveloped
+    }
+
+    /// Lab rolls written before `handDeveloped` existed, recognised by the
+    /// shape only the darkroom ever gave a roll: born developed, stamped
+    /// received in the same instant it was loaded, never dropped off, never
+    /// honest, stills only. A camera roll always spends at least the time
+    /// it takes to shoot and develop between those two dates.
+    private var looksHandDeveloped: Bool {
+        guard status == .developed, !honest, reelSeconds == nil, droppedOffAt == nil,
+              audioMode == .silent, service == .rush,
+              let receivedAt, abs(receivedAt.timeIntervalSince(loadedAt)) < 1 else { return false }
+        return frames.allSatisfy { !$0.isVideo && !$0.isRaw }
     }
 
     /// How long the roll rode in the camera before it went in, in whole days.
@@ -154,5 +172,21 @@ struct Roll: Codable, Identifiable {
         Roll(id: UUID(), stockID: stock.id, capacity: capacity, honest: honest,
              audioMode: audioMode, service: service, loadedAt: Date(),
              status: .loaded, frames: [], reelSeconds: reelSeconds)
+    }
+
+    /// A Lab roll, decided before a single print is developed: its id, its
+    /// frames' ids and its dates are fixed up front so every print can carry
+    /// its identity from its own encode. Arrives developed and sealed.
+    static func labRoll(stock: FilmStock, prints count: Int, at date: Date = Date()) -> Roll {
+        var roll = Roll(id: UUID(), stockID: stock.id, capacity: count, honest: false,
+                        audioMode: .silent, service: .rush, loadedAt: date,
+                        status: .developed,
+                        frames: (0..<count).map {
+                            Frame(id: UUID(), index: $0 + 1, capturedAt: date, isRaw: false)
+                        })
+        roll.handDeveloped = true
+        roll.opened = false
+        roll.receivedAt = date
+        return roll
     }
 }

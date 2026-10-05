@@ -172,8 +172,8 @@ final class VideoDeveloperTests: XCTestCase {
     func test_rotateFrameRestampsTheIdentityAndBumpsTheTick() async throws {
         let shelf = try Shelf(self)
         let store = shelf.store()
-        store.addLabRoll(stock: FilmStock.catalog[0],
-                         developedFrames: [Fixtures.heicData(width: 80, height: 40)])
+        store.addLabRoll(Roll.labRoll(stock: FilmStock.catalog[0], prints: 1),
+                         prints: [1: Fixtures.heicData(width: 80, height: 40)])
         let roll = try XCTUnwrap(store.rolls.first)
         let frame = roll.frames[0]
         let url = store.frameURL(roll, index: 1)
