@@ -111,6 +111,27 @@ enum PhotoArchive {
         try? FileManager.default.removeItem(at: tmp)
     }
 
+    /// The identity stamped into the print file at `url`, read from its
+    /// metadata alone (the image data isn't decoded).
+    static func identity(ofStillAt url: URL) -> FrameIdentity? {
+        guard let src = CGImageSourceCreateWithURL(url as CFURL, nil),
+              let props = CGImageSourceCopyPropertiesAtIndex(src, 0, nil) as? [CFString: Any],
+              let exif = props[kCGImagePropertyExifDictionary] as? [CFString: Any],
+              let comment = exif[kCGImagePropertyExifUserComment] as? String else { return nil }
+        return decodeIdentity(comment)
+    }
+
+    /// Stamps a print that has no identity yet; one that already carries a
+    /// Revela identity is left exactly as it is. Lossless either way.
+    /// Returns true if the print was stamped.
+    @discardableResult
+    static func backfillIdentity(stillAt url: URL, identityJSON json: String) -> Bool {
+        guard FileManager.default.fileExists(atPath: url.path),
+              identity(ofStillAt: url) == nil else { return false }
+        stamp(stillAt: url, identityJSON: json)
+        return identity(ofStillAt: url) != nil
+    }
+
     /// The identity as writer metadata for a developed movie.
     static func movieMetadata(identityJSON json: String) -> [AVMetadataItem] {
         let item = AVMutableMetadataItem()

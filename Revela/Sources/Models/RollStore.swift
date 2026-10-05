@@ -90,10 +90,14 @@ final class RollStore: ObservableObject {
     // MARK: - Lifecycle
 
     /// Reads the shelf index. An index this build can't fully read — corrupt,
-    /// or written by a newer Revela — is never silently overwritten: its
-    /// exact bytes are copied aside first (`rolls.unreadable-<stamp>.json`),
-    /// and every roll that *can* be decoded is kept, so the next save only
-    /// ever loses what was already unreadable, and even that stays on disk.
+    /// or written by a newer Revela — is never silently overwritten:
+    ///
+    /// - Every roll that *can* be decoded is kept.
+    /// - A roll that can't (an unknown status from a newer version, say) is
+    ///   kept as its raw JSON and written back unchanged on every save, so a
+    ///   downgrade-then-upgrade loses nothing.
+    /// - Only an index that isn't even a readable list of rolls has its exact
+    ///   bytes copied aside first (`rolls.unreadable-<stamp>.json`).
     func load() {
         guard let data = try? Data(contentsOf: indexURL) else { return }
         let decoder = JSONDecoder()
@@ -101,33 +105,46 @@ final class RollStore: ObservableObject {
             rolls = decoded
             return
         }
-        // Partial recovery: decode roll by roll, skipping the ones that fail.
-        let recovered = (try? decoder.decode([Lossy<Roll>].self, from: data))?
-            .compactMap(\.value) ?? []
+        // Roll by roll, keeping the raw bytes of every one this build can't read.
+        if let elements = RawJSON.arrayElements(of: data) {
+            var recovered: [Roll] = []
+            var kept: [RawJSON] = []
+            for element in elements {
+                if let roll = try? decoder.decode(Roll.self, from: element) {
+                    recovered.append(roll)
+                } else {
+                    kept.append(RawJSON(element))
+                }
+            }
+            unreadableRolls = kept
+            Self.log.error("""
+                rolls.json: kept \(recovered.count, privacy: .public) roll(s); \
+                \(kept.count, privacy: .public) this build can't read are carried verbatim
+                """)
+            rolls = recovered
+            return
+        }
+        // Not a list of rolls at all: keep the bytes aside before anything saves.
         let backup = preserveUnreadableIndex(data)
         // If the bytes couldn't be kept, never write over the only copy.
         indexIsUnpreserved = backup == nil
         Self.log.error("""
-            rolls.json could not be fully read; kept \(recovered.count, privacy: .public) \
-            roll(s), original preserved at \(backup?.lastPathComponent ?? "<copy failed>", privacy: .public)
+            rolls.json could not be read; original preserved at \
+            \(backup?.lastPathComponent ?? "<copy failed>", privacy: .public)
             """)
-        rolls = recovered
+        rolls = []
     }
+
+    /// Rolls in the index this build couldn't decode (written by a newer
+    /// Revela, most likely), carried byte for byte and written back on every
+    /// save alongside the rolls it can read.
+    private(set) var unreadableRolls: [RawJSON] = []
 
     /// Set when an unreadable index couldn't be copied aside — saving would
     /// destroy the only copy, so the index is left alone for this launch.
     private var indexIsUnpreserved = false
 
     private static let log = Logger(subsystem: "app.revela", category: "RollStore")
-
-    /// Decodes an element, or nil if it can't be — one bad roll mustn't
-    /// take the rest of the shelf down with it.
-    private struct Lossy<T: Decodable>: Decodable {
-        let value: T?
-        init(from decoder: Decoder) throws {
-            value = try? decoder.singleValueContainer().decode(T.self)
-        }
-    }
 
     /// Copies an unreadable index aside, byte for byte, before anything can
     /// save over it. Reuses an existing identical copy so a relaunch loop
@@ -161,8 +178,20 @@ final class RollStore: ObservableObject {
             Self.log.error("not saving: the unreadable rolls.json has no backup yet")
             return
         }
-        guard let data = try? JSONEncoder().encode(rolls) else { return }
-        try? data.write(to: indexURL, options: .atomic)
+        let encoder = JSONEncoder()
+        var elements: [Data] = []
+        for roll in rolls {
+            guard let data = try? encoder.encode(roll) else { return }
+            elements.append(data)
+        }
+        // A roll this build couldn't read goes back exactly as it came — unless
+        // it has since been brought home as a roll this build *can* hold
+        // (restored from Photos), in which case the live one is the truth.
+        let liveIDs = Set(rolls.map(\.id))
+        elements += unreadableRolls.filter { raw in
+            raw.rollID.map { !liveIDs.contains($0) } ?? true
+        }.map(\.bytes)
+        try? RawJSON.array(of: elements).write(to: indexURL, options: .atomic)
     }
 
     /// Bring a restored roll home (used by PhotoArchive.restore).
@@ -492,13 +521,18 @@ final class RollStore: ObservableObject {
         let identityJSON = PhotoArchive.identityJSON(roll: roll, frame: frame)
         Task { @MainActor [weak self] in
             // The heavy re-encode happens off the main actor…
+            let gate = self?.printGate
             await Task.detached(priority: .userInitiated) {
-                if isVideo {
-                    await Self.rotateVideo(at: url)
-                } else {
-                    // Rotation re-encodes anyway — that encode carries the
-                    // identity, so it's never lost and never stamped twice.
-                    Self.rotateImage(at: url, identityJSON: identityJSON)
+                // One writer per print at a time — the identity backfill
+                // mustn't swap an unrotated copy back in under the rotation.
+                await (gate ?? PrintFileGate()).withFile(url) {
+                    if isVideo {
+                        await Self.rotateVideo(at: url)
+                    } else {
+                        // Rotation re-encodes anyway — that encode carries the
+                        // identity, so it's never lost and never stamped twice.
+                        Self.rotateImage(at: url, identityJSON: identityJSON)
+                    }
                 }
             }.value
             // …then the bookkeeping comes home.
@@ -519,6 +553,63 @@ final class RollStore: ObservableObject {
                 self.update(live)
             }
         }
+    }
+
+    // MARK: - Identity backfill
+
+    /// Set once every print on the shelf has been checked for its identity.
+    static let identityBackfillDoneKey = "printIdentityBackfill.v1"
+
+    /// Serializes rewrites of a print file (rotation, identity stamp).
+    let printGate = PrintFileGate()
+    private var identityBackfill: Task<Void, Never>?
+
+    /// Prints developed before identities were written at encode time
+    /// (f6dc2d8) are HEIC files with no Revela identity: the old merge-stamp
+    /// silently dropped it. Write it into each one, once, in the background —
+    /// losslessly (`PhotoArchive.stamp(stillAt:)` copies the compressed image
+    /// data untouched), skipping any print that already carries one. Copies
+    /// already delivered to the Photos library can't be changed by the app;
+    /// they keep whatever they were saved with.
+    ///
+    /// Returns the running pass (tests await it), or nil if it's done.
+    @discardableResult
+    func backfillPrintIdentitiesIfNeeded() -> Task<Void, Never>? {
+        guard !defaults.bool(forKey: Self.identityBackfillDoneKey) else { return nil }
+        if let identityBackfill { return identityBackfill }
+        // A roll still developing gets its identity from its own encode.
+        let prints: [(url: URL, json: String)] = rolls
+            .filter { $0.status == .developed && !developingRollIDs.contains($0.id) }
+            .flatMap { roll in
+                roll.frames.filter { !$0.isVideo }.compactMap { frame in
+                    PhotoArchive.identityJSON(roll: roll, frame: frame)
+                        .map { (frameURL(roll, index: frame.index), $0) }
+                }
+            }
+        let gate = printGate
+        let task = Task.detached(priority: .utility) { [weak self] in
+            var stamped = 0
+            for print in prints {
+                if Task.isCancelled { return }
+                let url = print.url, json = print.json
+                if await gate.withFile(url, {
+                    PhotoArchive.backfillIdentity(stillAt: url, identityJSON: json)
+                }) {
+                    stamped += 1
+                }
+            }
+            await self?.finishIdentityBackfill(checked: prints.count, stamped: stamped)
+        }
+        identityBackfill = task
+        return task
+    }
+
+    private func finishIdentityBackfill(checked: Int, stamped: Int) {
+        defaults.set(true, forKey: Self.identityBackfillDoneKey)
+        identityBackfill = nil
+        Self.log.info("""
+            identity backfill: \(stamped, privacy: .public) of \(checked, privacy: .public) print(s) stamped
+            """)
     }
 
     nonisolated static func rotateImage(at url: URL, identityJSON: String? = nil) {
@@ -628,4 +719,33 @@ final class RollStore: ObservableObject {
         developIfReady()
     }
     #endif
+}
+
+/// One rewrite of a print file at a time. Rotation re-encodes a print in
+/// place and the identity backfill swaps in a re-stamped copy; interleaved,
+/// the later swap could put back pixels from before the rotation.
+actor PrintFileGate {
+    private var busy: Set<URL> = []
+    private var waiting: [URL: [CheckedContinuation<Void, Never>]] = [:]
+
+    @discardableResult
+    func withFile<T: Sendable>(_ url: URL, _ body: @Sendable () async -> T) async -> T {
+        let key = url.standardizedFileURL
+        while busy.contains(key) {
+            await withCheckedContinuation { waiting[key, default: []].append($0) }
+        }
+        busy.insert(key)
+        let result = await body()
+        busy.remove(key)
+        wakeNext(key)
+        return result
+    }
+
+    private func wakeNext(_ key: URL) {
+        if let next = waiting[key]?.first {
+            waiting[key]?.removeFirst()
+            if waiting[key]?.isEmpty == true { waiting[key] = nil }
+            next.resume()
+        }
+    }
 }

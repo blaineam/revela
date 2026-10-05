@@ -10,6 +10,14 @@
   a shared batch now arrives in the order you picked it.
 - iPad windowing is back: Revela resizes freely and joins Split View again
   (1.1.0 had quietly re-locked it to full screen), in any orientation.
+- Rolls saved by a newer Revela survive an older one. A roll this version
+  can't read is now kept exactly as written and saved back alongside the
+  others, so going back a version and forward again loses nothing.
+- Prints developed before identities were written at develop time get theirs,
+  once, quietly in the background after launch — the file's image data isn't
+  touched. Any of those prints that goes to Photos again (after a rotate, say)
+  now carries what "Restore boxes from Photos" needs; copies already in your
+  Photos library can't be changed by the app and keep what they were saved with.
 - **A ledger is kept in the darkroom.** Section 7 of the owner's manual opens a
   ruled logbook page: running totals of what you've actually done with this
   camera, and sixteen entries that get stamped FILED as you earn them —

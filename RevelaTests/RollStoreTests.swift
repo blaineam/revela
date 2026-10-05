@@ -160,8 +160,8 @@ final class RollPersistenceTests: XCTestCase {
     }
 
     /// A rolls.json from a newer Revela: unknown keys are ignored, and a
-    /// roll this build can't decode (an unknown status, say) costs only that
-    /// roll — never the whole shelf — and the original is kept verbatim.
+    /// roll this build can't decode (an unknown status, say) costs nothing —
+    /// every readable roll is kept, and the unreadable one is carried.
     @MainActor
     func test_aNewerSchemaIndexDoesNotWipeTheShelf() throws {
         let shelf = try Shelf(self)
@@ -176,19 +176,79 @@ final class RollPersistenceTests: XCTestCase {
           "service":"rush","loadedAt":700000000,"status":{"inTheMail":{}},
           "frames":[]}]
         """
-        let bytes = Data(newer.utf8)
-        try bytes.write(to: shelf.indexURL)
+        try Data(newer.utf8).write(to: shelf.indexURL)
 
         let store = shelf.store()
         XCTAssertEqual(store.rolls.map(\.id), [known], "every readable roll is kept")
         XCTAssertEqual(store.rolls.first?.frames.map(\.id), [frameID])
+        XCTAssertEqual(store.unreadableRolls.count, 1)
 
         store.loadRoll(stock: panchro, capacity: 12, honest: false, service: .rush)
         XCTAssertEqual(Set(shelf.store().rolls.map(\.id)).count, 2)
         XCTAssertTrue(shelf.store().rolls.contains { $0.id == known })
-        let copies = try unreadableCopies(shelf)
-        XCTAssertEqual(copies.count, 1)
-        XCTAssertEqual(try Data(contentsOf: XCTUnwrap(copies.first)), bytes)
+        XCTAssertTrue(try unreadableCopies(shelf).isEmpty,
+                      "nothing is lost, so nothing needs copying aside")
+    }
+
+    /// The downgrade-then-upgrade case: a roll only a newer Revela can read
+    /// rides through this build's saves byte for byte.
+    @MainActor
+    func test_aRollThisBuildCannotReadIsWrittenBackUnchanged() throws {
+        let shelf = try Shelf(self)
+        let known = UUID(), future = UUID()
+        let futureRoll = """
+        {"id":"\(future.uuidString)","stockID":"aurora800","capacity":36,"honest":true,
+          "service":"rush","loadedAt":700000000,"status":{"inTheMail":{"tracking":"RV-1, \\"quoted\\" [x]"}},
+          "frames":[{"id":"\(UUID().uuidString)","index":1,"capturedAt":700000100,"hologram":true}],
+          "aKeyFromTheFuture":[1.50,{"deep":null}]}
+        """
+        let index = """
+        [
+          {"id":"\(known.uuidString)","stockID":"chrome25","capacity":12,"honest":false,
+           "service":"rush","loadedAt":700000000,"status":{"developed":{}},"frames":[]},
+          \(futureRoll)
+        ]
+        """
+        try Data(index.utf8).write(to: shelf.indexURL)
+
+        // Several saves, and a relaunch between them.
+        let store = shelf.store()
+        store.loadRoll(stock: panchro, capacity: 12, honest: false, service: .rush)
+        let relaunched = shelf.store()
+        relaunched.markOpened(try XCTUnwrap(relaunched.rolls.first { $0.id == known }))
+        XCTAssertEqual(relaunched.unreadableRolls.map(\.bytes), [Data(futureRoll.utf8)])
+
+        let written = try Data(contentsOf: shelf.indexURL)
+        let elements = try XCTUnwrap(RawJSON.arrayElements(of: written))
+        XCTAssertTrue(elements.contains(Data(futureRoll.utf8)),
+                      "the newer roll is written back exactly as it was read")
+        XCTAssertEqual(elements.count, 3)
+        XCTAssertEqual(Set(shelf.store().rolls.map(\.id)).count, 2, "and the readable ones still read")
+        XCTAssertNotNil(try JSONSerialization.jsonObject(with: written) as? [Any],
+                        "the index stays valid JSON")
+        XCTAssertTrue(try unreadableCopies(shelf).isEmpty)
+    }
+
+    /// A roll this build couldn't read but has since brought home in a form
+    /// it can (restored from Photos) isn't written twice.
+    @MainActor
+    func test_aRestoredRollReplacesItsUnreadableCopy() throws {
+        let shelf = try Shelf(self)
+        let id = UUID()
+        try Data("""
+        [{"id":"\(id.uuidString)","stockID":"chrome25","capacity":12,"honest":true,
+          "service":"rush","loadedAt":700000000,"status":{"inTheMail":{}},"frames":[]}]
+        """.utf8).write(to: shelf.indexURL)
+        let store = shelf.store()
+        XCTAssertTrue(store.rolls.isEmpty)
+
+        store.adopt(Roll(id: id, stockID: "chrome25", capacity: 12, honest: true,
+                         audioMode: .silent, service: .rush, loadedAt: Date(),
+                         status: .developed, frames: []))
+
+        let elements = try XCTUnwrap(RawJSON.arrayElements(of: Data(contentsOf: shelf.indexURL)))
+        XCTAssertEqual(elements.count, 1)
+        XCTAssertEqual(shelf.store().rolls.map(\.id), [id])
     }
 
     /// Unknown keys alone are not a decode failure — no backup, no loss.
@@ -674,5 +734,46 @@ final class LabRollTests: XCTestCase {
         store.addLabRoll(stock: panchro, developedFrames: [])
         XCTAssertTrue(store.rolls.isEmpty)
         XCTAssertEqual(shelf.ledger.stats[.handDevelopedRolls], 0)
+    }
+}
+
+// MARK: - Raw JSON
+
+final class RawJSONTests: XCTestCase {
+
+    private func split(_ text: String) -> [String]? {
+        RawJSON.arrayElements(of: Data(text.utf8))?.map { String(decoding: $0, as: UTF8.self) }
+    }
+
+    func test_elementsAreSplitAtTheTopLevelOnly() {
+        XCTAssertEqual(split(#"[{"a":[1,2,{"b":"]"}]}, "x,y", 3 , null,[[]]]"#),
+                       [#"{"a":[1,2,{"b":"]"}]}"#, #""x,y""#, "3", "null", "[[]]"])
+    }
+
+    func test_escapedQuotesAndWhitespaceDoNotConfuseIt() {
+        XCTAssertEqual(split("\n [ \"a\\\"],{\" ,\t{ \"k\" : \"\\\\\" }\n ]\n"),
+                       ["\"a\\\"],{\"", "{ \"k\" : \"\\\\\" }"])
+    }
+
+    func test_emptyAndNonArrays() {
+        XCTAssertEqual(split("[]"), [])
+        XCTAssertEqual(split(" [ ] "), [])
+        XCTAssertNil(split("{ not json"))
+        XCTAssertNil(split(#"{"a":1}"#))
+        XCTAssertNil(split("[1,2"))
+    }
+
+    func test_joiningRoundTrips() throws {
+        let original = #"[{"a":1},"two",[3]]"#
+        let elements = try XCTUnwrap(RawJSON.arrayElements(of: Data(original.utf8)))
+        XCTAssertEqual(String(decoding: RawJSON.array(of: elements), as: UTF8.self), original)
+        XCTAssertEqual(RawJSON.array(of: []), Data("[]".utf8))
+    }
+
+    func test_aRollIDIsReadFromTheRawObject() {
+        let id = UUID()
+        XCTAssertEqual(RawJSON(Data(#"{"id":"\#(id.uuidString)","x":1}"#.utf8)).rollID, id)
+        XCTAssertNil(RawJSON(Data(#"{"id":7}"#.utf8)).rollID)
+        XCTAssertNil(RawJSON(Data("[1]".utf8)).rollID)
     }
 }

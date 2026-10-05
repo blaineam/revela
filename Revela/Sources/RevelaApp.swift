@@ -17,6 +17,9 @@ struct RevelaApp: App {
                 .environmentObject(store)
                 .environmentObject(rating)
                 .task { rating.recordLaunch() }
+                // Prints from before identities were written at encode time
+                // get theirs, once, in the background.
+                .task { store.backfillPrintIdentitiesIfNeeded() }
                 // A developed roll is the payoff this app is built around.
                 .onChange(of: store.rollsDeveloped) { _, _ in
                     rating.recordSignificantAction()
