@@ -15,6 +15,13 @@ Developed rolls are now counted even when Photos delivery is disabled.
 Internal: restored the test target and scheme, added isolated storage seams and unit tests across the roll store, develop pipeline, Photos archive, film, reels, and lab, added iOS, iPad, and localization build gates with signed test builds, and refreshed the store name's source hash after the title rename.
 
 ## unreleased · "the studio, closer up"
+- Internal: UI tests. A new RevelaUITests target (scheme RevelaUI, Soren `ui`
+  and `ui-ipad`) walks every screen on iPhone and iPad — studio, shelf, fridge,
+  load ritual, camera, mail-off, envelope, photo stack, projector, print pickup,
+  calendar, manual, ledger and the lab — against a DEBUG-only `-UITestMode`
+  (isolated throwaway shelf, fixtures, stub camera, no Photos/notifications/
+  sounds, fast choreography). Views gained accessibility identifiers; nothing
+  visible changed.
 - **"Revela" is back in the share sheet.** Share up to 12 photos from Photos
   or any app and they're dropped at the darkroom: Revela opens straight into
   the lab with them on the bench (or collects them the next time you open it).

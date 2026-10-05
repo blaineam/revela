@@ -166,7 +166,37 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.blaineam.revela.tests
         GENERATE_INFOPLIST_FILE: YES
+
+  # XCUITest: every screen and key flow, driven against a DEBUG build in
+  # its -UITestMode (Revela/Sources/Library/UITestMode.swift). Its own
+  # scheme (RevelaUI) so the Revela scheme stays unit-only for the
+  # ios/ipad gates and the screenshot rig.
+  RevelaUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - RevelaUITests
+    dependencies:
+      - target: Revela
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.blaineam.revela.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: Revela
 schemes:
+  RevelaUI:
+    build:
+      targets:
+        Revela: all
+        RevelaUITests: [test]
+    test:
+      targets:
+        - RevelaUITests
+      gatherCoverageData: true
+      coverageTargets:
+        - Revela
+    run:
+      config: Debug
   Revela:
     build:
       targets:

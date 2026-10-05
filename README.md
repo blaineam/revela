@@ -53,6 +53,21 @@ xcodebuild test -project Revela.xcodeproj -scheme Revela \
 Tests never touch the real shelf: `RollStore(directory:ledger:defaults:)` takes a
 temp folder, a private defaults suite and an in-memory `Ledger`.
 
+UI tests (RevelaUITests, scheme `RevelaUI`; Soren `ui` on iPhone and `ui-ipad` on
+iPad) drive every screen with XCUITest: the studio and shelf, the fridge and the
+back of each box, the load ritual, the camera (shutter, wind lever, flash, rewind,
+motion reels), the mail-off, the envelope reveal, the photo stack, projector night,
+picking up a print, the calendar, the owner's manual and the ledger, and the lab
+(develop, agitate, scan, deliver; the share inbox and revela://lab). They launch a
+DEBUG build with `-UITestMode` (`Revela/Sources/Library/UITestMode.swift`): a
+throwaway shelf and in-memory ledger wiped on every launch, named fixtures
+(`-UITestFixture empty|demo|loaded|casual|reel|ready`), no Photos, notifications,
+sounds or rating prompts, a stub camera that "captures" a bundled print, and
+choreography sped up. Release builds compile none of it.
+```sh
+node ../_shared/soren/soren.mjs run Revela ui ui-ipad
+```
+
 ## The studio
 Rolls come home to a place, not a list: a humming mint fridge of film boxes, shelves of
 photo boxes down a corridor, a wall calendar with reveal days circled in pen, a radio,

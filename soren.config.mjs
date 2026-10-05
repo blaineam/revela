@@ -38,6 +38,33 @@ export default {
       extraArgs: xcArgs,
       description: 'RevelaTests on iPad (the universal build; also stands in for Designed-for-iPad on Mac)',
     },
+    // XCUITest (RevelaUITests, its own RevelaUI scheme so `ios`/`ipad` and the
+    // screenshot rig keep the unit-only Revela scheme). The app runs in its
+    // DEBUG -UITestMode: throwaway shelf, fixtures, stub camera, fast rituals.
+    // XCUITest owns the simulator's foreground: another lane running UI tests
+    // on the same named device at the same time steals it and turns this red.
+    // Not in requireGreen until it has a record of greens on a quiet device.
+    ui: {
+      type: 'xcodebuild-test',
+      project: 'Revela.xcodeproj', scheme: 'RevelaUI',
+      destination: 'platform=iOS Simulator,name=iPhone 17 Pro',
+      xcodegen: true,
+      signing: { team: '8ZVSPZYSVF' },
+      extraArgs: [...xcArgs, '-parallel-testing-enabled', 'NO'],
+      derivedDataPath: '/tmp/soren-dd-revela-ui',
+      description: 'XCUITest: studio, fridge, camera, shelf, reveal, stack, projector, lab, manual/ledger on iPhone',
+      tags: ['regression'],
+    },
+    'ui-ipad': {
+      type: 'xcodebuild-test',
+      project: 'Revela.xcodeproj', scheme: 'RevelaUI',
+      destination: 'platform=iOS Simulator,name=iPad Pro 13-inch (M5)',
+      xcodegen: true,
+      signing: { team: '8ZVSPZYSVF' },
+      extraArgs: [...xcArgs, '-parallel-testing-enabled', 'NO'],
+      derivedDataPath: '/tmp/soren-dd-revela-ui-ipad',
+      description: 'XCUITest on iPad, incl. landscape (also stands in for Designed-for-iPad on Mac)',
+    },
     l10n: {
       type: 'cmd', cmd: 'node',
       args: ['../_shared/levi/levi.mjs', 'lint', '.', '--ci'],
