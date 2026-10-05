@@ -14,7 +14,10 @@ final class RevealTests: RevelaUITestCase {
         waitForLabel(el("envelope.caption"), "Pull the seal.")
         let seal = el("envelope.seal")
         waitForHittable(seal)
-        let start = seal.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.85))
+        // App-anchored (see drag(_:from:to:)): the seal is gone once pulled.
+        let f = seal.frame
+        let start = app.coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: f.midX, dy: f.minY + f.height * 0.85))
         start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -220)))
         waitForLabel(el("envelope.caption"), "Take them.")
         let prints = el("envelope.prints")

@@ -28,7 +28,7 @@ final class LabTests: RevelaUITestCase {
             guard (el("lab.title").value as? String) == "developing",
                   el("lab.progress").exists, el("lab.progress").label != "100%" else { break }
             let (from, to) = sweeps[n % sweeps.count]
-            drag(tray, from: from, to: to)
+            drag(tray, from: from, to: to)   // frame-anchored: the tray may go mid-sweep
         }
         // Scanning then delivery (the scanner runs fast in test mode).
         waitForValue(el("lab.title"), "delivered")

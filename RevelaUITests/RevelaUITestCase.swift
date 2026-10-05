@@ -203,9 +203,18 @@ class RevelaUITestCase: XCTestCase {
     }
 
     /// Drag a lever/handle from one normalized point of an element to another.
+    /// The points come from the element's frame, read once and anchored on
+    /// the app: the wind lever and the DEV tray leave the screen the moment a
+    /// drag does its job, and an element-anchored gesture re-queries its
+    /// element mid-flight and fails when it's gone.
     func drag(_ element: XCUIElement, from: CGVector, to: CGVector, hold: TimeInterval = 0.05) {
-        element.coordinate(withNormalizedOffset: from)
-            .press(forDuration: hold, thenDragTo: element.coordinate(withNormalizedOffset: to))
+        let frame = element.frame
+        let origin = app.coordinate(withNormalizedOffset: .zero)
+        func point(_ v: CGVector) -> XCUICoordinate {
+            origin.withOffset(CGVector(dx: frame.minX + frame.width * v.dx,
+                                       dy: frame.minY + frame.height * v.dy))
+        }
+        point(from).press(forDuration: hold, thenDragTo: point(to))
     }
 
     /// Swipe the studio down onto the shelf (the shelf hangs above the fridge).
