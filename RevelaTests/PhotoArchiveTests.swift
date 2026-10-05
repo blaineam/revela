@@ -58,7 +58,9 @@ final class PhotoArchiveTests: XCTestCase {
 
     // MARK: - Stamping
 
-    private func assertLosslessStamp(_ data: Data, ext: String,
+    /// `identityKnownBroken` scopes the expected failure to the two identity
+    /// assertions only, so the pixel and temp-file checks still guard HEIC.
+    private func assertLosslessStamp(_ data: Data, ext: String, identityKnownBroken: Bool = false,
                                      file: StaticString = #filePath, line: UInt = #line) throws {
         let dir = try Fixtures.tempDirectory()
         defer { try? FileManager.default.removeItem(at: dir) }
@@ -69,10 +71,17 @@ final class PhotoArchiveTests: XCTestCase {
 
         PhotoArchive.stamp(stillAt: url, identityJSON: json)
 
-        XCTAssertEqual(Fixtures.userComment(of: url), json, file: file, line: line)
         let stamped = try Data(contentsOf: url)
-        XCTAssertEqual(PhotoArchive.identity(fromImageData: stamped)?.frameID, frame.id,
-                       file: file, line: line)
+        let checkIdentity = {
+            XCTAssertEqual(Fixtures.userComment(of: url), json, file: file, line: line)
+            XCTAssertEqual(PhotoArchive.identity(fromImageData: stamped)?.frameID, frame.id,
+                           file: file, line: line)
+        }
+        if identityKnownBroken {
+            XCTExpectFailure("HEIC loses the EXIF UserComment identity on stamp", failingBlock: checkIdentity)
+        } else {
+            checkIdentity()
+        }
         let before = try XCTUnwrap(Fixtures.rgba(of: data))
         let after = try XCTUnwrap(Fixtures.rgba(of: stamped))
         XCTAssertEqual(after.width, before.width, file: file, line: line)
@@ -93,8 +102,7 @@ final class PhotoArchiveTests: XCTestCase {
         // CGImageDestinationCopyImageSource succeeds and keeps the pixels but
         // silently drops the merged exif:UserComment — every developed print
         // is HEIC, so stills never carry their identity into Photos.
-        XCTExpectFailure("HEIC loses the EXIF UserComment identity on stamp")
-        try assertLosslessStamp(Fixtures.heicData(), ext: "heic")
+        try assertLosslessStamp(Fixtures.heicData(), ext: "heic", identityKnownBroken: true)
     }
 
     func test_restampingReplacesTheIdentity() throws {
