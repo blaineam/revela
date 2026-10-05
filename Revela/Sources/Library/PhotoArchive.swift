@@ -100,7 +100,7 @@ enum PhotoArchive {
         return [item]
     }
 
-    private static func identity(fromImageData data: Data) -> FrameIdentity? {
+    static func identity(fromImageData data: Data) -> FrameIdentity? {
         guard let src = CGImageSourceCreateWithData(data as CFData, nil),
               let props = CGImageSourceCopyPropertiesAtIndex(src, 0, nil) as? [CFString: Any],
               let exif = props[kCGImagePropertyExifDictionary] as? [CFString: Any],
@@ -187,7 +187,7 @@ enum PhotoArchive {
         return restored
     }
 
-    private static func rollShell(from identities: [FrameIdentity]) -> Roll {
+    static func rollShell(from identities: [FrameIdentity]) -> Roll {
         let first = identities.min(by: { $0.index < $1.index })!
         var roll = Roll(id: first.rollID, stockID: first.stockID,
                         capacity: first.capacity, honest: first.honest,
@@ -199,7 +199,7 @@ enum PhotoArchive {
         return roll
     }
 
-    private static func frame(from identity: FrameIdentity) -> Frame {
+    static func frame(from identity: FrameIdentity) -> Frame {
         Frame(id: identity.frameID, index: identity.index,
               capturedAt: identity.capturedAt, isRaw: false,
               isVideo: identity.isVideo)

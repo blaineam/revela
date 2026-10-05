@@ -29,7 +29,16 @@ final class RollStore: ObservableObject {
     var currentRoll: Roll? { rolls.first { $0.status == .loaded } }
 
     private let fm = FileManager.default
-    private var docs: URL { fm.urls(for: .documentDirectory, in: .userDomainMask)[0] }
+    /// Where rolls live. Nil = Documents (always, in the app); tests hand
+    /// in a temp directory so they never touch — or see — a real shelf.
+    private let directory: URL?
+    private let ledger: Ledger
+    private let defaults: UserDefaults
+    /// Nil = follow the owner's manual setting (`PhotoArchive.saveToPhotosEnabled`).
+    private let deliversToPhotos: Bool?
+    /// Off in tests: no notification-permission prompts from a test host.
+    private let schedulesNotifications: Bool
+    private var docs: URL { directory ?? fm.urls(for: .documentDirectory, in: .userDomainMask)[0] }
     private var indexURL: URL { docs.appendingPathComponent("rolls.json") }
     private func rollDir(_ id: UUID) -> URL { docs.appendingPathComponent("rolls/\(id.uuidString)") }
 
@@ -55,8 +64,26 @@ final class RollStore: ObservableObject {
     }
 
     init() {
+        directory = nil
+        ledger = .shared
+        defaults = .standard
+        deliversToPhotos = nil
+        schedulesNotifications = true
         load()
     }
+
+    /// Test seam: an isolated shelf. Production uses `init()`.
+    init(directory: URL, ledger: Ledger, defaults: UserDefaults,
+         deliversToPhotos: Bool = false, schedulesNotifications: Bool = false) {
+        self.directory = directory
+        self.ledger = ledger
+        self.defaults = defaults
+        self.deliversToPhotos = deliversToPhotos
+        self.schedulesNotifications = schedulesNotifications
+        load()
+    }
+
+    private var savesToPhotos: Bool { deliversToPhotos ?? PhotoArchive.saveToPhotosEnabled }
 
     // MARK: - Lifecycle
 
@@ -102,7 +129,7 @@ final class RollStore: ObservableObject {
                             reelSeconds: reelSeconds)
         try? fm.createDirectory(at: rollDir(roll.id), withIntermediateDirectories: true)
         update(roll)
-        Ledger.shared.record(.rollLoaded)
+        ledger.record(.rollLoaded)
         rememberLoadSettings(stockID: stock.id, capacity: capacity, honest: honest,
                              audioMode: audioMode, service: service,
                              reelSeconds: reelSeconds)
@@ -114,7 +141,7 @@ final class RollStore: ObservableObject {
     private func rememberLoadSettings(stockID: String, capacity: Int, honest: Bool,
                                       audioMode: AudioMode, service: LabService,
                                       reelSeconds: Double?) {
-        let d = UserDefaults.standard
+        let d = defaults
         d.set(stockID, forKey: "lastLoad.stockID")
         d.set(capacity, forKey: "lastLoad.capacity")
         d.set(honest, forKey: "lastLoad.honest")
@@ -133,8 +160,8 @@ final class RollStore: ObservableObject {
     /// fresh roll of whatever was loaded last — straight to the finder, no
     /// ritual. The roll swaps freely until the first exposure.
     func autoReloadIfWanted() {
-        guard Self.autoReloadEnabled, currentRoll == nil else { return }
-        let d = UserDefaults.standard
+        guard defaults.bool(forKey: "autoReloadEnabled"), currentRoll == nil else { return }
+        let d = defaults
         guard let stockID = d.string(forKey: "lastLoad.stockID"),
               let stock = FilmStock.catalog.first(where: { $0.id == stockID }),
               let audio = AudioMode(rawValue: d.string(forKey: "lastLoad.audio") ?? ""),
@@ -162,7 +189,7 @@ final class RollStore: ObservableObject {
         }
         roll.frames.append(frame)
         update(roll)
-        Ledger.shared.record(.frameExposed)
+        ledger.record(.frameExposed)
         if roll.isFull {
             dropOff(roll)
         }
@@ -184,7 +211,7 @@ final class RollStore: ObservableObject {
         }
         roll.frames.append(frame)
         update(roll)
-        Ledger.shared.record(.frameExposed)
+        ledger.record(.frameExposed)
         if roll.isFull {
             dropOff(roll)
         }
@@ -310,7 +337,7 @@ final class RollStore: ObservableObject {
         done.receivedAt = Date()
         update(done)
         // Into the ledger, once per roll, before any of it can be deleted.
-        Ledger.shared.fileOnce(roll: done.id, .rollDeveloped(.init(
+        ledger.fileOnce(roll: done.id, .rollDeveloped(.init(
             stockID: done.stockID,
             frames: done.frames.count,
             honest: done.honest,
@@ -333,7 +360,7 @@ final class RollStore: ObservableObject {
             .filter { fm.fileExists(atPath: $0.path) }
         let orderedFrameIDs = (stillFrames + movieFrames).map(\.id)
         let rollID = roll.id
-        guard PhotoArchive.saveToPhotosEnabled else { return }
+        guard savesToPhotos else { return }
         PhotoSaver.save(stills: stills, movies: movies, toAlbum: "Revela") { [weak self] ids in
             guard let self, var live = self.rolls.first(where: { $0.id == rollID }) else { return }
             for (frameID, assetID) in zip(orderedFrameIDs, ids) {
@@ -349,6 +376,7 @@ final class RollStore: ObservableObject {
     // MARK: - Reveal day notification
 
     private func scheduleRevealNotification(for roll: Roll, at date: Date) {
+        guard schedulesNotifications else { return }
         let center = UNUserNotificationCenter.current()
         center.requestAuthorization(options: [.alert, .sound]) { granted, _ in
             guard granted else { return }
@@ -380,7 +408,7 @@ final class RollStore: ObservableObject {
             try? data.write(to: frameURL(roll, index: frame.index), options: .atomic)
         }
         update(roll)
-        Ledger.shared.fileOnce(roll: roll.id, .handDeveloped(
+        ledger.fileOnce(roll: roll.id, .handDeveloped(
             stockID: stock.id, frames: developedFrames.count))
     }
 
@@ -414,7 +442,7 @@ final class RollStore: ObservableObject {
             // The video spin takes a beat or two — land it with a click so
             // the wait doesn't read as a dead button.
             if isVideo { Haptics.detent() }
-            guard PhotoArchive.saveToPhotosEnabled else { return }
+            guard savesToPhotos else { return }
             PhotoSaver.save(stills: isVideo ? [] : [url],
                             movies: isVideo ? [url] : [],
                             toAlbum: "Revela") { [weak self] ids in
@@ -427,7 +455,7 @@ final class RollStore: ObservableObject {
         }
     }
 
-    private nonisolated static func rotateImage(at url: URL) {
+    nonisolated static func rotateImage(at url: URL) {
         guard let data = try? Data(contentsOf: url),
               let image = CIImage(data: data, options: [.applyOrientationProperty: true]) else { return }
         let rotated = image.oriented(.right)
@@ -439,7 +467,7 @@ final class RollStore: ObservableObject {
         }
     }
 
-    private nonisolated static func rotateVideo(at url: URL) async {
+    nonisolated static func rotateVideo(at url: URL) async {
         let asset = AVURLAsset(url: url)
         guard let track = try? await asset.loadTracks(withMediaType: .video).first,
               let transform = try? await track.load(.preferredTransform),

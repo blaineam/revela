@@ -134,9 +134,14 @@ struct MonthCalendarView: View {
 
     /// Leading nils pad the first weekday; then the days of this month.
     private func monthDays() -> [Int?] {
-        let now = Date()
-        guard let interval = cal.dateInterval(of: .month, for: now),
-              let dayCount = cal.range(of: .day, in: .month, for: now)?.count else { return [] }
+        Self.monthDays(for: Date(), calendar: cal)
+    }
+
+    /// The grid for `date`'s month: Sunday-first, matching the S M T W T F S
+    /// header whatever the locale's first weekday is.
+    static func monthDays(for date: Date, calendar cal: Calendar) -> [Int?] {
+        guard let interval = cal.dateInterval(of: .month, for: date),
+              let dayCount = cal.range(of: .day, in: .month, for: date)?.count else { return [] }
         let firstWeekday = cal.component(.weekday, from: interval.start)
         return Array(repeating: nil, count: firstWeekday - 1)
             + (1...dayCount).map { Optional($0) }

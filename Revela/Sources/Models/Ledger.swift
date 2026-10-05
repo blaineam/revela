@@ -238,8 +238,11 @@ final class Ledger: ObservableObject {
     @Published var freshStamp: Achievement?
 
     private let fm = FileManager.default
+    /// Nil = Documents/ledger.json (always, in the app); tests point it at
+    /// a temp file to prove the book survives a relaunch.
+    private let fileURL: URL?
     private var url: URL {
-        fm.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        fileURL ?? fm.urls(for: .documentDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("ledger.json")
     }
 
@@ -258,8 +261,9 @@ final class Ledger: ObservableObject {
     /// touches — or is coloured by — a real ledger on disk.
     private let persists: Bool
 
-    init(loadingFromDisk: Bool = true) {
+    init(loadingFromDisk: Bool = true, fileURL: URL? = nil) {
         persists = loadingFromDisk
+        self.fileURL = fileURL
         guard loadingFromDisk else { return }
         if let data = try? Data(contentsOf: url),
            let book = try? JSONDecoder().decode(Book.self, from: data) {

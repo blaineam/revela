@@ -710,16 +710,23 @@ final class PetHousehold: ObservableObject {
     static let shared = PetHousehold()
 
     @Published var dogsEnabled: Bool {
-        didSet { UserDefaults.standard.set(dogsEnabled, forKey: "pets.dogsEnabled") }
+        didSet { defaults.set(dogsEnabled, forKey: "pets.dogsEnabled") }
     }
     @Published var catsEnabled: Bool {
-        didSet { UserDefaults.standard.set(catsEnabled, forKey: "pets.catsEnabled") }
+        didSet { defaults.set(catsEnabled, forKey: "pets.catsEnabled") }
     }
     @Published private(set) var ownedDogs: [DogBreed]
     @Published private(set) var ownedCats: [CatCoat]
 
-    private init() {
-        let d = UserDefaults.standard
+    private let defaults: UserDefaults
+    private let ledger: Ledger
+
+    /// Production uses `.shared` (standard defaults, the real ledger); tests
+    /// hand in an isolated suite and an in-memory ledger.
+    init(defaults: UserDefaults = .standard, ledger: Ledger? = nil) {
+        self.defaults = defaults
+        self.ledger = ledger ?? .shared
+        let d = defaults
         dogsEnabled = d.object(forKey: "pets.dogsEnabled") as? Bool ?? true
         catsEnabled = d.object(forKey: "pets.catsEnabled") as? Bool ?? true
         ownedDogs = (d.stringArray(forKey: "pets.ownedDogs") ?? []).compactMap(DogBreed.init)
@@ -741,10 +748,10 @@ final class PetHousehold: ObservableObject {
               let newcomer = CatCoat.allCases.filter({ !ownedCats.contains($0) }).randomElement() {
             ownedCats.append(newcomer)
         }
-        let d = UserDefaults.standard
+        let d = defaults
         d.set(ownedDogs.map(\.rawValue), forKey: "pets.ownedDogs")
         d.set(ownedCats.map(\.rawValue), forKey: "pets.ownedCats")
-        Ledger.shared.record(.petsRegistered(total: ownedDogs.count + ownedCats.count))
+        ledger.record(.petsRegistered(total: ownedDogs.count + ownedCats.count))
     }
 
     func pickDog() -> DogBreed? { dogsEnabled ? ownedDogs.randomElement() : nil }

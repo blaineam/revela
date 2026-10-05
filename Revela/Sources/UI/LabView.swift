@@ -23,7 +23,13 @@ final class LabRouter: ObservableObject {
     /// before that. Set when the studio steps aside, honoured on the way out.
     private var studioWaitsForLab = false
 
-    private init() {}
+    /// Nil = the App Group's DarkroomInbox (always, in the app); tests hand
+    /// in a temp directory standing in for the share extension's drop slot.
+    private let inboxURL: URL?
+
+    init(inboxURL: URL? = nil) {
+        self.inboxURL = inboxURL
+    }
 
     /// You stepped through a DOOR — the room fades up from darkness like
     /// eyes adjusting, it doesn't slide in like a sheet of paper. The
@@ -88,9 +94,9 @@ final class LabRouter: ObservableObject {
     /// Collect anything the share extension left in the App Group inbox —
     /// negatives dropped at the darkroom's night slot.
     func drainSharedInbox() {
-        guard let container = FileManager.default.containerURL(
-            forSecurityApplicationGroupIdentifier: "group.com.blaineam.revela") else { return }
-        let inbox = container.appendingPathComponent("DarkroomInbox", isDirectory: true)
+        guard let inbox = inboxURL ?? FileManager.default.containerURL(
+            forSecurityApplicationGroupIdentifier: "group.com.blaineam.revela")?
+            .appendingPathComponent("DarkroomInbox", isDirectory: true) else { return }
         // Ensure the slot exists — this also materializes the group
         // container the very first time, so the extension always has a home.
         try? FileManager.default.createDirectory(at: inbox, withIntermediateDirectories: true)
