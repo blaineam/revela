@@ -38,13 +38,14 @@ film,camera,analog,vintage,grain,35mm,retro,disposable,dispo,darkroom,slide,cine
 Shoot a roll of film the honest way: no preview, real develop times, and an envelope worth waiting for.
 
 ## whats_new
-Corrected the in-app Privacy Policy and Support links. Both pointed at pages that no longer existed, so neither one opened. They now reach the real privacy policy and a support mailbox that is actually read.
+
+Your film rolls are safer. If Revela ever has trouble reading your saved rolls, it now leaves them untouched instead of writing over them, and keeps them intact through later saves, so nothing you've shot is lost.
 
 Also in this update:
-• Revela now speaks your language — full localization into eight languages: Japanese, German, French, Spanish, Korean, Portuguese (Brazil), Simplified Chinese, and Italian.
-• Feedback & Support now lives in the owner's manual, so you can write in or leave a rating without leaving the app.
-• The owner's manual shows the correct version and build number.
-• RAW develop gets its scan curve back, and the callout badge now sizes to its label.
+• Archive Lab prints now work like developed rolls: each one keeps its identity, can be saved to Photos, and can be restored.
+• Prints now carry their frame identity from the moment they're made, and older prints are updated to match.
+• Sharing into Revela from other apps works again, as do Revela links and multiple windows on iPad.
+• A developed roll now counts toward your totals even when saving to Photos is turned off.
 • Reliability fixes and polish throughout the studio.
 
 ## marketing_url

@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.1.2 — 2026-10-05
+
+Roll data safety: Revela no longer overwrites the rolls file when it can't be read. Unreadable rolls are preserved and carried through subsequent saves instead of being dropped.
+
+Archive Lab: prints are now handled like developed rolls, with a stable identity, delivery to Photos, and restore support.
+
+Print identity: the frame identity is written into HEIC prints at encode time, and identities are backfilled into existing prints.
+
+Restored the share extension, App Group, revela:// URL handling, and iPad multi-window support.
+
+Developed rolls are now counted even when Photos delivery is disabled.
+
+Internal: restored the test target and scheme, added isolated storage seams and unit tests across the roll store, develop pipeline, Photos archive, film, reels, and lab, added iOS, iPad, and localization build gates with signed test builds, and refreshed the store name's source hash after the title rename.
+
 ## unreleased · "the studio, closer up"
 - **"Revela" is back in the share sheet.** Share up to 12 photos from Photos
   or any app and they're dropped at the darkroom: Revela opens straight into
