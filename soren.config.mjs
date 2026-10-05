@@ -20,6 +20,9 @@ export default {
       project: 'Revela.xcodeproj', scheme: 'Revela',
       destination: 'platform=iOS Simulator,name=iPhone 17 Pro',
       xcodegen: true,
+      // Signed so the App Group is real: the share-inbox test drains through
+      // the actual group container (unsigned, containerURL is nil).
+      signing: { team: '8ZVSPZYSVF' },
       extraArgs: xcArgs,
       description: 'RevelaTests on iPhone: ledger, roll store, develop pipeline, Photos archive, film + reels, lab',
       tags: ['regression'],
@@ -29,6 +32,9 @@ export default {
       project: 'Revela.xcodeproj', scheme: 'Revela',
       destination: 'platform=iOS Simulator,name=iPad Pro 13-inch (M5)',
       xcodegen: true,
+      // Signed so the App Group is real: the share-inbox test drains through
+      // the actual group container (unsigned, containerURL is nil).
+      signing: { team: '8ZVSPZYSVF' },
       extraArgs: xcArgs,
       description: 'RevelaTests on iPad (the universal build; also stands in for Designed-for-iPad on Mac)',
     },
