@@ -347,6 +347,9 @@ final class RollStore: ObservableObject {
             carryDays: done.carryDays ?? 0)))
         developingRollIDs.remove(roll.id)
         developProgress[roll.id] = nil
+        // Counted before (and regardless of) Photos delivery: with "save to
+        // Photos" off, the early return below used to skip it entirely.
+        if developedCount > 0 { rollsDeveloped += 1 }
 
         // Deliver everything to the one Revela album, and remember each
         // asset's identity so deletion can reach the library later.
@@ -370,7 +373,6 @@ final class RollStore: ObservableObject {
             }
             self.update(live)
         }
-        if developedCount > 0 { rollsDeveloped += 1 }
     }
 
     // MARK: - Reveal day notification
