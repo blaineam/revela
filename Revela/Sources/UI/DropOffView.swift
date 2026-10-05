@@ -44,6 +44,7 @@ struct DropOffView: View {
                         .padding(.vertical, 8)
                         .background(.black.opacity(0.35), in: Capsule())
                         .contentTransition(.opacity)
+                        .accessibilityIdentifier("dropoff.caption")
                         .padding(.bottom, phase == .sent ? 12 : 30)
 
                     if phase == .sent {
@@ -57,6 +58,7 @@ struct DropOffView: View {
                                 .padding(.vertical, 12)
                                 .background(Theme.amber, in: Capsule())
                         }
+                        .accessibilityIdentifier("dropoff.done")
                         .transition(.opacity)
                         .padding(.bottom, 34)
                     }
@@ -179,7 +181,7 @@ struct DropOffView: View {
     }
 
     private func after(_ delay: TimeInterval, _ work: @escaping () -> Void) {
-        DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + Choreo.t(delay)) {
             withAnimation { work() }
         }
     }

@@ -83,6 +83,9 @@ final class ParallaxMotion: ObservableObject {
     /// The accelerometer only spins while a parallax room is on screen and
     /// the app is frontmost — it's a real battery line-item otherwise.
     func resume() {
+        #if DEBUG
+        if UITestMode.isOn { return }   // the UI tests' room holds still
+        #endif
         guard manager.isDeviceMotionAvailable, !running else { return }
         running = true
         manager.deviceMotionUpdateInterval = 1.0 / 30.0

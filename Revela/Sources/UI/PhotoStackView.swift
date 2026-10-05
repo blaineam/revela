@@ -55,6 +55,10 @@ struct PhotoStackView: View {
                                 .zIndex(Double(i))
                                 .shadow(color: .black.opacity(0.5), radius: 10, y: 6)
                                 .gesture(isTop ? topPrintGestures(frame) : nil)
+                                .accessibilityElement(children: .ignore)
+                                .accessibilityLabel("\(roll.stock.name), frame \(frame.index)")
+                                .accessibilityValue(frame.isVideo ? "film" : "print")
+                                .accessibilityIdentifier(isTop ? "stack.top" : "stack.print")
                         }
                     }
                     .frame(maxHeight: .infinity)
@@ -92,6 +96,7 @@ struct PhotoStackView: View {
                         .background(.black.opacity(0.35), in: Circle())
                 }
                 .accessibilityLabel("Toss this print")
+                .accessibilityIdentifier("stack.toss")
                 .position(x: 40, y: geo.size.height - 54)
 
                 Button {
@@ -107,9 +112,12 @@ struct PhotoStackView: View {
                         .background(.black.opacity(0.35), in: Circle())
                 }
                 .accessibilityLabel("Rotate this print")
+                .accessibilityIdentifier("stack.rotate")
                 .position(x: geo.size.width - 40, y: geo.size.height - 54)
             }
         }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("stack.root")
         .onAppear {
             order = roll.frames
             SoundEngine.shared.play(.boxOpen)
@@ -147,15 +155,18 @@ struct PhotoStackView: View {
                     .background(.black.opacity(0.35), in: Circle())
             }
             .accessibilityLabel("Box the prints up")
+            .accessibilityIdentifier("stack.boxUp")
             Spacer()
             VStack(spacing: 2) {
                 Text(roll.stock.name.uppercased())
                     .font(Theme.edge(13))
                     .foregroundStyle(Theme.amber)
+                    .accessibilityIdentifier("stack.stock")
                 Text("\(min(flipped % max(order.count, 1) + 1, order.count)) / \(order.count)")
                     .font(Theme.edge(11))
                     .foregroundStyle(Theme.silver)
                     .contentTransition(.numericText())
+                    .accessibilityIdentifier("stack.counter")
             }
             Spacer()
             Button {
@@ -169,6 +180,7 @@ struct PhotoStackView: View {
                     .background(.black.opacity(0.35), in: Circle())
             }
             .accessibilityLabel("Projector night")
+            .accessibilityIdentifier("stack.projector")
         }
         .padding(.horizontal, 20)
         .padding(.top, 18 + Self.topInset)
@@ -203,11 +215,11 @@ struct PhotoStackView: View {
         SoundEngine.shared.play(.photoFlip, volume: 0.5)
         Haptics.advance()
         withAnimation(.spring(duration: 0.42, bounce: 0.12)) { boxingUp = true }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + Choreo.t(0.4)) {
             withAnimation(.spring(duration: 0.3, bounce: 0.3)) { lidOn = true }
             SoundEngine.shared.play(.fridgeClose, volume: 0.55)
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.85) { close() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + Choreo.t(0.85)) { close() }
     }
 
     private func jitter(_ frame: Frame) -> Double {
@@ -264,7 +276,7 @@ struct PhotoStackView: View {
         withAnimation(.easeIn(duration: 0.16)) {
             dragOffset = CGSize(width: direction * 560, height: dragOffset.height * 1.4)
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.17) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + Choreo.t(0.17)) {
             if let idx = order.lastIndex(where: { $0.id == frame.id }) {
                 let f = order.remove(at: idx)
                 order.insert(f, at: 0)
@@ -547,6 +559,7 @@ struct FilmStripCard: View {
             }
             // Edge print, the way the lab burns it into the margin
             Text("REVELA  ·  \(stock.name.uppercased())  ·  SAFETY FILM")
+                .accessibilityIdentifier("stack.filmStrip.edge")
                 .font(Theme.edge(6.5))
                 .kerning(1.5)
                 .foregroundStyle(Theme.amber.opacity(0.55))
@@ -692,6 +705,10 @@ struct PrintPickupOverlay: View {
                 .ignoresSafeArea()
                 .opacity(held ? Double(1 - dragProgress) : 0)
                 .onTapGesture { putDown() }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Put it down")
+                .accessibilityAddTraits(.isButton)
+                .accessibilityIdentifier("pickup.putDown")
 
             content
                 .scaleEffect((held ? 1 : 0.22)
@@ -719,6 +736,7 @@ struct PrintPickupOverlay: View {
                             .background(.black.opacity(0.45), in: Circle())
                     }
                     .accessibilityLabel("Share photo")
+                    .accessibilityIdentifier("pickup.share")
                 }
                 Spacer()
                 HStack {
@@ -732,6 +750,7 @@ struct PrintPickupOverlay: View {
                             .background(.black.opacity(0.45), in: Circle())
                     }
                     .accessibilityLabel("Delete this photo")
+                    .accessibilityIdentifier("pickup.delete")
                     Spacer()
                     Button {
                         SoundEngine.shared.play(.windTick, volume: 0.7)
@@ -745,6 +764,7 @@ struct PrintPickupOverlay: View {
                             .background(.black.opacity(0.45), in: Circle())
                     }
                     .accessibilityLabel("Rotate this photo")
+                    .accessibilityIdentifier("pickup.rotate")
                 }
             }
             .padding(.horizontal, 24)
@@ -752,6 +772,8 @@ struct PrintPickupOverlay: View {
             .padding(.bottom, 40)
             .opacity(held ? Double(1 - dragProgress) : 0)
         }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("pickup.root")
         .onAppear {
             SoundEngine.shared.play(.photoFlip, volume: 0.6)
             withAnimation(.spring(duration: 0.45, bounce: 0.3)) { held = true }
@@ -775,7 +797,7 @@ struct PrintPickupOverlay: View {
         store.deleteFrame(rollID: selection.roll.id, frameID: selection.frame.id,
                           alsoLibrary: alsoLibrary)
         withAnimation(.easeOut(duration: 0.3)) { held = false }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + Choreo.t(0.3)) {
             router.selection = nil
         }
     }
@@ -838,7 +860,7 @@ struct PrintPickupOverlay: View {
                                 height: dragOffset.height + velocity.height * 0.6)
             held = false
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.24) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + Choreo.t(0.24)) {
             router.selection = nil
         }
     }
@@ -846,7 +868,7 @@ struct PrintPickupOverlay: View {
     private func putDown() {
         SoundEngine.shared.play(.photoFlip, volume: 0.35)
         withAnimation(.spring(duration: 0.3)) { held = false }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.28) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + Choreo.t(0.28)) {
             router.selection = nil
         }
     }

@@ -35,6 +35,15 @@ final class CameraController: NSObject, ObservableObject {
     private var rotationObservation: NSKeyValueObservation?
 
     func start() {
+        #if DEBUG
+        // UI tests: a camera that is simply there — no permission prompt,
+        // no sensor. Captures come from the stub below.
+        if UITestMode.isOn {
+            isAuthorized = true
+            isRunning = true
+            return
+        }
+        #endif
         switch AVCaptureDevice.authorizationStatus(for: .video) {
         case .authorized:
             isAuthorized = true
@@ -135,6 +144,12 @@ final class CameraController: NSObject, ObservableObject {
     /// movies on film were never 30. Mic input is attached only when the roll
     /// wants sound.
     func startRecording(fps: Int32, withAudio: Bool, maxSeconds: Double = 30) {
+        #if DEBUG
+        if UITestMode.isOn {
+            isRecording = true
+            return
+        }
+        #endif
         sessionQueue.async { [self] in
             guard !movieOutput.isRecording else { return }
 
@@ -186,6 +201,21 @@ final class CameraController: NSObject, ObservableObject {
 
     /// Stop and hand back the scene file. Completion fires on the main queue.
     func stopRecording(completion: @escaping (URL?) -> Void) {
+        #if DEBUG
+        // UI tests: the scene is a short synthesized clip of a bundled print.
+        if UITestMode.isOn {
+            DispatchQueue.main.async { [self] in
+                guard isRecording else { completion(nil); return }
+                let url = FileManager.default.temporaryDirectory
+                    .appendingPathComponent("scene-\(UUID().uuidString).mov")
+                MainActor.assumeIsolated { ScreenshotStage.synthesizeDemoMovie(to: url) }
+                isRecording = false
+                completion(url)
+                onSceneFinished?(url)
+            }
+            return
+        }
+        #endif
         sessionQueue.async { [self] in
             guard movieOutput.isRecording else {
                 DispatchQueue.main.async { completion(nil) }
@@ -225,6 +255,16 @@ final class CameraController: NSObject, ObservableObject {
     /// Capture one frame; completion delivers latent bytes — a Bayer DNG when
     /// available, otherwise the processed HEIF.
     func capture(completion: @escaping (Capture?) -> Void) {
+        #if DEBUG
+        // UI tests: the "exposure" is a bundled demo print.
+        if UITestMode.isOn {
+            let data = UITestMode.demoJPEG
+            DispatchQueue.main.async {
+                completion(data.map { Capture(data: $0, isRaw: false) })
+            }
+            return
+        }
+        #endif
         sessionQueue.async { [self] in
             let settings: AVCapturePhotoSettings
             let rawTypes = photoOutput.availableRawPhotoPixelFormatTypes

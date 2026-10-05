@@ -40,10 +40,13 @@ struct EnvelopeRevealView: View {
                     .font(Theme.edge(13))
                     .foregroundStyle(Theme.silver)
                     .contentTransition(.opacity)
+                    .accessibilityIdentifier("envelope.caption")
 
                 Spacer()
             }
         }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("envelope.root")
         .statusBarHidden()
         .onAppear {
             SoundEngine.shared.play(.envelope, volume: 0.5)
@@ -72,6 +75,10 @@ struct EnvelopeRevealView: View {
             frontFace
                 .onTapGesture { flipOver() }
                 .gesture(DragGesture(minimumDistance: 25).onEnded { _ in flipOver() })
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Envelope, addressed to you")
+                .accessibilityAddTraits(.isButton)
+                .accessibilityIdentifier("envelope.face")
         } else {
             backFace
                 // Un-mirror the back so its text reads correctly post-flip
@@ -140,6 +147,10 @@ struct EnvelopeRevealView: View {
                     .scaleEffect(x: -1)
                     .offset(y: printsOut ? -h * 0.62 : h * 0.24)
                     .onTapGesture { takeThem() }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("The prints")
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityIdentifier("envelope.prints")
                     .zIndex(1)
             }
 
@@ -189,6 +200,9 @@ struct EnvelopeRevealView: View {
             .animation(.spring(duration: 0.6, bounce: 0.25), value: stage)
             .contentShape(Rectangle())
             .gesture(sealGesture)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("The seal")
+            .accessibilityIdentifier("envelope.seal")
     }
 
     private var sealGesture: some Gesture {
@@ -220,7 +234,7 @@ struct EnvelopeRevealView: View {
         withAnimation(.spring(duration: 0.55, bounce: 0.18)) {
             flipDegrees = 180
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.26) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + Choreo.t(0.26)) {
             stage = .back
         }
     }
@@ -229,7 +243,7 @@ struct EnvelopeRevealView: View {
         SoundEngine.shared.play(.boxOpen, volume: 0.7)
         Haptics.shutter()
         withAnimation(.spring(duration: 0.6, bounce: 0.3)) { stage = .open }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + Choreo.t(0.35)) {
             flapTucked = true   // swing finished — now the prints ride over it
             withAnimation(.spring(duration: 0.75, bounce: 0.22)) { printsOut = true }
             SoundEngine.shared.play(.photoFlip, volume: 0.7, after: 0.1)

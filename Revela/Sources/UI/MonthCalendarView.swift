@@ -46,10 +46,13 @@ struct MonthCalendarView: View {
                         .foregroundStyle(.white.opacity(0.85))
                         .padding(8)
                 }
+                .accessibilityLabel("Close")
+                .accessibilityIdentifier("calendar.close")
                 Spacer()
                 Text(Date().formatted(.dateTime.month(.wide).year()).uppercased())
                     .font(Theme.display(19))
                     .foregroundStyle(.white)
+                    .accessibilityIdentifier("calendar.title")
                 Spacer()
                 Color.clear.frame(width: 36, height: 36)
             }
@@ -96,6 +99,10 @@ struct MonthCalendarView: View {
                         }
                     }
                     .frame(height: 44)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(day.map(String.init) ?? "")
+                    .accessibilityValue(day.map(marks) ?? "")
+                    .accessibilityIdentifier(day.map { "calendar.day.\($0)" } ?? "calendar.blank")
                 }
             }
             .padding(.horizontal, 14)
@@ -128,11 +135,22 @@ struct MonthCalendarView: View {
             }
             .ignoresSafeArea()
         )
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("calendar.root")
         .presentationDetents([.medium, .large])
         .preferredColorScheme(.light)
     }
 
     /// Leading nils pad the first weekday; then the days of this month.
+    /// "expected", "received", both, or nothing — what's drawn on a day.
+    private func marks(_ day: Int) -> String {
+        let today = cal.component(.day, from: Date())
+        var marks: [String] = []
+        if expectedDays.contains(day) && day >= today { marks.append("expected") }
+        if receivedDays.contains(day) { marks.append("received") }
+        return marks.joined(separator: " ")
+    }
+
     private func monthDays() -> [Int?] {
         Self.monthDays(for: Date(), calendar: cal)
     }

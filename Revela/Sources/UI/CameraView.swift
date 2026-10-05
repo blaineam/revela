@@ -24,6 +24,8 @@ struct CameraView: View {
             controlSection
         }
         .background(Leatherette().ignoresSafeArea())
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("camera.root")
 
         .onAppear {
             camera.start()
@@ -77,6 +79,7 @@ struct CameraView: View {
                 .shadow(color: .black.opacity(0.4), radius: 2, y: 1)
             }
             .accessibilityLabel("Rewind roll")
+            .accessibilityIdentifier("camera.rewind")
 
             Spacer()
 
@@ -95,6 +98,7 @@ struct CameraView: View {
                          : (roll.honest ? "HONEST ROLL" : "CASUAL ROLL"))
                         .font(Theme.edge(9))
                         .foregroundStyle(camera.isRecording ? Theme.stopBath : Color(white: 0.35))
+                        .accessibilityIdentifier("camera.mode")
                 }
             }
 
@@ -113,18 +117,22 @@ struct CameraView: View {
                             .font(Theme.edge(15))
                             .foregroundStyle(camera.isRecording ? Theme.stopBath : Theme.amber)
                             .contentTransition(.numericText())
+                            .accessibilityIdentifier("camera.counter")
                     }
                     Text("left")
                         .font(Theme.edge(8))
                         .foregroundStyle(Theme.amber.opacity(0.6))
+                        .accessibilityIdentifier("camera.counterTotal")
                 } else {
                     Text(String(format: "%02d", min(roll.shotsUsed + 1, roll.capacity)))
                         .font(Theme.edge(19))
                         .foregroundStyle(Theme.amber)
                         .contentTransition(.numericText())
+                        .accessibilityIdentifier("camera.counter")
                     Text("of \(roll.capacity)")
                         .font(Theme.edge(8))
                         .foregroundStyle(Theme.amber.opacity(0.6))
+                        .accessibilityIdentifier("camera.counterTotal")
                 }
             }
             .tiltRotated()
@@ -232,6 +240,7 @@ struct CameraView: View {
                     .foregroundStyle(Color(white: 0.55))
                     .tiltRotated()
                 }
+                .accessibilityIdentifier("camera.studio")
                 Spacer()
                 // Flash for low-light film: off → auto → on
                 Button {
@@ -255,10 +264,12 @@ struct CameraView: View {
                                      ? Color(white: 0.55) : Theme.amber)
                     .tiltRotated()
                 }
+                .accessibilityIdentifier("camera.flash")
                 Spacer()
                 Text(statusLine)
                     .font(Theme.edge(9))
                     .foregroundStyle(Color(white: 0.42))
+                    .accessibilityIdentifier("camera.status")
                 Spacer()
                 // The DX window lives down here with the controls — never
                 // over the finder, in any orientation.
@@ -272,6 +283,7 @@ struct CameraView: View {
                     .background(.black.opacity(0.5), in: Capsule())
                     .tiltRotated()
                     .frame(width: 84, height: 44)
+                    .accessibilityIdentifier("camera.stock")
             }
             .padding(.horizontal, 26)
         }
@@ -310,7 +322,10 @@ struct CameraView: View {
                     if camera.isRecording { stopScene() }
                 }
         )
+        .accessibilityElement(children: .ignore)
         .accessibilityLabel("Shutter — tap for a frame, hold for a scene")
+        .accessibilityAddTraits(.isButton)
+        .accessibilityIdentifier("camera.shutter")
     }
 
     private func startScene() {
@@ -452,7 +467,9 @@ struct WindLever: View {
                     lastTick = 0
                 }
         )
+        .accessibilityElement(children: .ignore)
         .accessibilityLabel("Wind film advance lever")
+        .accessibilityIdentifier("camera.windLever")
         .accessibilityAction { onWound() }
     }
 }

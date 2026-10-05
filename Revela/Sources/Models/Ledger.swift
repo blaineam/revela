@@ -229,7 +229,14 @@ enum LedgerEvent: Sendable {
 /// Keeps the ledger, on disk, on this device, and nowhere else.
 @MainActor
 final class Ledger: ObservableObject {
-    static let shared = Ledger()
+    static let shared: Ledger = {
+        #if DEBUG
+        // The UI tests keep an in-memory book: a test run never reads or
+        // writes the real ledger.json.
+        if UITestMode.isOn { return Ledger(loadingFromDisk: false) }
+        #endif
+        return Ledger()
+    }()
 
     @Published private(set) var stats = LedgerStats()
     /// Achievements earned, keyed by id, with the day they were stamped.

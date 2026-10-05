@@ -4,7 +4,13 @@ import PhotosUI
 /// Opens the darkroom, and receives photos handed in from other apps.
 @MainActor
 final class LabRouter: ObservableObject {
-    static let shared = LabRouter()
+    static let shared: LabRouter = {
+        #if DEBUG
+        // The UI tests' night slot lives in their throwaway sandbox.
+        if UITestMode.isOn { return LabRouter(inboxURL: UITestMode.inbox) }
+        #endif
+        return LabRouter()
+    }()
     @Published var isOpen = false
     @Published var handedIn: [Data] = []
 
@@ -153,6 +159,24 @@ struct LabView: View {
     @State private var eyesAdjusted = false
     @State private var scanSweep = false
 
+    private var stageName: String {
+        switch stage {
+        case .gather: return "gather"
+        case .developing: return "developing"
+        case .scanning: return "scanning"
+        case .delivered: return "delivered"
+        }
+    }
+
+    /// Radians of circling in the DEV tray to develop fully.
+    private var agitationRadians: Double {
+        #if DEBUG
+        return UITestMode.agitationRadians
+        #else
+        return 46
+        #endif
+    }
+
     private var revealProgress: Double {
         min(agitation, negatives.isEmpty ? 0 : Double(processedCount) / Double(negatives.count))
     }
@@ -213,6 +237,8 @@ struct LabView: View {
             }
         }
         .opacity(eyesAdjusted ? 1 : 0)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("lab.root")
         .background(Color.black.ignoresSafeArea())
         .statusBarHidden()
         .preferredColorScheme(.dark)
@@ -243,7 +269,7 @@ struct LabView: View {
     /// Fade to black, THEN slip out — the door never slides.
     private func leaveLab() {
         withAnimation(.easeOut(duration: 0.28)) { eyesAdjusted = false }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + Choreo.t(0.3)) {
             LabRouter.shared.close()
         }
     }
@@ -260,10 +286,13 @@ struct LabView: View {
                     .background(.white.opacity(0.06), in: Circle())
             }
             .accessibilityLabel("Leave the lab")
+            .accessibilityIdentifier("lab.leave")
             Spacer()
             Text("T H E   L A B")
                 .font(Theme.display(17))
                 .foregroundStyle(Color(red: 0.92, green: 0.42, blue: 0.34))
+                .accessibilityIdentifier("lab.title")
+                .accessibilityValue(stageName)
             Spacer()
             Color.clear.frame(width: 40, height: 40)
         }
@@ -284,6 +313,7 @@ struct LabView: View {
                     .font(Theme.display(30))
                     .foregroundStyle(Color(red: 0.95, green: 0.5, blue: 0.4))
                     .contentTransition(.numericText())
+                    .accessibilityIdentifier("lab.progress")
                 // A hint hand circling over the DEV tray
                 Image(systemName: "hand.draw")
                     .font(.system(size: 20))
@@ -298,6 +328,7 @@ struct LabView: View {
                     .font(Theme.edge(12))
                     .foregroundStyle(Color(red: 0.85, green: 0.6, blue: 0.52))
                     .contentTransition(.numericText())
+                    .accessibilityIdentifier("lab.scanCounter")
             }
         case .delivered:
             VStack(spacing: 12) {
@@ -317,6 +348,7 @@ struct LabView: View {
                         .padding(.vertical, 11)
                         .background(Color(red: 0.92, green: 0.45, blue: 0.35), in: Capsule())
                 }
+                .accessibilityIdentifier("lab.backToStudio")
             }
         }
     }
@@ -332,6 +364,7 @@ struct LabView: View {
                 Text("\(negatives.count) negative\(negatives.count == 1 ? "" : "s") on the bench")
                     .font(Theme.edge(13))
                     .foregroundStyle(Color(red: 0.92, green: 0.62, blue: 0.5))
+                    .accessibilityIdentifier("lab.benchCount")
 
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 10) {
@@ -358,6 +391,8 @@ struct LabView: View {
                                         .foregroundStyle(Color(red: 0.85, green: 0.6, blue: 0.52))
                                 }
                             }
+                            .accessibilityValue(chosenStock.id == stock.id ? "chosen" : "")
+                            .accessibilityIdentifier("lab.stock.\(stock.id)")
                         }
                     }
                     .padding(.horizontal, 24)
@@ -375,6 +410,7 @@ struct LabView: View {
                         .padding(.vertical, 10)
                         .background(Color(red: 0.92, green: 0.45, blue: 0.35), in: Capsule())
                 }
+                .accessibilityIdentifier("lab.bringIn")
                 if !negatives.isEmpty {
                     Button {
                         startDeveloping()
@@ -386,6 +422,7 @@ struct LabView: View {
                             .padding(.vertical, 10)
                             .overlay(Capsule().strokeBorder(Color(red: 0.85, green: 0.4, blue: 0.3), lineWidth: 1.5))
                     }
+                    .accessibilityIdentifier("lab.develop")
                 }
             }
         }
@@ -436,6 +473,9 @@ struct LabView: View {
                     active: stage == .developing)
                 .frame(width: size.width * 0.36, height: 84)
                 .gesture(agitateGesture(traySize: CGSize(width: size.width * 0.36, height: 84)))
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Developer tray")
+                .accessibilityIdentifier("lab.devTray")
             DipTray(label: "STOP", liquid: Color(red: 0.36, green: 0.18, blue: 0.14), active: false)
                 .frame(width: size.width * 0.24, height: 76)
             DipTray(label: "FIX", liquid: Color(red: 0.31, green: 0.15, blue: 0.13), active: false)
@@ -532,7 +572,7 @@ struct LabView: View {
                     var delta = abs(angle - last)
                     if delta > .pi { delta = 2 * .pi - delta }
                     let before = revealProgress
-                    agitation = min(1.0, agitation + delta / 46)
+                    agitation = min(1.0, agitation + delta / agitationRadians)
                     if Int(before * 20) != Int(revealProgress * 20) {
                         // Liquid, not paper: the tray answers with a slosh.
                         SoundEngine.shared.play(.slosh, volume: 0.6)
@@ -572,11 +612,11 @@ struct LabView: View {
             return
         }
         scanSweep = false
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + Choreo.t(0.15)) {
             scanSweep = true
             SoundEngine.shared.play(.kachunk, volume: 0.4)
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + Choreo.t(1.0)) {
             scanIndex += 1
             scanNext()
         }

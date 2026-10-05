@@ -59,8 +59,12 @@ struct LedgerView: View {
                     .padding(10)
                     .background(ink.opacity(0.08), in: Circle())
             }
+            .accessibilityLabel("Close the ledger")
+            .accessibilityIdentifier("ledger.close")
             .padding(14)
         }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("ledger.root")
         .preferredColorScheme(.light)
     }
 
@@ -76,6 +80,7 @@ struct LedgerView: View {
                 .kerning(2.4)
                 .foregroundStyle(ink.opacity(0.55))
             Text("\(ledger.earnedCount) of \(Achievement.catalog.count) entries filed")
+                .accessibilityIdentifier("ledger.count")
                 .font(Theme.edge(11))
                 .padding(.top, 4)
             if let opened = ledger.stats.opened {
@@ -168,6 +173,9 @@ struct LedgerView: View {
                 .frame(height: 0.6)
                 .foregroundStyle(rule.opacity(0.35))
         }
+        .accessibilityElement(children: .combine)
+        .accessibilityValue(earned ? "stamped" : "pencil")
+        .accessibilityIdentifier("ledger.entry.\(entry.id)")
     }
 
     private var colophon: some View {
@@ -258,7 +266,7 @@ struct LedgerStampCard: View {
                     .transition(.move(edge: .top).combined(with: .opacity))
                     .onAppear {
                         Haptics.detent()
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 4.5) {
+                        DispatchQueue.main.asyncAfter(deadline: .now() + Self.dwell) {
                             if ledger.freshStamp?.id == entry.id { retire() }
                         }
                     }
@@ -267,6 +275,15 @@ struct LedgerStampCard: View {
         }
         .animation(.spring(duration: 0.55), value: ledger.freshStamp?.id)
         .allowsHitTesting(ledger.freshStamp != nil)
+    }
+
+    /// How long a card stays before retiring on its own. The UI tests get
+    /// longer to find (and tap) it on a busy simulator.
+    private static var dwell: TimeInterval {
+        #if DEBUG
+        if UITestMode.isOn { return 15 }
+        #endif
+        return 4.5
     }
 
     private func retire() {
@@ -311,5 +328,8 @@ struct LedgerStampCard: View {
         .shadow(color: .black.opacity(0.5), radius: 12, y: 6)
         .rotationEffect(.degrees(-0.7))
         .onTapGesture { retire() }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityIdentifier("ledgerStamp.card")
     }
 }

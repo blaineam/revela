@@ -57,6 +57,9 @@ struct KitchenView: View {
         }
         .background(Theme.darkroom)
         .ignoresSafeArea()
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("studio.root")
+        .accessibilityValue(floor == .fridge ? "fridge" : "shelf")
         .onAppear { floor = initialFloor }
         .overlay(alignment: .topTrailing) {
             // Film's loaded — the camera is one tap away. It hangs on the
@@ -79,6 +82,7 @@ struct KitchenView: View {
                     .background(Theme.amber, in: Capsule())
                     .shadow(color: .black.opacity(0.4), radius: 4, y: 2)
                 }
+                .accessibilityIdentifier("studio.cameraButton")
                 .padding(.trailing, 16)
                 .padding(.top, 54)
             }
@@ -225,6 +229,7 @@ private struct RoomBackground: View {
 private struct FloorHint: View {
     let label: String
     let up: Bool
+    var identifier = ""
     let action: () -> Void
     @State private var bob = false
 
@@ -252,6 +257,7 @@ private struct FloorHint: View {
             }
         }
         .accessibilityLabel(label)
+        .accessibilityIdentifier(identifier)
     }
 }
 
@@ -372,6 +378,8 @@ private struct FridgeFloor: View {
                     .position(x: geo.size.width / 2, y: floorTop + (geo.size.height - floorTop) * 0.55)
             }
         }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("studio.labEnd")
     }
 
     private var fridgeEnd: some View {
@@ -405,6 +413,7 @@ private struct FridgeFloor: View {
                     NeonLabSign(pointsLeft: true) {
                         withAnimation(.spring(duration: 0.6)) { hallIndex = 0 }
                     }
+                    .accessibilityIdentifier("studio.labSign")
                     .scaleEffect(0.82)
                     .position(x: geo.size.width * 0.13, y: 80)
                 }
@@ -416,6 +425,10 @@ private struct FridgeFloor: View {
                         SoundEngine.shared.play(.photoFlip, volume: 0.4)
                         showCalendar = true
                     }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("Calendar")
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityIdentifier("fridge.calendarPad")
                     .position(x: geo.size.width * 0.46, y: wall.y(0.18, 165))
                 Group {
                     if let wall = wallPhoto {
@@ -423,6 +436,10 @@ private struct FridgeFloor: View {
                             PickupRouter.shared.selection = MagnetSelection(
                                 roll: wall.roll, frame: wall.frame, framed: true)
                         }
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel("Framed photo")
+                        .accessibilityAddTraits(.isButton)
+                        .accessibilityIdentifier("fridge.wallPhoto.0")
                     } else {
                         FramedMiniPrint()
                     }
@@ -433,6 +450,10 @@ private struct FridgeFloor: View {
                         PickupRouter.shared.selection = MagnetSelection(
                             roll: second.roll, frame: second.frame, framed: true)
                     }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("Framed photo")
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityIdentifier("fridge.wallPhoto.1")
                     .rotationEffect(.degrees(-2))
                     .position(x: geo.size.width * 0.63, y: wall.y(0.115, 260))
                 }
@@ -452,7 +473,8 @@ private struct FridgeFloor: View {
 
             VStack(spacing: 12) {
                 if hasShelfItems {
-                    FloorHint(label: "SWIPE UP · THE SHELF", up: true, action: onNavigateUp)
+                    FloorHint(label: "SWIPE UP · THE SHELF", up: true, identifier: "studio.hint.shelf",
+                              action: onNavigateUp)
                         .padding(.top, 62)
                 } else {
                     Color.clear.frame(height: 30).padding(.top, 62)
@@ -487,6 +509,8 @@ private struct FridgeFloor: View {
             }
 
         }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("studio.fridgeEnd")
         .sheet(isPresented: $showCalendar) { MonthCalendarView().environmentObject(store) }
         .onAppear {
             household.syncWithProgress(developedRolls: developedRolls)
@@ -757,12 +781,12 @@ struct LabDoor: View {
             SoundEngine.shared.play(.fridgeOpen, volume: 0.5)
             withAnimation(.easeOut(duration: 0.5)) { swing = -88 }
             // …then you step through the doorway into the red.
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) {
+            DispatchQueue.main.asyncAfter(deadline: .now() + Choreo.t(0.45)) {
                 withAnimation(.easeIn(duration: 0.55)) { zoomed = true }
             }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
+            DispatchQueue.main.asyncAfter(deadline: .now() + Choreo.t(1.0)) {
                 LabRouter.shared.open()
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+                DispatchQueue.main.asyncAfter(deadline: .now() + Choreo.t(0.6)) {
                     entering = false
                     zoomed = false
                     swing = -26
@@ -774,7 +798,10 @@ struct LabDoor: View {
                 flicker = true
             }
         }
+        .accessibilityElement(children: .ignore)
         .accessibilityLabel("The Lab — enter the darkroom")
+        .accessibilityAddTraits(.isButton)
+        .accessibilityIdentifier("lab.door")
     }
 }
 
@@ -946,6 +973,7 @@ private struct FridgeBody: View {
                     SoundEngine.shared.play(.bookOpen, volume: 0.8)
                     onManual()
                 }
+                .accessibilityIdentifier("fridge.manual")
                 .position(x: geo.size.width * 0.62, y: -9)
                 door(size: geo.size)
             }
@@ -1027,6 +1055,10 @@ private struct FridgeBody: View {
                                             Haptics.detent()
                                             selected = stock
                                         }
+                                        .accessibilityElement(children: .ignore)
+                                        .accessibilityLabel(stock.name)
+                                        .accessibilityAddTraits(.isButton)
+                                        .accessibilityIdentifier("fridge.stock.\(stock.id)")
                                 }
                             }
                             .padding(.bottom, 15)
@@ -1054,6 +1086,9 @@ private struct FridgeBody: View {
         .shadow(color: .black.opacity(doorOpen ? 0.55 : 0.10),
                 radius: doorOpen ? 18 : 2, x: doorOpen ? 26 : 1, y: doorOpen ? 6 : 2)
         .highPriorityGesture(doorDrag(size: size))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("fridge.door")
+        .accessibilityValue(doorOpen ? "open" : "closed")
     }
 
     private func toggleDoor() {
@@ -1199,6 +1234,10 @@ private struct FridgeBody: View {
                                 Haptics.detent()
                                 PickupRouter.shared.selection = MagnetSelection(roll: item.roll, frame: item.frame)
                             }
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityLabel("Photo on the fridge")
+                            .accessibilityAddTraits(.isButton)
+                            .accessibilityIdentifier("fridge.magnet.\(i)")
                     }
                 }
             }
@@ -1656,12 +1695,13 @@ struct StockDetailView: View {
                             .foregroundStyle(.white)
                             .shadow(color: .black.opacity(0.6), radius: 3, y: 1)
                             .padding(14)
+                            .accessibilityIdentifier("stock.name")
                     }
 
                 HStack(spacing: 10) {
-                    tag(stock.year)
-                    tag("ISO \(stock.iso)")
-                    tag(kindLabel)
+                    tag(stock.year).accessibilityIdentifier("stock.tag.year")
+                    tag("ISO \(stock.iso)").accessibilityIdentifier("stock.tag.iso")
+                    tag(kindLabel).accessibilityIdentifier("stock.tag.kind")
                 }
 
                 Text(stock.blurb)
@@ -1682,12 +1722,15 @@ struct StockDetailView: View {
                             .multilineTextAlignment(.center)
                     }
                     .padding(.vertical, 12)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("stock.occupied")
                 } else {
                     Picker("Mode", selection: $loadMode) {
                         Text("Photos").tag(LoadMode.photos)
                         Text("Motion reel").tag(LoadMode.reel)
                     }
                     .pickerStyle(.segmented)
+                    .accessibilityIdentifier("stock.mode")
                     if isReelStock {
                         VStack(alignment: .leading, spacing: 6) {
                             Text("Reel length — hold the shutter to film until it runs out")
@@ -1699,6 +1742,7 @@ struct StockDetailView: View {
                                 Text("3 min").tag(180.0)
                             }
                             .pickerStyle(.segmented)
+                            .accessibilityIdentifier("stock.reelLength")
                         }
                     } else {
                         Picker("Exposures", selection: $capacity) {
@@ -1707,6 +1751,7 @@ struct StockDetailView: View {
                             Text("36").tag(36)
                         }
                         .pickerStyle(.segmented)
+                        .accessibilityIdentifier("stock.exposures")
                     }
 
                     Toggle(isOn: $honest) {
@@ -1720,6 +1765,7 @@ struct StockDetailView: View {
                         }
                     }
                     .tint(Theme.stopBath)
+                    .accessibilityIdentifier("stock.honest")
 
                     if honest {
                         Picker("Service", selection: $service) {
@@ -1728,6 +1774,7 @@ struct StockDetailView: View {
                             }
                         }
                         .pickerStyle(.segmented)
+                        .accessibilityIdentifier("stock.service")
                     }
 
                     VStack(alignment: .leading, spacing: 6) {
@@ -1740,6 +1787,7 @@ struct StockDetailView: View {
                             }
                         }
                         .pickerStyle(.segmented)
+                        .accessibilityIdentifier("stock.sound")
                     }
 
                     if swappingUnshot {
@@ -1747,6 +1795,7 @@ struct StockDetailView: View {
                             .font(Theme.edge(11))
                             .foregroundStyle(Theme.silver)
                             .multilineTextAlignment(.center)
+                            .accessibilityIdentifier("stock.swapNote")
                     }
                     Button {
                         loading = true
@@ -1760,11 +1809,13 @@ struct StockDetailView: View {
                             .padding(.vertical, 14)
                             .background(Theme.amber, in: Capsule())
                     }
+                    .accessibilityIdentifier("stock.load")
                     .padding(.top, 4)
                 }
             }
             .padding(22)
         }
+        .accessibilityIdentifier("stock.detail")
     }
 
     private var kindLabel: String {
@@ -1824,6 +1875,7 @@ private struct LoadRitualView: View {
                         .padding(.vertical, 8)
                         .background(.black.opacity(0.35), in: Capsule())
                         .contentTransition(.opacity)
+                        .accessibilityIdentifier("ritual.load.caption")
                         .padding(.bottom, 30)
                 }
             }
@@ -1940,7 +1992,7 @@ private struct LoadRitualView: View {
     }
 
     private func after(_ delay: TimeInterval, _ work: @escaping () -> Void) {
-        DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + Choreo.t(delay)) {
             withAnimation { work() }
         }
     }
@@ -2323,15 +2375,19 @@ private struct ShelfFloor: View {
                         .foregroundStyle(Theme.silver)
                         .offset(y: -30)
                         .allowsHitTesting(false)
+                        .accessibilityIdentifier("shelf.empty")
                 }
             }
 
             VStack {
                 Spacer()
-                FloorHint(label: "SWIPE DOWN · THE FRIDGE", up: false, action: onNavigateDown)
+                FloorHint(label: "SWIPE DOWN · THE FRIDGE", up: false, identifier: "studio.hint.fridge",
+                          action: onNavigateDown)
                     .padding(.bottom, 38)
             }
         }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("shelf.root")
         .onAppear { dealSlots() }
         .onChange(of: shelfRolls.count) { _, _ in dealSlots() }
         .overlay {
@@ -2367,7 +2423,7 @@ private struct ShelfFloor: View {
         .fullScreenCover(item: $revealRoll) { roll in
             EnvelopeRevealView(roll: roll) {
                 store.markOpened(roll)
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                DispatchQueue.main.asyncAfter(deadline: .now() + Choreo.t(0.3)) {
                     openRoll = roll
                 }
             }
@@ -2464,12 +2520,14 @@ private struct ShelfFloorPage: View {
                     .font(Theme.display(22))
                     .foregroundStyle(Theme.paper)
                     .padding(.top, 2)
+                    .accessibilityIdentifier("shelf.title")
 
                 if count > 1 {
                     Text("corridor \(index + 1) of \(count) · swipe sideways")
                         .font(Theme.edge(9))
                         .foregroundStyle(Theme.silver.opacity(0.6))
                         .padding(.top, 2)
+                        .accessibilityIdentifier("shelf.corridor")
                 }
 
                 VStack(spacing: 0) {
@@ -2564,6 +2622,10 @@ private struct ShelfFloorPage: View {
                 }
         case .radio:
             RadioKnickknack()
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Radio")
+                .accessibilityAddTraits(.isButton)
+                .accessibilityIdentifier("shelf.radio")
         case .decor(let kind, _):
             switch kind {
             case .mugBlue: MugKnickknack()
@@ -2895,6 +2957,22 @@ struct ShelfItemView: View {
         }
         .animation(.spring(duration: 0.5, bounce: 0.3), value: roll.status)
         .animation(.spring(duration: 0.5, bounce: 0.3), value: roll.opened)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(roll.stock.name)
+        .accessibilityValue(accessibilityState(roll))
+        .accessibilityAddTraits(.isButton)
+        .accessibilityIdentifier("shelf.roll.\(roll.stockID)")
+    }
+
+    /// box · envelope · atLab · developing — what this shelf slot holds.
+    private func accessibilityState(_ roll: Roll) -> String {
+        switch roll.status {
+        case .developed: return roll.opened ? "box" : "envelope"
+        case .atLab(let ready):
+            return store.developingRollIDs.contains(roll.id) || Date() >= ready
+                ? "developing" : "atLab"
+        case .loaded: return "loaded"
+        }
     }
 
     private var readyEnvelope: some View {

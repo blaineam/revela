@@ -26,7 +26,18 @@ enum ScreenshotStage {
     /// Build the demo shelf: a box of prints, an arrived envelope, a roll
     /// still at the lab — all developed from the bundled demo frame.
     static func seed(into store: RollStore) {
+        // The UI tests bring their own fixtures (and the demo shelf is one).
+        if UITestMode.isOn {
+            UITestMode.seed(into: store)
+            return
+        }
         guard isDemo else { return }
+        seedDemo(into: store)
+    }
+
+    /// The demo shelf itself — the screenshot pipeline's, and the UI
+    /// tests' `demo` fixture.
+    static func seedDemo(into store: RollStore) {
         UserDefaults.standard.set(true, forKey: "labUnlockedOnce")
         RadioState.shared.isOn = false
 
@@ -124,7 +135,7 @@ enum ScreenshotStage {
     /// A tiny portrait movie — a slow Ken Burns drift over a bundled print —
     /// written synchronously so the file exists before the first frame
     /// renders. Demo-only; a couple of seconds at 720p is instant.
-    private static func synthesizeDemoMovie(to url: URL) {
+    static func synthesizeDemoMovie(to url: URL) {
         guard !FileManager.default.fileExists(atPath: url.path),
               let source = UIImage(named: "DemoPrint0")?.cgImage else { return }
         let size = CGSize(width: 720, height: 1280)

@@ -51,7 +51,17 @@ final class SoundEngine {
     /// Warm the pools early so the first shutter isn't late.
     func prepare() {}
 
+    /// The UI tests run silent.
+    private var muted: Bool {
+        #if DEBUG
+        return UITestMode.isOn
+        #else
+        return false
+        #endif
+    }
+
     func play(_ sound: Sound, volume: Float = 1.0, after delay: TimeInterval = 0) {
+        if muted { return }
         queue.asyncAfter(deadline: .now() + delay) { [self] in
             guard let pool = pools[sound] else { return }
             let player = pool.first { !$0.isPlaying } ?? pool.first
@@ -67,6 +77,7 @@ final class SoundEngine {
     /// The rewind lasts as long as the roll deserves: the nearest asset is
     /// rate-shifted so twelve frames crank longer than three.
     func playRewind(frames: Int) {
+        if muted { return }
         let target = Self.rewindDuration(frames: frames)
         let sound: Sound = frames < 8 ? .rewindShort : frames < 20 ? .rewindMed : .rewindLong
         queue.async { [self] in
@@ -86,6 +97,7 @@ final class SoundEngine {
     }
 
     func startLoop(_ sound: Sound, volume: Float = 1.0) {
+        if muted { return }
         queue.async { [self] in
             if loopers[sound] == nil,
                let url = Bundle.main.url(forResource: sound.rawValue, withExtension: "wav"),

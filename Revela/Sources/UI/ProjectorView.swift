@@ -96,6 +96,8 @@ struct ProjectorView: View {
                 }
             }
         }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("projector.root")
         .statusBarHidden()
         .sheet(isPresented: $showLibraryPicker) {
             LibraryPicker { picked in
@@ -114,11 +116,11 @@ struct ProjectorView: View {
             rollSlideCount = roll.frames.count
             show(index: 0, chunk: false)
             // Settle in: the lamp dims, then the projector clatters to life.
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+            DispatchQueue.main.asyncAfter(deadline: .now() + Choreo.t(0.5)) {
                 guard !left else { return }
                 withAnimation { lightsDimmed = true }
             }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
+            DispatchQueue.main.asyncAfter(deadline: .now() + Choreo.t(1.2)) {
                 guard !left else { return }
                 withAnimation { projectorOn = true }
                 SoundEngine.shared.play(.kachunk)
@@ -162,6 +164,7 @@ struct ProjectorView: View {
                 Text("PUT THE SHOW ON THE TV")
                     .font(Theme.edge(13))
                     .foregroundStyle(Theme.amber)
+                    .accessibilityIdentifier("projector.mirrorHelp")
                 VStack(alignment: .leading, spacing: 14) {
                     Label("Swipe down from the top-right corner",
                           systemImage: "arrow.down.right.circle")
@@ -192,6 +195,7 @@ struct ProjectorView: View {
                         .padding(.vertical, 10)
                         .background(Theme.amber, in: Capsule())
                 }
+                .accessibilityIdentifier("projector.mirrorHelp.close")
             }
             .padding(28)
             .background(Color(red: 0.13, green: 0.10, blue: 0.08),
@@ -264,6 +268,8 @@ struct ProjectorView: View {
                     .padding(10)
                     .background(.white.opacity(0.08), in: Circle())
             }
+            .accessibilityLabel("Close the projector")
+            .accessibilityIdentifier("projector.close")
             // Anything from the library goes in the carousel too — the
             // projector doesn't care where a picture was developed.
             Button {
@@ -277,11 +283,13 @@ struct ProjectorView: View {
                     .background(.white.opacity(0.08), in: Circle())
             }
             .accessibilityLabel("Load photos or videos from your library")
+            .accessibilityIdentifier("projector.library")
             Spacer()
             Text("\(index + 1) / \(reel.count)")
                 .font(Theme.edge(12))
                 .foregroundStyle(Theme.silver.opacity(0.7))
                 .contentTransition(.numericText())
+                .accessibilityIdentifier("projector.counter")
             Spacer()
             // Put it on the TV — the honest way
             Button {
@@ -295,6 +303,7 @@ struct ProjectorView: View {
                     .background(.white.opacity(0.08), in: Circle())
             }
             .accessibilityLabel("Put the show on your TV")
+            .accessibilityIdentifier("projector.tv")
             Button {
                 autoAdvance.toggle()
                 Haptics.detent()
@@ -306,6 +315,9 @@ struct ProjectorView: View {
                     .padding(10)
                     .background(.white.opacity(0.08), in: Circle())
             }
+            .accessibilityLabel(autoAdvance ? "Pause the slides" : "Play the slides")
+            .accessibilityValue(autoAdvance ? "on" : "off")
+            .accessibilityIdentifier("projector.autoAdvance")
         }
         .padding(.horizontal, 18)
         .padding(.vertical, 10)
@@ -348,7 +360,7 @@ struct ProjectorView: View {
         SoundEngine.shared.play(.kachunk)
         Haptics.advance()
         withAnimation(.linear(duration: 0.12)) { lampDip = true }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.22) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + Choreo.t(0.22)) {
             show(index: next, chunk: false)
             withAnimation(.linear(duration: 0.15)) { lampDip = false }
         }
@@ -404,10 +416,19 @@ struct ProjectorView: View {
         }
     }
 
+    /// How long each slide holds before the projector advances itself.
+    private static var slideSeconds: TimeInterval {
+        #if DEBUG
+        // The UI tests step the slides themselves — never under their feet.
+        if UITestMode.isOn { return 600 }
+        #endif
+        return 7
+    }
+
     private func scheduleAuto() {
         timer?.invalidate()
         guard autoAdvance else { return }
-        timer = Timer.scheduledTimer(withTimeInterval: 7, repeats: true) { _ in
+        timer = Timer.scheduledTimer(withTimeInterval: Self.slideSeconds, repeats: true) { _ in
             DispatchQueue.main.async {
                 // Let a movie scene finish its own show
                 if let slide = reel[safe: index], slide.isVideo { return }

@@ -46,6 +46,7 @@ struct ManualView: View {
                                 .font(Theme.display(14))
                         }
                         .tint(Theme.stopBath)
+                        .accessibilityIdentifier("manual.autoReload")
                         .onChange(of: autoReload) { _, on in
                             RollStore.autoReloadEnabled = on
                             if on { store.autoReloadIfWanted() }
@@ -61,6 +62,7 @@ struct ManualView: View {
                         Toggle(isOn: $saveToPhotos) {
                             Text("Deliver prints to the Photos library")
                         }
+                        .accessibilityIdentifier("manual.saveToPhotos")
                         .onChange(of: saveToPhotos) { _, on in
                             PhotoArchive.saveToPhotosEnabled = on
                         }
@@ -86,6 +88,7 @@ struct ManualView: View {
                         }
                         .buttonStyle(.bordered)
                         .tint(ink)
+                        .accessibilityIdentifier("manual.restore")
                         if !restoreStatus.isEmpty {
                             Text(restoreStatus)
                                 .font(.system(size: 11))
@@ -103,12 +106,14 @@ struct ManualView: View {
                                 .font(Theme.display(14))
                         }
                         .tint(Theme.stopBath)
+                        .accessibilityIdentifier("manual.dogs")
 
                         Toggle(isOn: $household.catsEnabled) {
                             Text("Cats on the shelves")
                                 .font(Theme.display(14))
                         }
                         .tint(Theme.stopBath)
+                        .accessibilityIdentifier("manual.cats")
 
                         if !household.ownedDogs.isEmpty || !household.ownedCats.isEmpty {
                             VStack(alignment: .leading, spacing: 4) {
@@ -158,6 +163,7 @@ struct ManualView: View {
                         }
                         .buttonStyle(.bordered)
                         .tint(ink)
+                        .accessibilityIdentifier("manual.ledger")
                         Text("The ledger is written and read on this device only. There is no account behind it, nothing is uploaded, and no other person or company is ever told what it says.")
                             .font(.system(size: 12))
                             .foregroundStyle(ink.opacity(0.65))
@@ -208,8 +214,12 @@ struct ManualView: View {
                     .padding(10)
                     .background(ink.opacity(0.08), in: Circle())
             }
+            .accessibilityLabel("Close the manual")
+            .accessibilityIdentifier("manual.close")
             .padding(14)
         }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("manual.root")
         .sheet(isPresented: $showLedger) { LedgerView() }
         .preferredColorScheme(.light)
     }
