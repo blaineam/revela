@@ -23,7 +23,7 @@ struct CameraView: View {
             finderSection
             controlSection
         }
-        .background(Leatherette().ignoresSafeArea())
+        .background(Leatherette().ignoresSafeArea().bleedSideInsets())
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("camera.root")
 
@@ -149,7 +149,8 @@ struct CameraView: View {
                 .overlay(alignment: .bottom) {
                     Rectangle().fill(.black.opacity(0.45)).frame(height: 1.5)
                 }
-                .ignoresSafeArea(edges: .top)
+                .ignoresSafeArea(.container, edges: [.top, .horizontal])
+                .bleedSideInsets()
         )
     }
 

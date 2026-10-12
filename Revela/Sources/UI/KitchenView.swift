@@ -222,6 +222,9 @@ private struct RoomBackground: View {
             }
         }
         .ignoresSafeArea()
+        // Paged TabViews hand pages a safe-area-wide frame; overscan so the
+        // wall/floor reach the glass past the Duo's status column.
+        .bleedSideInsets()
     }
 }
 
@@ -2513,6 +2516,7 @@ private struct ShelfFloorPage: View {
 
             VStack(spacing: 0) {
                 StringLights()
+                    .bleedSideInsets()
                     .padding(.top, 54)
                     .parallax(4)
 
@@ -2545,6 +2549,7 @@ private struct ShelfFloorPage: View {
                         .padding(.bottom, -14)
                         .zIndex(1)
                         WoodPlank()
+                            .bleedTrailingPastPadding(14)
                     }
                     Spacer(minLength: 0)
                 }

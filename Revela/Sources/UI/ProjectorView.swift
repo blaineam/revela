@@ -73,6 +73,7 @@ struct ProjectorView: View {
                 CouchSilhouette()
                     .frame(height: 110)
                     .frame(maxWidth: .infinity)
+                    .bleedSideInsets()
                     .position(x: geo.size.width / 2, y: geo.size.height - 30)
                     .allowsHitTesting(false)
 

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+Scenery now bleeds to the glass on iPhone Duo and landscape: the kitchen walls and floors, shelf planks and string lights, the lab's bench and print wire, the theater couch, and the camera's top plate no longer stop short of the trailing safe-area column the OS uses for its clock and Wi-Fi ring. Controls and text stay inside the safe area; portrait layouts are unchanged.
+
 ## 1.1.2 — 2026-10-05
 
 Roll data safety: Revela no longer overwrites the rolls file when it can't be read. Unreadable rolls are preserved and carried through subsequent saves instead of being dropped.

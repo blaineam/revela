@@ -21,6 +21,41 @@ enum Theme {
     }
 }
 
+/// The window's physical side insets. On iPhone Duo (both panels) the OS
+/// draws its clock + Wi-Fi ring down the trailing edge and reports that
+/// column as a trailing safe-area inset; landscape notch phones report
+/// theirs the same way. Scenery laid out from a safe-area-sized geometry
+/// (paged TabViews, GeometryReaders that don't ignore the safe area)
+/// stops short of the glass, leaving a black strip. Scenery uses these to
+/// overscan to the physical edge; controls and text never do. Both are 0 on
+/// portrait iPhone/iPad, so those layouts are unchanged.
+enum WindowInsets {
+    private static var window: UIWindow? {
+        UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .flatMap(\.windows)
+            .first(where: \.isKeyWindow)
+    }
+    static var leading: CGFloat { window?.safeAreaInsets.left ?? 0 }
+    static var trailing: CGFloat { window?.safeAreaInsets.right ?? 0 }
+}
+
+extension View {
+    /// Lets scenery (walls, floors, benches, wires) run out to both
+    /// physical side edges. Never use on controls or text.
+    func bleedSideInsets() -> some View {
+        padding(.leading, -WindowInsets.leading)
+            .padding(.trailing, -WindowInsets.trailing)
+    }
+
+    /// Like `bleedSideInsets`, for a piece already inset by `base` points
+    /// of ordinary padding (e.g. a shelf plank in a padded column): bleeds
+    /// all the way to the glass only when a side inset exists.
+    func bleedTrailingPastPadding(_ base: CGFloat) -> some View {
+        padding(.trailing, WindowInsets.trailing > 0 ? -(base + WindowInsets.trailing) : 0)
+    }
+}
+
 import CoreHaptics
 
 /// The taptic voice of the hardware: transients for clicks and detents,

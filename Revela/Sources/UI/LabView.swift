@@ -225,6 +225,7 @@ struct LabView: View {
                     bench(size: geo.size)
                 }
                 .ignoresSafeArea(edges: .bottom)
+                .bleedSideInsets()
 
                 // ---- Stage content, in its own band above the bench ----
                 VStack {
@@ -499,9 +500,9 @@ struct LabView: View {
 
         return ZStack {
             Path { p in
-                p.move(to: CGPoint(x: 0, y: size.height * 0.235))
+                p.move(to: CGPoint(x: -WindowInsets.leading, y: size.height * 0.235))
                 for a in anchors { p.addLine(to: a) }
-                p.addLine(to: CGPoint(x: size.width, y: size.height * 0.235))
+                p.addLine(to: CGPoint(x: size.width + WindowInsets.trailing, y: size.height * 0.235))
             }
             .stroke(Color(white: 0.32), lineWidth: 1.6)
             .allowsHitTesting(false)   // the wire itself is scenery…
