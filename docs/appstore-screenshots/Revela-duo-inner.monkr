@@ -1,0 +1,56 @@
+{
+ "version": 3,
+ "background": {
+  "type": "gradient",
+  "solidColor": "#1a0f0a",
+  "gradientCss": "linear-gradient(165deg, #2e1c10 0%, #1c110a 48%, #0e0805 100%)",
+  "gradientName": "Darkroom Amber",
+  "imageUrl": null
+ },
+ "canvasSize": {
+  "width": 2853,
+  "height": 2007,
+  "presetName": "iPhone Duo inner"
+ },
+ "padding": 0,
+ "exportConfig": {
+  "scale": 1,
+  "format": "png"
+ },
+ "textOverlay": {
+  "enabled": false
+ },
+ "textBlocks": [],
+ "sceneObjects": [
+  {
+   "id": "obj-1",
+   "deviceId": "iphone-duo-inner-open",
+   "deviceColorId": "night-sky",
+   "screenshotUrl": null,
+   "screenshotFile": null,
+   "extraScreenshots": [],
+   "x": 50,
+   "y": 50,
+   "scale": 3.2,
+   "rotation": 90,
+   "tiltX": 0,
+   "tiltY": 0,
+   "shadow": {
+    "enabled": true,
+    "color": "rgba(0,0,0,0.4)",
+    "blur": 60,
+    "spread": 0,
+    "offsetX": 0,
+    "offsetY": 0
+   },
+   "frameStyle": "default",
+   "borderRadius": 16,
+   "glow": {
+    "enabled": false,
+    "color": "rgba(255,255,255,0.6)",
+    "blur": 20,
+    "spread": 2
+   }
+  }
+ ]
+}
