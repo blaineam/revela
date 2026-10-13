@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+Kitchen: the fridge and both plants now stand on the floor line at every canvas size (phone, iPad, iPhone Duo open and folded) instead of floating on the wall; the wall decor hangs relative to the fridge's real position.
+
+Camera: on wide canvases (iPhone Duo opened, iPad, phone held sideways) the shutter, flash, studio button, status and film-stock badge move to a column on the trailing edge, inside the trailing safe area, with the finder filling the leading side. Portrait phones keep the bottom control bar.
+
 Scenery now bleeds to the glass on iPhone Duo and landscape: the kitchen walls and floors, shelf planks and string lights, the lab's bench and print wire, the theater couch, and the camera's top plate no longer stop short of the trailing safe-area column the OS uses for its clock and Wi-Fi ring. Controls and text stay inside the safe area; portrait layouts are unchanged.
 
 ## 1.1.2 — 2026-10-05

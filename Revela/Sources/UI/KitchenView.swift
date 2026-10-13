@@ -105,6 +105,24 @@ struct KitchenView: View {
 
 // MARK: - The room
 
+/// The one source of truth for where the floor line is. Everything that
+/// stands in the room (fridge, plants) rests at `standingBottom`, derived
+/// from the same fraction RoomBackground paints the floor with, so objects
+/// sit on the floor at any canvas size or aspect.
+enum RoomFloor {
+    /// Floor line as a fraction of the (full-height) canvas.
+    static let fraction: CGFloat = 0.78
+    /// Furniture feet sink a touch past the line (it stands on boards, not the seam).
+    static let footSink: CGFloat = 6
+    /// Space reserved at the top for the SWIPE UP hint.
+    static let hintClearance: CGFloat = 150
+
+    static func floorTop(canvasHeight: CGFloat) -> CGFloat { canvasHeight * fraction }
+    static func standingBottom(canvasHeight: CGFloat) -> CGFloat {
+        floorTop(canvasHeight: canvasHeight) + footSink
+    }
+}
+
 /// Warm plaster wall, baseboard, and worn wood floor — somebody lives here.
 private struct RoomBackground: View {
     var lampGlow: Bool = true
@@ -112,7 +130,7 @@ private struct RoomBackground: View {
 
     var body: some View {
         GeometryReader { geo in
-            let floorTop = geo.size.height * 0.78
+            let floorTop = RoomFloor.floorTop(canvasHeight: geo.size.height)
             ZStack(alignment: .top) {
                 // Plaster wall with a soft lamp pool
                 LinearGradient(colors: [Color(red: 0.19, green: 0.15, blue: 0.115),
@@ -357,7 +375,7 @@ private struct FridgeFloor: View {
     /// The end of the hall with the darkroom door — nothing else near it.
     private var labEnd: some View {
         GeometryReader { geo in
-            let floorTop = geo.size.height * 0.78
+            let floorTop = RoomFloor.floorTop(canvasHeight: geo.size.height)
             let doorScale = min(1.9, geo.size.height / 480)
             let doorHeight = 300.0 * doorScale
             ZStack {
@@ -408,7 +426,8 @@ private struct FridgeFloor: View {
             // whole band hangs relative to the FRIDGE, not the ceiling,
             // so the wall never reads as an empty void.
             GeometryReader { geo in
-                let wall = WallBand(size: geo.size)
+                let wall = WallBand(size: geo.size, topInset: geo.safeAreaInsets.top,
+                                    bottomInset: geo.safeAreaInsets.bottom)
                 if labUnlocked {
                     // The neon rides the same line as the SWIPE UP hint —
                     // both are wayfinding, and up there no knick-knack
@@ -484,10 +503,16 @@ private struct FridgeFloor: View {
                 }
 
                 Spacer(minLength: 8)
+            }
 
+            // Standing furniture: the fridge and both plants rest ON the
+            // floor line, whatever the canvas. This layer shares the room's
+            // full-height frame (vertical safe area ignored, exactly like
+            // RoomBackground), so floorTop is the same Y the floor is drawn at.
+            GeometryReader { geo in
+                let bottomY = RoomFloor.standingBottom(canvasHeight: geo.size.height)
                 HStack(alignment: .bottom, spacing: 12) {
                     FloraColumn(stage: growthStage, leading: true)
-                        .padding(.bottom, 4)
                         .parallax(13)
                     FridgeBody(doorAngle: $doorAngle, selected: $selected,
                                magnets: magnets, magnetSpots: magnetSpots,
@@ -498,7 +523,6 @@ private struct FridgeFloor: View {
                         .zIndex(2)   // the door always swings over the LEFT flora
                     .parallax(9)
                     FloraColumn(stage: growthStage, leading: false)
-                        .padding(.bottom, 4)
                         // Nudged toward the viewer's right so it never hides
                         // under the fridge; clipping at the screen edge is
                         // fine — plants live at the edges of rooms.
@@ -508,8 +532,11 @@ private struct FridgeFloor: View {
                 .padding(.horizontal, 12)
                 // The fridge stands back at the wall line; the dog's lane is
                 // the foreground strip below, clear of the door's swing.
-                .padding(.bottom, 156)
+                .frame(width: geo.size.width, alignment: .center)
+                .frame(height: max(0, bottomY - RoomFloor.hintClearance), alignment: .bottom)
+                .padding(.top, RoomFloor.hintClearance)
             }
+            .ignoresSafeArea(edges: .vertical)
 
         }
         .accessibilityElement(children: .contain)
@@ -3245,12 +3272,19 @@ struct ManualBooklet: View {
 /// fridge's SHRUNK height when a window gets short.
 private struct WallBand {
     let size: CGSize
+    /// Vertical safe-area insets of the wall's frame; the floor is drawn in
+    /// the full-height frame, so convert into this frame's coordinates.
+    var topInset: CGFloat = 0
+    var bottomInset: CGFloat = 0
+    var fridgeBottom: CGFloat {
+        RoomFloor.standingBottom(canvasHeight: size.height + topInset + bottomInset) - topInset
+    }
     var fridgeHeight: CGFloat {
         min(min(292, size.width - 48) / 0.62,     // width-limited
-            size.height - 300)                     // height-limited (short windows)
+            fridgeBottom - RoomFloor.hintClearance)  // height-limited (short windows)
     }
     var fridgeTop: CGFloat {
-        size.height - 156 - fridgeHeight
+        fridgeBottom - fridgeHeight
     }
     func y(_ frac: CGFloat, _ drop: CGFloat) -> CGFloat {
         // 164 keeps every knick-knack below the SWIPE UP · THE SHELF hint,

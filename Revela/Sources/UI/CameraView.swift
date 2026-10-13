@@ -18,10 +18,22 @@ struct CameraView: View {
     @State private var recordingStart: Date?
 
     var body: some View {
-        VStack(spacing: 0) {
-            topPlate
-            finderSection
-            controlSection
+        GeometryReader { geo in
+            if Self.controlsOnTrailingEdge(canvas: geo.size) {
+                VStack(spacing: 0) {
+                    topPlate
+                    HStack(spacing: 0) {
+                        finderSection.frame(maxWidth: .infinity)
+                        trailingControlColumn
+                    }
+                }
+            } else {
+                VStack(spacing: 0) {
+                    topPlate
+                    finderSection
+                    controlSection
+                }
+            }
         }
         .background(Leatherette().ignoresSafeArea().bleedSideInsets())
         .accessibilityElement(children: .contain)
@@ -50,6 +62,15 @@ struct CameraView: View {
         } message: {
             Text("\(roll.shotsLeft) unshot frames go to the lab unexposed. There's no undo — that's the covenant.")
         }
+    }
+
+    /// Wide canvases (the Duo opened, iPad, a phone held sideways) put the
+    /// shutter and its companions in a column on the trailing edge, under
+    /// the right thumb, and let the finder fill the leading side. Narrow
+    /// portrait canvases keep the bottom control bar.
+    static func controlsOnTrailingEdge(canvas: CGSize) -> Bool {
+        if canvas.width > canvas.height * 1.1 { return true }
+        return min(canvas.width, canvas.height) >= 600
     }
 
     // MARK: - Top plate
@@ -214,77 +235,114 @@ struct CameraView: View {
 
     // MARK: - Controls
 
-    private var controlSection: some View {
-        VStack(spacing: 10) {
-            ZStack {
-                shutterButton
-                    .opacity(advanceNeeded ? 0 : 1)
-                if advanceNeeded {
-                    WindLever {
-                        withAnimation(.snappy) { advanceNeeded = false }
-                    }
+    private var shutterZone: some View {
+        ZStack {
+            shutterButton
+                .opacity(advanceNeeded ? 0 : 1)
+            if advanceNeeded {
+                WindLever {
+                    withAnimation(.snappy) { advanceNeeded = false }
                 }
             }
-            .animation(.snappy, value: advanceNeeded)
+        }
+        .animation(.snappy, value: advanceNeeded)
+    }
+
+    private var studioButton: some View {
+        Button {
+            Haptics.detent()
+            lab.studioOpen = true
+        } label: {
+            VStack(spacing: 3) {
+                Image(systemName: "refrigerator")
+                    .font(.system(size: 20))
+                Text("STUDIO")
+                    .font(Theme.edge(8))
+            }
+            .foregroundStyle(Color(white: 0.55))
+            .tiltRotated()
+        }
+        .accessibilityIdentifier("camera.studio")
+    }
+
+    /// Flash for low-light film: off, auto, on.
+    private var flashButton: some View {
+        Button {
+            Haptics.detent()
+            switch camera.flashMode {
+            case .off: camera.flashMode = .auto
+            case .auto: camera.flashMode = .on
+            default: camera.flashMode = .off
+            }
+        } label: {
+            VStack(spacing: 3) {
+                Image(systemName: camera.flashMode == .off
+                      ? "bolt.slash"
+                      : camera.flashMode == .auto ? "bolt.badge.automatic" : "bolt.fill")
+                    .font(.system(size: 18))
+                Text(camera.flashMode == .off ? "FLASH"
+                     : camera.flashMode == .auto ? "AUTO" : "ON")
+                    .font(Theme.edge(8))
+            }
+            .foregroundStyle(camera.flashMode == .off
+                             ? Color(white: 0.55) : Theme.amber)
+            .tiltRotated()
+        }
+        .accessibilityIdentifier("camera.flash")
+    }
+
+    private var statusText: some View {
+        Text(statusLine)
+            .font(Theme.edge(9))
+            .foregroundStyle(Color(white: 0.42))
+            .multilineTextAlignment(.center)
+            .accessibilityIdentifier("camera.status")
+    }
+
+    /// The DX window lives with the controls — never over the finder.
+    private var stockBadge: some View {
+        Text(roll.stock.name.uppercased())
+            .font(Theme.edge(9))
+            .foregroundStyle(Theme.amber.opacity(0.9))
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            .padding(.horizontal, 7)
+            .padding(.vertical, 4)
+            .background(.black.opacity(0.5), in: Capsule())
+            .tiltRotated()
+            .frame(width: 84, height: 44)
+            .accessibilityIdentifier("camera.stock")
+    }
+
+    /// Wide layout: shutter at the thumb's height, indicators above and
+    /// below it, all inside the trailing safe area.
+    private var trailingControlColumn: some View {
+        VStack(spacing: 14) {
+            stockBadge
+            statusText
+            Spacer(minLength: 0)
+            shutterZone
+            Spacer(minLength: 0)
+            flashButton
+            studioButton
+        }
+        .frame(width: 124)
+        .padding(.vertical, 14)
+        .padding(.trailing, 8)
+    }
+
+    private var controlSection: some View {
+        VStack(spacing: 10) {
+            shutterZone
 
             HStack {
-                Button {
-                    Haptics.detent()
-                    lab.studioOpen = true
-                } label: {
-                    VStack(spacing: 3) {
-                        Image(systemName: "refrigerator")
-                            .font(.system(size: 20))
-                        Text("STUDIO")
-                            .font(Theme.edge(8))
-                    }
-                    .foregroundStyle(Color(white: 0.55))
-                    .tiltRotated()
-                }
-                .accessibilityIdentifier("camera.studio")
+                studioButton
                 Spacer()
-                // Flash for low-light film: off → auto → on
-                Button {
-                    Haptics.detent()
-                    switch camera.flashMode {
-                    case .off: camera.flashMode = .auto
-                    case .auto: camera.flashMode = .on
-                    default: camera.flashMode = .off
-                    }
-                } label: {
-                    VStack(spacing: 3) {
-                        Image(systemName: camera.flashMode == .off
-                              ? "bolt.slash"
-                              : camera.flashMode == .auto ? "bolt.badge.automatic" : "bolt.fill")
-                            .font(.system(size: 18))
-                        Text(camera.flashMode == .off ? "FLASH"
-                             : camera.flashMode == .auto ? "AUTO" : "ON")
-                            .font(Theme.edge(8))
-                    }
-                    .foregroundStyle(camera.flashMode == .off
-                                     ? Color(white: 0.55) : Theme.amber)
-                    .tiltRotated()
-                }
-                .accessibilityIdentifier("camera.flash")
+                flashButton
                 Spacer()
-                Text(statusLine)
-                    .font(Theme.edge(9))
-                    .foregroundStyle(Color(white: 0.42))
-                    .accessibilityIdentifier("camera.status")
+                statusText
                 Spacer()
-                // The DX window lives down here with the controls — never
-                // over the finder, in any orientation.
-                Text(roll.stock.name.uppercased())
-                    .font(Theme.edge(9))
-                    .foregroundStyle(Theme.amber.opacity(0.9))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                    .padding(.horizontal, 7)
-                    .padding(.vertical, 4)
-                    .background(.black.opacity(0.5), in: Capsule())
-                    .tiltRotated()
-                    .frame(width: 84, height: 44)
-                    .accessibilityIdentifier("camera.stock")
+                stockBadge
             }
             .padding(.horizontal, 26)
         }
