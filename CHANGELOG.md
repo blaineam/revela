@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Camera on wide canvases (iPad, Duo opened): the film-wind lever now runs along the bottom of the finder instead of being squeezed into the trailing column, so it is fully reachable.
+
 Camera on the folded iPhone Duo: the stock badge (two lines), status, flash and Studio now hang in the status stack's strip below the cutout, clock and Wi-Fi ring, flush to the trailing edge; the top plate clears the cutout; the shutter and wind lever ride lower; the finder grows into the freed width.
 
 Close/projector/camera buttons on the print stack, ledger, manual, prop showcase and studio no longer sit under the Duo's cutout or status block.

@@ -35,6 +35,18 @@ struct CameraView: View {
                         trailingControlColumn(withShutter: true, width: 124, top: 14, compactBadge: false)
                     }
                     .padding(.trailing, extra)
+                    .overlay(alignment: .bottom) {
+                        // The 230pt wind throw can't live in the slim column:
+                        // it rides along the bottom of the finder instead.
+                        if advanceNeeded {
+                            WindLever {
+                                withAnimation(.snappy) { advanceNeeded = false }
+                            }
+                            .padding(.bottom, 18)
+                            .transition(.opacity)
+                        }
+                    }
+                    .animation(.snappy, value: advanceNeeded)
                 } else {
                     // Phone-shaped (incl. the folded Duo): the group hangs in
                     // the strip the status stack occupies, BELOW it and flush
@@ -297,11 +309,13 @@ struct CameraView: View {
 
     // MARK: - Controls
 
-    private var shutterZone: some View {
+    private var shutterZone: some View { shutterZone(leverInline: true) }
+
+    private func shutterZone(leverInline: Bool) -> some View {
         ZStack {
             shutterButton
-                .opacity(advanceNeeded ? 0 : 1)
-            if advanceNeeded {
+                .opacity(advanceNeeded && leverInline ? 0 : 1)
+            if advanceNeeded && leverInline {
                 WindLever {
                     withAnimation(.snappy) { advanceNeeded = false }
                 }
@@ -391,7 +405,7 @@ struct CameraView: View {
             studioButton
             Spacer(minLength: 0)
             if withShutter {
-                shutterZone
+                shutterZone(leverInline: false)
                 Spacer(minLength: 0)
             }
         }
