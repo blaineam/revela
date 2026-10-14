@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+Kitchen wall decor (calendar, clock, framed photos) now hangs in clear wall space, never behind the fridge or plants: beside the plants on wide canvases, in a band above a slightly shorter fridge on narrow ones.
+
+Camera: on phone-shaped canvases, including the folded iPhone Duo, the flash, studio, status and film-stock indicators move to a slim trailing column so the finder grows; the shutter and wind lever stay at the bottom.
+
 Kitchen: the fridge and both plants now stand on the floor line at every canvas size (phone, iPad, iPhone Duo open and folded) instead of floating on the wall; the wall decor hangs relative to the fridge's real position.
 
 Camera: on wide canvases (iPhone Duo opened, iPad, phone held sideways) the shutter, flash, studio button, status and film-stock badge move to a column on the trailing edge, inside the trailing safe area, with the finder filling the leading side. Portrait phones keep the bottom control bar.

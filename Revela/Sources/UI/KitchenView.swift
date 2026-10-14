@@ -426,8 +426,14 @@ private struct FridgeFloor: View {
             // whole band hangs relative to the FRIDGE, not the ceiling,
             // so the wall never reads as an empty void.
             GeometryReader { geo in
-                let wall = WallBand(size: geo.size, topInset: geo.safeAreaInsets.top,
-                                    bottomInset: geo.safeAreaInsets.bottom)
+                let plan = WallDecorLayout(canvas: CGSize(
+                    width: geo.size.width,
+                    height: geo.size.height + geo.safeAreaInsets.top + geo.safeAreaInsets.bottom))
+                let dy = -geo.safeAreaInsets.top   // full-canvas Y to wall-frame Y
+                let clockPt = plan.wallPoint(.clock, dy: dy)
+                let calendarPt = plan.wallPoint(.calendar, dy: dy)
+                let photoAPt = plan.wallPoint(.photoA, dy: dy)
+                let photoBPt = plan.wallPoint(.photoB, dy: dy)
                 if labUnlocked {
                     // The neon rides the same line as the SWIPE UP hint —
                     // both are wayfinding, and up there no knick-knack
@@ -440,7 +446,8 @@ private struct FridgeFloor: View {
                     .position(x: geo.size.width * 0.13, y: 80)
                 }
                 WallClock()
-                    .position(x: geo.size.width * 0.84, y: wall.y(0.175, 175))
+                    .scaleEffect(plan.scale)
+                    .position(clockPt)
                 CalendarPad()
                     .onTapGesture {
                         Haptics.detent()
@@ -451,12 +458,13 @@ private struct FridgeFloor: View {
                     .accessibilityLabel("Calendar")
                     .accessibilityAddTraits(.isButton)
                     .accessibilityIdentifier("fridge.calendarPad")
-                    .position(x: geo.size.width * 0.46, y: wall.y(0.18, 165))
+                    .scaleEffect(plan.scale)
+                    .position(calendarPt)
                 Group {
-                    if let wall = wallPhoto {
-                        FramedUserPhoto(roll: wall.roll, frame: wall.frame, maxSide: 66) {
+                    if let wallShot = wallPhoto {
+                        FramedUserPhoto(roll: wallShot.roll, frame: wallShot.frame, maxSide: 66) {
                             PickupRouter.shared.selection = MagnetSelection(
-                                roll: wall.roll, frame: wall.frame, framed: true)
+                                roll: wallShot.roll, frame: wallShot.frame, framed: true)
                         }
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel("Framed photo")
@@ -466,7 +474,8 @@ private struct FridgeFloor: View {
                         FramedMiniPrint()
                     }
                 }
-                .position(x: geo.size.width * 0.30, y: wall.y(0.195, 155))
+                .scaleEffect(plan.scale)
+                .position(photoAPt)
                 if let second = wallPhoto2 {
                     FramedUserPhoto(roll: second.roll, frame: second.frame, maxSide: 52) {
                         PickupRouter.shared.selection = MagnetSelection(
@@ -477,7 +486,8 @@ private struct FridgeFloor: View {
                     .accessibilityAddTraits(.isButton)
                     .accessibilityIdentifier("fridge.wallPhoto.1")
                     .rotationEffect(.degrees(-2))
-                    .position(x: geo.size.width * 0.63, y: wall.y(0.115, 260))
+                    .scaleEffect(plan.scale)
+                    .position(photoBPt)
                 }
             }
             .parallax(4)
@@ -510,7 +520,8 @@ private struct FridgeFloor: View {
             // full-height frame (vertical safe area ignored, exactly like
             // RoomBackground), so floorTop is the same Y the floor is drawn at.
             GeometryReader { geo in
-                let bottomY = RoomFloor.standingBottom(canvasHeight: geo.size.height)
+                let plan = WallDecorLayout(canvas: geo.size)
+                let bottomY = plan.fridgeBottom
                 HStack(alignment: .bottom, spacing: 12) {
                     FloraColumn(stage: growthStage, leading: true)
                         .parallax(13)
@@ -533,8 +544,8 @@ private struct FridgeFloor: View {
                 // The fridge stands back at the wall line; the dog's lane is
                 // the foreground strip below, clear of the door's swing.
                 .frame(width: geo.size.width, alignment: .center)
-                .frame(height: max(0, bottomY - RoomFloor.hintClearance), alignment: .bottom)
-                .padding(.top, RoomFloor.hintClearance)
+                .frame(height: max(0, bottomY - plan.topClearance), alignment: .bottom)
+                .padding(.top, plan.topClearance)
             }
             .ignoresSafeArea(edges: .vertical)
 
@@ -3270,25 +3281,100 @@ struct ManualBooklet: View {
 /// Where wall furniture hangs: phone-style fractions of the screen, but
 /// never far above the fridge on tall (iPad) rooms — and tracking the
 /// fridge's SHRUNK height when a window gets short.
-private struct WallBand {
-    let size: CGSize
-    /// Vertical safe-area insets of the wall's frame; the floor is drawn in
-    /// the full-height frame, so convert into this frame's coordinates.
-    var topInset: CGFloat = 0
-    var bottomInset: CGFloat = 0
-    var fridgeBottom: CGFloat {
-        RoomFloor.standingBottom(canvasHeight: size.height + topInset + bottomInset) - topInset
+/// Where the fridge stands and where the wall decor hangs, all derived from
+/// the room's floor line. Pure geometry (full-height canvas coordinates) so it
+/// can be unit-tested. Decor never sits behind the fridge or plants: on wide
+/// canvases it hangs in the clear wall beside the plants; on narrow ones the
+/// fridge is shortened to leave a band above it, and the decor hangs there.
+struct WallDecorLayout {
+    enum Mode { case sides, band }
+
+    static let bandHeight: CGFloat = 84
+    /// A plant column plus its gap from the fridge.
+    static let plantAllowance: CGFloat = 70
+    static let sideEdgeMargin: CGFloat = 12
+    static let sideMinClear: CGFloat = 150
+    /// Natural width of the banded decor row.
+    static let bandRowWidth: CGFloat = 256
+
+    let canvas: CGSize
+    let mode: Mode
+    let fridgeWidth: CGFloat
+    let fridgeHeight: CGFloat
+    let scale: CGFloat
+    /// Vertical room reserved above the fridge row (hint, plus the band).
+    let topClearance: CGFloat
+
+    var fridgeBottom: CGFloat { RoomFloor.standingBottom(canvasHeight: canvas.height) }
+    var fridgeTop: CGFloat { fridgeBottom - fridgeHeight }
+    var fridgeMinX: CGFloat { canvas.width / 2 - fridgeWidth / 2 }
+    var fridgeMaxX: CGFloat { canvas.width / 2 + fridgeWidth / 2 }
+
+    init(canvas: CGSize) {
+        self.canvas = canvas
+        let bottom = RoomFloor.standingBottom(canvasHeight: canvas.height)
+        func width(for h: CGFloat) -> CGFloat { min(min(292, canvas.width - 48), max(0, h) * 0.62) }
+        let freeH = bottom - RoomFloor.hintClearance
+        let sideW = width(for: freeH)
+        let clear = (canvas.width - sideW) / 2 - Self.plantAllowance - Self.sideEdgeMargin
+        if clear >= Self.sideMinClear {
+            mode = .sides
+            fridgeHeight = max(0, freeH)
+            fridgeWidth = sideW
+            scale = 1
+            topClearance = RoomFloor.hintClearance
+        } else {
+            mode = .band
+            let h = max(0, freeH - Self.bandHeight)
+            fridgeHeight = h
+            fridgeWidth = width(for: h)
+            scale = min(1, max(0.7, (fridgeWidth + 40) / Self.bandRowWidth),
+                        (canvas.width - 24) / Self.bandRowWidth)
+            topClearance = RoomFloor.hintClearance + Self.bandHeight
+        }
     }
-    var fridgeHeight: CGFloat {
-        min(min(292, size.width - 48) / 0.62,     // width-limited
-            fridgeBottom - RoomFloor.hintClearance)  // height-limited (short windows)
+
+    enum Piece: CaseIterable { case calendar, photoA, photoB, clock }
+
+    /// A piece's centre shifted into a frame whose origin is `dy` from the canvas origin.
+    func wallPoint(_ piece: Piece, dy: CGFloat) -> CGPoint {
+        let c = center(of: piece)
+        return CGPoint(x: c.x, y: c.y + dy)
     }
-    var fridgeTop: CGFloat {
-        fridgeBottom - fridgeHeight
+
+    /// Centre of each decor piece in the canvas's coordinates.
+    func center(of piece: Piece) -> CGPoint {
+        switch mode {
+        case .band:
+            let y = fridgeTop - Self.bandHeight / 2 - 2
+            let dx: CGFloat
+            switch piece {
+            case .photoA: dx = -95
+            case .calendar: dx = -35
+            case .clock: dx = 25
+            case .photoB: dx = 85
+            }
+            return CGPoint(x: canvas.width / 2 + dx * scale, y: y)
+        case .sides:
+            let leftMid = (Self.sideEdgeMargin + fridgeMinX - Self.plantAllowance) / 2
+            let rightMid = canvas.width - leftMid
+            let top = fridgeTop
+            switch piece {
+            case .calendar: return CGPoint(x: leftMid + 18, y: max(top + fridgeHeight * 0.22, 164))
+            case .photoA: return CGPoint(x: leftMid - 14, y: top + fridgeHeight * 0.50)
+            case .clock: return CGPoint(x: rightMid - 12, y: max(top + fridgeHeight * 0.20, 164))
+            case .photoB: return CGPoint(x: rightMid + 14, y: top + fridgeHeight * 0.48)
+            }
+        }
     }
-    func y(_ frac: CGFloat, _ drop: CGFloat) -> CGFloat {
-        // 164 keeps every knick-knack below the SWIPE UP · THE SHELF hint,
-        // whose capsule bottoms out around 150 with the deepest safe area.
-        max(size.height * frac, fridgeTop - drop, 164)
+
+    /// Approximate natural half-extents of each piece, for overlap checks.
+    func halfSize(of piece: Piece) -> CGSize {
+        switch piece {
+        case .calendar: return CGSize(width: 22 * scale, height: 27 * scale)
+        case .photoA: return CGSize(width: 34 * scale, height: 38 * scale)
+        case .photoB: return CGSize(width: 28 * scale, height: 32 * scale)
+        case .clock: return CGSize(width: 30 * scale, height: 30 * scale)
+        }
     }
 }

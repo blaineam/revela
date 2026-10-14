@@ -21,4 +21,33 @@ final class RoomLayoutTests: XCTestCase {
         XCTAssertFalse(CameraView.controlsOnTrailingEdge(canvas: CGSize(width: 393, height: 852)))  // phone portrait
         XCTAssertFalse(CameraView.controlsOnTrailingEdge(canvas: CGSize(width: 466, height: 678)))  // Duo folded
     }
+
+    func test_phoneShapedCanvasesPutIndicatorsTrailingKeepingShutterBottom() {
+        XCTAssertEqual(CameraView.controlLayout(canvas: CGSize(width: 466, height: 678)), .indicatorsTrailing)
+        XCTAssertEqual(CameraView.controlLayout(canvas: CGSize(width: 393, height: 852)), .indicatorsTrailing)
+        XCTAssertEqual(CameraView.controlLayout(canvas: CGSize(width: 951, height: 669)), .fullTrailing)
+        XCTAssertEqual(CameraView.controlLayout(canvas: CGSize(width: 820, height: 1180)), .fullTrailing)
+    }
+
+    func test_wallDecorNeverOverlapsFridgeOrEachOther() {
+        let canvases = [CGSize(width: 393, height: 874), CGSize(width: 466, height: 678),
+                        CGSize(width: 951, height: 669), CGSize(width: 820, height: 1180),
+                        CGSize(width: 1180, height: 820), CGSize(width: 852, height: 393)]
+        for c in canvases {
+            let plan = WallDecorLayout(canvas: c)
+            XCTAssertEqual(plan.fridgeBottom, RoomFloor.standingBottom(canvasHeight: c.height), accuracy: 0.001)
+            let fridge = CGRect(x: plan.fridgeMinX, y: plan.fridgeTop,
+                                width: plan.fridgeWidth, height: plan.fridgeHeight)
+            var rects: [CGRect] = []
+            for piece in WallDecorLayout.Piece.allCases {
+                let p = plan.center(of: piece), h = plan.halfSize(of: piece)
+                let r = CGRect(x: p.x - h.width, y: p.y - h.height, width: h.width * 2, height: h.height * 2)
+                XCTAssertFalse(r.intersects(fridge), "\(piece) hidden by fridge at \(c)")
+                XCTAssertGreaterThanOrEqual(r.minX, 0, "\(piece) off-canvas at \(c)")
+                XCTAssertLessThanOrEqual(r.maxX, c.width, "\(piece) off-canvas at \(c)")
+                for o in rects { XCTAssertFalse(r.intersects(o), "\(piece) overlaps at \(c)") }
+                rects.append(r)
+            }
+        }
+    }
 }

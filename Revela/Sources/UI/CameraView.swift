@@ -19,19 +19,28 @@ struct CameraView: View {
 
     var body: some View {
         GeometryReader { geo in
-            if Self.controlsOnTrailingEdge(canvas: geo.size) {
+            switch Self.controlLayout(canvas: geo.size) {
+            case .fullTrailing:
                 VStack(spacing: 0) {
                     topPlate
                     HStack(spacing: 0) {
                         finderSection.frame(maxWidth: .infinity)
-                        trailingControlColumn
+                        trailingControlColumn(withShutter: true)
                     }
                 }
-            } else {
+            case .indicatorsTrailing:
+                // Phone-shaped (incl. the folded Duo): buttons and
+                // indicators ride a slim trailing column so the finder gets
+                // the width; the shutter stays in the thumb-reachable bottom.
                 VStack(spacing: 0) {
                     topPlate
-                    finderSection
-                    controlSection
+                    HStack(spacing: 0) {
+                        finderSection.frame(maxWidth: .infinity)
+                        trailingControlColumn(withShutter: false)
+                    }
+                    shutterZone
+                        .padding(.top, 6)
+                        .padding(.bottom, 26)
                 }
             }
         }
@@ -68,6 +77,12 @@ struct CameraView: View {
     /// shutter and its companions in a column on the trailing edge, under
     /// the right thumb, and let the finder fill the leading side. Narrow
     /// portrait canvases keep the bottom control bar.
+    enum ControlLayout { case fullTrailing, indicatorsTrailing }
+
+    static func controlLayout(canvas: CGSize) -> ControlLayout {
+        controlsOnTrailingEdge(canvas: canvas) ? .fullTrailing : .indicatorsTrailing
+    }
+
     static func controlsOnTrailingEdge(canvas: CGSize) -> Bool {
         if canvas.width > canvas.height * 1.1 { return true }
         return min(canvas.width, canvas.height) >= 600
@@ -296,6 +311,8 @@ struct CameraView: View {
             .font(Theme.edge(9))
             .foregroundStyle(Color(white: 0.42))
             .multilineTextAlignment(.center)
+            .lineLimit(3)
+            .fixedSize(horizontal: false, vertical: true)
             .accessibilityIdentifier("camera.status")
     }
 
@@ -316,38 +333,21 @@ struct CameraView: View {
 
     /// Wide layout: shutter at the thumb's height, indicators above and
     /// below it, all inside the trailing safe area.
-    private var trailingControlColumn: some View {
+    private func trailingControlColumn(withShutter: Bool) -> some View {
         VStack(spacing: 14) {
             stockBadge
             statusText
             Spacer(minLength: 0)
-            shutterZone
-            Spacer(minLength: 0)
+            if withShutter {
+                shutterZone
+                Spacer(minLength: 0)
+            }
             flashButton
             studioButton
         }
-        .frame(width: 124)
+        .frame(width: withShutter ? 124 : 92)
         .padding(.vertical, 14)
         .padding(.trailing, 8)
-    }
-
-    private var controlSection: some View {
-        VStack(spacing: 10) {
-            shutterZone
-
-            HStack {
-                studioButton
-                Spacer()
-                flashButton
-                Spacer()
-                statusText
-                Spacer()
-                stockBadge
-            }
-            .padding(.horizontal, 26)
-        }
-        .padding(.top, 6)
-        .padding(.bottom, 26)
     }
 
     private var shutterButton: some View {
