@@ -41,13 +41,19 @@ export default {
     // XCUITest (RevelaUITests, its own RevelaUI scheme so `ios`/`ipad` and the
     // screenshot rig keep the unit-only Revela scheme). The app runs in its
     // DEBUG -UITestMode: throwaway shelf, fixtures, stub camera, fast rituals.
-    // XCUITest owns the simulator's foreground: another lane running UI tests
-    // on the same named device at the same time steals it and turns this red.
+    // XCUITest owns the simulator's foreground: another lane running tests on
+    // the same named device at the same time steals it and turns this red
+    // (Sami's iPad lane did, 2026-10-13: lab.leave went off-screen mid-tap).
+    // So both UI suites run on DEDICATED simulators, booted for the suite and
+    // shut down after it. Create them once (iOS 27.0 runtime):
+    //   xcrun simctl create "Revela UI iPhone 17 Pro" com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro com.apple.CoreSimulator.SimRuntime.iOS-27-0
+    //   xcrun simctl create "Revela UI iPad Pro 13-inch (M5)" com.apple.CoreSimulator.SimDeviceType.iPad-Pro-13-inch-M5-12GB com.apple.CoreSimulator.SimRuntime.iOS-27-0
     // Not in requireGreen until it has a record of greens on a quiet device.
     ui: {
       type: 'xcodebuild-test',
       project: 'Revela.xcodeproj', scheme: 'RevelaUI',
-      destination: 'platform=iOS Simulator,name=iPhone 17 Pro',
+      destination: 'platform=iOS Simulator,name=Revela UI iPhone 17 Pro,OS=27.0',
+      shutdownSimulator: true,
       xcodegen: true,
       signing: { team: '8ZVSPZYSVF' },
       extraArgs: [...xcArgs, '-parallel-testing-enabled', 'NO'],
@@ -58,7 +64,8 @@ export default {
     'ui-ipad': {
       type: 'xcodebuild-test',
       project: 'Revela.xcodeproj', scheme: 'RevelaUI',
-      destination: 'platform=iOS Simulator,name=iPad Pro 13-inch (M5)',
+      destination: 'platform=iOS Simulator,name=Revela UI iPad Pro 13-inch (M5),OS=27.0',
+      shutdownSimulator: true,
       xcodegen: true,
       signing: { team: '8ZVSPZYSVF' },
       extraArgs: [...xcArgs, '-parallel-testing-enabled', 'NO'],

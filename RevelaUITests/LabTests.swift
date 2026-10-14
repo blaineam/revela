@@ -54,6 +54,7 @@ final class LabTests: RevelaUITestCase {
         app.open(URL(string: "revela://lab")!)
         waitFor(el("lab.root"))
         waitForValue(el("lab.title"), "gather")
+        waitForHittable(button("lab.leave"))   // the cover may still be settling
         button("lab.leave").tap()
         waitForGone(el("lab.root"))
     }
