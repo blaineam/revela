@@ -563,9 +563,53 @@ struct FramedMiniPrint: View {
 /// The house dog: wanders the kitchen floor, sits when he feels like it,
 /// jingles his collar, yips when petted, and clears out of the door's swing
 /// when the fridge opens.
+/// Where the dog may walk while the fridge door is open. Pure geometry so it
+/// can be unit-tested: while the door is open its swing footprint on the
+/// floor is off limits; a dog already inside steps out (outward only), and
+/// one outside stops short of the edge and waits.
+enum DogLane {
+    /// Door-swing footprint: the fridge's x-range plus the hinge-side swing.
+    static func blockedZone(fridgeMinX: CGFloat, fridgeMaxX: CGFloat) -> ClosedRange<CGFloat> {
+        (fridgeMinX - 60)...fridgeMaxX
+    }
+
+    /// May a dog at `x` take a step in `direction` (+1 right, -1 left)?
+    static func dogCanAdvance(x: CGFloat, direction: CGFloat, doorOpen: Bool,
+                              zone: ClosedRange<CGFloat>) -> Bool {
+        guard doorOpen else { return true }
+        if zone.contains(x) {
+            // Inside: only stepping toward the nearer edge (out) is allowed.
+            let outward: CGFloat = (x - zone.lowerBound) < (zone.upperBound - x) ? -1 : 1
+            return direction == outward
+        }
+        return !zone.contains(x + direction)
+    }
+
+    /// A target the dog can actually walk to without entering the zone.
+    static func reachableTarget(from x: CGFloat, target: CGFloat, doorOpen: Bool,
+                                zone: ClosedRange<CGFloat>) -> CGFloat {
+        guard doorOpen, target != x else { return target }
+        let dir: CGFloat = target > x ? 1 : -1
+        if zone.contains(x) {
+            if dogCanAdvance(x: x, direction: dir, doorOpen: true, zone: zone) { return target }
+            // Wrong way: step out through the nearer edge first.
+            return (x - zone.lowerBound) < (zone.upperBound - x)
+                ? zone.lowerBound - 1 : zone.upperBound + 1
+        }
+        if x < zone.lowerBound, target >= zone.lowerBound { return zone.lowerBound - 1 }
+        if x > zone.upperBound, target <= zone.upperBound { return zone.upperBound + 1 }
+        return target
+    }
+}
+
 struct RoamingDog: View {
     let doorAngle: Double
     var breed: DogBreed = .golden
+    /// Fridge scene only: centre Y for the dog (feet on the floor in front of
+    /// the fridge) and the door-swing zone he waits out. Nil = legacy lane.
+    var anchorY: CGFloat? = nil
+    var avoidZone: ClosedRange<CGFloat>? = nil
+    @State private var doorBlocked = false
 
     @State private var excited = false
     @State private var x: CGFloat = 90
@@ -585,10 +629,11 @@ struct RoamingDog: View {
                 .contentShape(Rectangle().inset(by: 6))
                 .onTapGesture { pet() }
                 .offset(y: hop ? -14 : 0)
-                .position(x: x, y: geo.size.height - 66)
+                .position(x: x, y: anchorY ?? (geo.size.height - 66))
                 .task { await roam(width: geo.size.width) }
                 .onChange(of: doorAngle) { _, angle in
-                    fleeIfNeeded(angle: angle, width: geo.size.width)
+                    doorBlocked = avoidZone != nil && angle < -12
+                    if avoidZone == nil { fleeIfNeeded(angle: angle, width: geo.size.width) }
                 }
         }
         .allowsHitTesting(true)
@@ -637,7 +682,10 @@ struct RoamingDog: View {
             }
 
             var target = CGFloat.random(in: 60...(width - 60))
-            if doorAngle < -12 {
+            if let zone = avoidZone {
+                target = DogLane.reachableTarget(from: x, target: target,
+                                                 doorOpen: doorBlocked, zone: zone)
+            } else if doorAngle < -12 {
                 // Door's moving — stay out of its swing.
                 target = max(target, width * 0.62)
             }
@@ -653,10 +701,34 @@ struct RoamingDog: View {
         facingRight = target > x
         withAnimation(.spring(duration: 0.25)) { sitting = false }
         walking = true
-        let duration = Double(abs(target - x)) / speed
-        withAnimation(.linear(duration: duration)) { x = target }
-        try? await Task.sleep(for: .seconds(duration))
-        // Only the newest stride gets to stop the legs.
+        guard let zone = avoidZone else {
+            let duration = Double(abs(target - x)) / speed
+            withAnimation(.linear(duration: duration)) { x = target }
+            try? await Task.sleep(for: .seconds(duration))
+            if moveSeq == seq { walking = false }
+            return
+        }
+        // In short strides, so a door that opens mid-walk stops him at the
+        // edge of its swing (or lets him finish stepping out) instead of
+        // sliding him through it.
+        let stride: CGFloat = 24
+        while !Task.isCancelled, moveSeq == seq, abs(target - x) > 0.5 {
+            let dir: CGFloat = target > x ? 1 : -1
+            guard DogLane.dogCanAdvance(x: x, direction: dir, doorOpen: doorBlocked, zone: zone) else {
+                // Wait at the edge until the door closes.
+                walking = false
+                try? await Task.sleep(for: .seconds(0.4))
+                if moveSeq == seq, DogLane.dogCanAdvance(x: x, direction: dir,
+                                                         doorOpen: doorBlocked, zone: zone) {
+                    walking = true
+                }
+                continue
+            }
+            let step = min(stride, abs(target - x)) * dir
+            let dur = Double(abs(step)) / speed
+            withAnimation(.linear(duration: dur)) { x += step }
+            try? await Task.sleep(for: .seconds(dur))
+        }
         if moveSeq == seq { walking = false }
     }
 

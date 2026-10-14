@@ -50,4 +50,38 @@ final class RoomLayoutTests: XCTestCase {
             }
         }
     }
+
+    func test_finderFitsAvailableSpaceAtFilmAspect() {
+        let f = CameraView.finderSize(available: CGSize(width: 320, height: 520))
+        XCTAssertEqual(f.height / f.width, 1.5, accuracy: 0.001)
+        XCTAssertLessThanOrEqual(f.width, 320 - 24)
+        XCTAssertLessThanOrEqual(f.height, 520 - 28)
+        XCTAssertEqual(CameraView.finderSize(available: .zero), .zero)
+    }
+
+    func test_statusColumnExtraOnlyWhenAnInsetIsReported() {
+        XCTAssertEqual(CameraView.trailingStatusExtra(reportedInset: 0), 0)
+        XCTAssertEqual(CameraView.trailingStatusExtra(reportedInset: 52), 24)
+        XCTAssertEqual(CameraView.trailingStatusExtra(reportedInset: 90), 0)
+    }
+
+    func test_dogWaitsOutAnOpenDoorAndResumesWhenItCloses() {
+        let zone = DogLane.blockedZone(fridgeMinX: 200, fridgeMaxX: 400)   // 140...400
+        // Door closed: free to roam.
+        XCTAssertTrue(DogLane.dogCanAdvance(x: 139, direction: 1, doorOpen: false, zone: zone))
+        // Door open: stops short of the zone from either side.
+        XCTAssertFalse(DogLane.dogCanAdvance(x: 139.5, direction: 1, doorOpen: true, zone: zone))
+        XCTAssertFalse(DogLane.dogCanAdvance(x: 401, direction: -1, doorOpen: true, zone: zone))
+        XCTAssertTrue(DogLane.dogCanAdvance(x: 100, direction: 1, doorOpen: true, zone: zone))
+        XCTAssertTrue(DogLane.dogCanAdvance(x: 500, direction: -1, doorOpen: true, zone: zone))
+        // Already inside when it opens: may only step out, never deeper.
+        XCTAssertTrue(DogLane.dogCanAdvance(x: 160, direction: -1, doorOpen: true, zone: zone))
+        XCTAssertFalse(DogLane.dogCanAdvance(x: 160, direction: 1, doorOpen: true, zone: zone))
+        XCTAssertTrue(DogLane.dogCanAdvance(x: 380, direction: 1, doorOpen: true, zone: zone))
+        // Targets are clamped to the edge; closed door leaves them alone.
+        XCTAssertEqual(DogLane.reachableTarget(from: 60, target: 500, doorOpen: true, zone: zone), 139)
+        XCTAssertEqual(DogLane.reachableTarget(from: 60, target: 500, doorOpen: false, zone: zone), 500)
+        XCTAssertEqual(DogLane.reachableTarget(from: 160, target: 300, doorOpen: true, zone: zone), 139)
+        XCTAssertEqual(DogLane.reachableTarget(from: 500, target: 50, doorOpen: true, zone: zone), 401)
+    }
 }

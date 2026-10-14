@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+Camera on the folded iPhone Duo: the top plate and the control column now stay clear of the OS status column, the finder is sized to fit fully on screen at film aspect with even margins, and the stock badge, status, flash and studio buttons sit together in one stack at the top of the trailing column.
+
+Kitchen dog: he now stands on the floor in front of the fridge, its door and the plants (never behind them), and waits at the edge of the door's swing while the fridge is open, walking on once it closes.
+
 Kitchen wall decor (calendar, clock, framed photos) now hangs in clear wall space, never behind the fridge or plants: beside the plants on wide canvases, in a band above a slightly shorter fridge on narrow ones.
 
 Camera: on phone-shaped canvases, including the folded iPhone Duo, the flash, studio, status and film-stock indicators move to a slim trailing column so the finder grows; the shutter and wind lever stay at the bottom.

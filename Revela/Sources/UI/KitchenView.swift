@@ -496,13 +496,6 @@ private struct FridgeFloor: View {
             // beneath the dog who steps over the mess.
             magnetLayer
 
-            // Whoever's turn it is to be underfoot today — on the floor,
-            // BENEATH the door's swing, never through it.
-            if let activeDog {
-                RoamingDog(doorAngle: doorAngle, breed: activeDog)
-                    .parallax(15)
-            }
-
             VStack(spacing: 12) {
                 if hasShelfItems {
                     FloorHint(label: "SWIPE UP · THE SHELF", up: true, identifier: "studio.hint.shelf",
@@ -548,6 +541,25 @@ private struct FridgeFloor: View {
                 .padding(.top, plan.topClearance)
             }
             .ignoresSafeArea(edges: .vertical)
+
+            // Whoever's turn it is to be underfoot today: on the floor IN
+            // FRONT of the fridge, its door and the plants (drawn after
+            // them), feet below the fridge's floor-contact line. He waits
+            // out an open door's swing instead of walking through it.
+            if let activeDog {
+                GeometryReader { geo in
+                    let plan = WallDecorLayout(canvas: geo.size)
+                    let base = plan.fridgeBottom
+                    let feetY = base + max(30, (geo.size.height - base) * 0.4)
+                    RoamingDog(doorAngle: doorAngle, breed: activeDog,
+                               anchorY: feetY - 28,
+                               avoidZone: DogLane.blockedZone(fridgeMinX: plan.fridgeMinX,
+                                                              fridgeMaxX: plan.fridgeMaxX))
+                        .frame(width: geo.size.width, height: geo.size.height)
+                }
+                .ignoresSafeArea(edges: .vertical)
+                .parallax(15)
+            }
 
         }
         .accessibilityElement(children: .contain)

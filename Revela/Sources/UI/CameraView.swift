@@ -19,28 +19,29 @@ struct CameraView: View {
 
     var body: some View {
         GeometryReader { geo in
-            switch Self.controlLayout(canvas: geo.size) {
-            case .fullTrailing:
-                VStack(spacing: 0) {
-                    topPlate
-                    HStack(spacing: 0) {
-                        finderSection.frame(maxWidth: .infinity)
-                        trailingControlColumn(withShutter: true)
+            let inset = max(geo.safeAreaInsets.trailing, WindowInsets.trailing)
+            let extra = Self.trailingStatusExtra(reportedInset: inset)
+            let layout = Self.controlLayout(canvas: geo.size)
+            let colWidth: CGFloat = layout == .fullTrailing ? 124 : 104
+            // Whatever the OS draws down the trailing edge (Duo clock + Wi-Fi
+            // ring) is kept clear: only backgrounds bleed under it.
+            VStack(spacing: 0) {
+                topPlate(trailingExtra: extra)
+                HStack(spacing: 0) {
+                    GeometryReader { slot in
+                        finderSection(fitting: slot.size)
+                            .frame(width: slot.size.width, height: slot.size.height)
                     }
+                    trailingControlColumn(withShutter: layout == .fullTrailing, width: colWidth)
                 }
-            case .indicatorsTrailing:
-                // Phone-shaped (incl. the folded Duo): buttons and
-                // indicators ride a slim trailing column so the finder gets
-                // the width; the shutter stays in the thumb-reachable bottom.
-                VStack(spacing: 0) {
-                    topPlate
-                    HStack(spacing: 0) {
-                        finderSection.frame(maxWidth: .infinity)
-                        trailingControlColumn(withShutter: false)
-                    }
+                .padding(.trailing, extra)
+                if layout == .indicatorsTrailing {
+                    // Phone-shaped (incl. the folded Duo): the shutter stays
+                    // in the thumb-reachable bottom.
                     shutterZone
                         .padding(.top, 6)
                         .padding(.bottom, 26)
+                        .padding(.trailing, extra)
                 }
             }
         }
@@ -77,6 +78,23 @@ struct CameraView: View {
     /// shutter and its companions in a column on the trailing edge, under
     /// the right thumb, and let the finder fill the leading side. Narrow
     /// portrait canvases keep the bottom control bar.
+    /// The OS status column on iPhone Duo is drawn ~76pt wide but reported as
+    /// a smaller inset; keep controls clear of the larger of the two.
+    static let statusColumnWidth: CGFloat = 76
+
+    /// Extra trailing padding needed beyond the reported inset (0 when none).
+    static func trailingStatusExtra(reportedInset: CGFloat) -> CGFloat {
+        reportedInset > 0 ? max(0, statusColumnWidth - reportedInset) : 0
+    }
+
+    /// The finder's frame: 2:3 film aspect, fully inside `available` with
+    /// even margins (12 each side, 14 top and bottom).
+    static func finderSize(available: CGSize) -> CGSize {
+        let w = max(0, available.width - 24), h = max(0, available.height - 28)
+        let fw = min(w, h * 2 / 3)
+        return CGSize(width: fw, height: fw * 1.5)
+    }
+
     enum ControlLayout { case fullTrailing, indicatorsTrailing }
 
     static func controlLayout(canvas: CGSize) -> ControlLayout {
@@ -90,7 +108,7 @@ struct CameraView: View {
 
     // MARK: - Top plate
 
-    private var topPlate: some View {
+    private func topPlate(trailingExtra: CGFloat) -> some View {
         HStack(spacing: 14) {
             // Rewind crank
             Button {
@@ -176,7 +194,8 @@ struct CameraView: View {
             .background(Color(white: 0.06), in: RoundedRectangle(cornerRadius: 6))
             .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Color(white: 0.3), lineWidth: 1))
         }
-        .padding(.horizontal, 18)
+        .padding(.leading, 18)
+        .padding(.trailing, 18 + trailingExtra)
         .padding(.top, 8)
         .padding(.bottom, 10)
         .background(
@@ -192,7 +211,9 @@ struct CameraView: View {
 
     // MARK: - Finder
 
-    private var finderSection: some View {
+    @ViewBuilder
+    private func finderSection(fitting available: CGSize) -> some View {
+        let box = Self.finderSize(available: available)
         ZStack {
             #if targetEnvironment(simulator)
             // The simulator has no sensor: stand in a believable scene so
@@ -233,7 +254,7 @@ struct CameraView: View {
         // The body never re-layouts: hold the camera sideways and this same
         // window becomes your 3:2 landscape frame. Captures stay gravity-
         // correct via the rotation coordinator.
-        .aspectRatio(2 / 3, contentMode: .fit)
+        .frame(width: box.width, height: box.height)
         .clipShape(RoundedRectangle(cornerRadius: 3))
         .overlay {
             // Bevel: dark outer, light inner — the window is *inset*.
@@ -333,19 +354,20 @@ struct CameraView: View {
 
     /// Wide layout: shutter at the thumb's height, indicators above and
     /// below it, all inside the trailing safe area.
-    private func trailingControlColumn(withShutter: Bool) -> some View {
-        VStack(spacing: 14) {
+    private func trailingControlColumn(withShutter: Bool, width: CGFloat) -> some View {
+        VStack(spacing: 16) {
+            // One tidy group, top of the column.
             stockBadge
             statusText
+            flashButton
+            studioButton
             Spacer(minLength: 0)
             if withShutter {
                 shutterZone
                 Spacer(minLength: 0)
             }
-            flashButton
-            studioButton
         }
-        .frame(width: withShutter ? 124 : 92)
+        .frame(width: width)
         .padding(.vertical, 14)
         .padding(.trailing, 8)
     }
