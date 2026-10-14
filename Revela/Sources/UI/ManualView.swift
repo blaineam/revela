@@ -217,6 +217,7 @@ struct ManualView: View {
             .accessibilityLabel("Close the manual")
             .accessibilityIdentifier("manual.close")
             .padding(14)
+            .clearOfStatusColumn()
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("manual.root")

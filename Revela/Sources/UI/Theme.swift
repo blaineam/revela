@@ -41,6 +41,19 @@ enum WindowInsets {
 }
 
 extension View {
+    /// Keeps controls out from under the Duo's cutout/status block. For a
+    /// frame that already excludes the reported trailing inset (safe-area
+    /// respecting), adds the extra the larger drawn block needs; for a frame
+    /// that runs to the glass (`reachesEdge`), keeps everything inside the
+    /// block's width from the physical edge.
+    func clearOfStatusColumn(reachesEdge: Bool = false, base: CGFloat = 0) -> some View {
+        let inset = WindowInsets.trailing
+        let pad: CGFloat = reachesEdge
+            ? (inset > 0 ? max(base, CameraView.statusColumnWidth) : base)
+            : base + CameraView.trailingStatusExtra(reportedInset: inset)
+        return padding(.trailing, pad)
+    }
+
     /// Lets scenery (walls, floors, benches, wires) run out to both
     /// physical side edges. Never use on controls or text.
     func bleedSideInsets() -> some View {

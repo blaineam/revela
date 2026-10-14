@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+Camera on the folded iPhone Duo: the stock badge (two lines), status, flash and Studio now hang in the status stack's strip below the cutout, clock and Wi-Fi ring, flush to the trailing edge; the top plate clears the cutout; the shutter and wind lever ride lower; the finder grows into the freed width.
+
+Close/projector/camera buttons on the print stack, ledger, manual, prop showcase and studio no longer sit under the Duo's cutout or status block.
+
+Fridge: film boxes scale to fit the fridge interior (clear of the door hinge and walls, never past the bottom) at every canvas size.
+
 Camera on the folded iPhone Duo: the top plate and the control column now stay clear of the OS status column, the finder is sized to fit fully on screen at film aspect with even margins, and the stock badge, status, flash and studio buttons sit together in one stack at the top of the trailing column.
 
 Kitchen dog: he now stands on the floor in front of the fridge, its door and the plants (never behind them), and waits at the edge of the door's swing while the fridge is open, walking on once it closes.

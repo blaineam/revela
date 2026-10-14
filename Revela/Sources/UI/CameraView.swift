@@ -22,25 +22,39 @@ struct CameraView: View {
             let inset = max(geo.safeAreaInsets.trailing, WindowInsets.trailing)
             let extra = Self.trailingStatusExtra(reportedInset: inset)
             let layout = Self.controlLayout(canvas: geo.size)
-            let colWidth: CGFloat = layout == .fullTrailing ? 124 : 104
-            // Whatever the OS draws down the trailing edge (Duo clock + Wi-Fi
-            // ring) is kept clear: only backgrounds bleed under it.
+            // Whatever the OS draws down the trailing edge (Duo cutout, clock,
+            // Wi-Fi ring) is kept clear: only backgrounds bleed under it.
             VStack(spacing: 0) {
                 topPlate(trailingExtra: extra)
-                HStack(spacing: 0) {
-                    GeometryReader { slot in
-                        finderSection(fitting: slot.size)
-                            .frame(width: slot.size.width, height: slot.size.height)
+                if layout == .fullTrailing {
+                    HStack(spacing: 0) {
+                        GeometryReader { slot in
+                            finderSection(fitting: slot.size)
+                                .frame(width: slot.size.width, height: slot.size.height)
+                        }
+                        trailingControlColumn(withShutter: true, width: 124, top: 14, compactBadge: false)
                     }
-                    trailingControlColumn(withShutter: layout == .fullTrailing, width: colWidth)
-                }
-                .padding(.trailing, extra)
-                if layout == .indicatorsTrailing {
-                    // Phone-shaped (incl. the folded Duo): the shutter stays
-                    // in the thumb-reachable bottom.
+                    .padding(.trailing, extra)
+                } else {
+                    // Phone-shaped (incl. the folded Duo): the group hangs in
+                    // the strip the status stack occupies, BELOW it and flush
+                    // to the glass; the finder takes everything to its left.
+                    let colW = Self.compactColumnWidth
+                    HStack(spacing: 0) {
+                        GeometryReader { slot in
+                            finderSection(fitting: slot.size)
+                                .frame(width: slot.size.width, height: slot.size.height)
+                        }
+                        trailingControlColumn(
+                            withShutter: false, width: colW,
+                            top: Self.statusClearTop(reportedInset: inset, topInset: geo.safeAreaInsets.top),
+                            compactBadge: true)
+                            .padding(.trailing, -inset)
+                    }
+                    // Shutter and wind lever ride low, by the bottom edge.
                     shutterZone
-                        .padding(.top, 6)
-                        .padding(.bottom, 26)
+                        .padding(.top, 2)
+                        .padding(.bottom, 2)
                         .padding(.trailing, extra)
                 }
             }
@@ -80,7 +94,19 @@ struct CameraView: View {
     /// portrait canvases keep the bottom control bar.
     /// The OS status column on iPhone Duo is drawn ~76pt wide but reported as
     /// a smaller inset; keep controls clear of the larger of the two.
-    static let statusColumnWidth: CGFloat = 76
+    static let statusColumnWidth: CGFloat = 84   // ~76pt drawn + a gap
+
+    /// Slim control column used on phone-shaped canvases.
+    static let compactColumnWidth: CGFloat = 76
+    /// Bottom of the Duo's cutout + clock + Wi-Fi ring, from the screen top.
+    static let statusBlockBottom: CGFloat = 232
+    private static let plateHeight: CGFloat = 64
+
+    /// Top padding that starts the trailing group just below the status
+    /// block when one is reported; ordinary spacing otherwise.
+    static func statusClearTop(reportedInset: CGFloat, topInset: CGFloat) -> CGFloat {
+        reportedInset > 0 ? max(14, statusBlockBottom - plateHeight - topInset) : 14
+    }
 
     /// Extra trailing padding needed beyond the reported inset (0 when none).
     static func trailingStatusExtra(reportedInset: CGFloat) -> CGFloat {
@@ -338,26 +364,28 @@ struct CameraView: View {
     }
 
     /// The DX window lives with the controls — never over the finder.
-    private var stockBadge: some View {
+    private func stockBadge(compact: Bool) -> some View {
         Text(roll.stock.name.uppercased())
             .font(Theme.edge(9))
             .foregroundStyle(Theme.amber.opacity(0.9))
-            .lineLimit(1)
-            .minimumScaleFactor(0.7)
-            .padding(.horizontal, 7)
+            .lineLimit(compact ? 2 : 1)
+            .multilineTextAlignment(.center)
+            .minimumScaleFactor(0.6)
+            .padding(.horizontal, 6)
             .padding(.vertical, 4)
-            .background(.black.opacity(0.5), in: Capsule())
+            .background(.black.opacity(0.5), in: RoundedRectangle(cornerRadius: compact ? 10 : 14))
             .tiltRotated()
-            .frame(width: 84, height: 44)
+            .frame(width: compact ? 68 : 84, height: compact ? 40 : 44)
             .accessibilityIdentifier("camera.stock")
     }
 
     /// Wide layout: shutter at the thumb's height, indicators above and
     /// below it, all inside the trailing safe area.
-    private func trailingControlColumn(withShutter: Bool, width: CGFloat) -> some View {
+    private func trailingControlColumn(withShutter: Bool, width: CGFloat, top: CGFloat,
+                                       compactBadge: Bool) -> some View {
         VStack(spacing: 16) {
             // One tidy group, top of the column.
-            stockBadge
+            stockBadge(compact: compactBadge)
             statusText
             flashButton
             studioButton
@@ -368,8 +396,9 @@ struct CameraView: View {
             }
         }
         .frame(width: width)
-        .padding(.vertical, 14)
-        .padding(.trailing, 8)
+        .padding(.top, top)
+        .padding(.bottom, 14)
+        .padding(.trailing, withShutter ? 8 : 0)
     }
 
     private var shutterButton: some View {

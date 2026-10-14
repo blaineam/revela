@@ -61,7 +61,7 @@ final class RoomLayoutTests: XCTestCase {
 
     func test_statusColumnExtraOnlyWhenAnInsetIsReported() {
         XCTAssertEqual(CameraView.trailingStatusExtra(reportedInset: 0), 0)
-        XCTAssertEqual(CameraView.trailingStatusExtra(reportedInset: 52), 24)
+        XCTAssertEqual(CameraView.trailingStatusExtra(reportedInset: 52), 32)
         XCTAssertEqual(CameraView.trailingStatusExtra(reportedInset: 90), 0)
     }
 
@@ -83,5 +83,26 @@ final class RoomLayoutTests: XCTestCase {
         XCTAssertEqual(DogLane.reachableTarget(from: 60, target: 500, doorOpen: false, zone: zone), 500)
         XCTAssertEqual(DogLane.reachableTarget(from: 160, target: 300, doorOpen: true, zone: zone), 139)
         XCTAssertEqual(DogLane.reachableTarget(from: 500, target: 50, doorOpen: true, zone: zone), 401)
+    }
+
+    func test_statusGroupStartsBelowTheStatusBlockOnlyWhenOneIsReported() {
+        XCTAssertEqual(CameraView.statusClearTop(reportedInset: 0, topInset: 59), 14)
+        XCTAssertGreaterThanOrEqual(CameraView.statusClearTop(reportedInset: 52, topInset: 0),
+                                    CameraView.statusBlockBottom - 70)
+    }
+
+    func test_filmBoxesAlwaysFitTheFridgeInterior() {
+        for c in [CGSize(width: 393, height: 874), CGSize(width: 466, height: 678),
+                  CGSize(width: 951, height: 669), CGSize(width: 820, height: 1180)] {
+            let plan = WallDecorLayout(canvas: c)
+            let interior = CGSize(width: plan.fridgeWidth, height: plan.fridgeHeight)
+            let s = FridgeShelfLayout.boxScale(interior: interior)
+            XCTAssertLessThanOrEqual(s, 1)
+            XCTAssertGreaterThan(s, 0)
+            let gridW = 3 * FridgeShelfLayout.boxWidth * s + 2 * FridgeShelfLayout.gap
+            XCTAssertLessThanOrEqual(gridW + 2 * FridgeShelfLayout.sideMargin, max(interior.width, 0) + 0.5, "width at \(c)")
+            let rowsH = 4 * (FridgeShelfLayout.boxHeight * s + FridgeShelfLayout.shelfLip)
+            XCTAssertLessThanOrEqual(rowsH + 2 * FridgeShelfLayout.verticalMargin, interior.height + 0.5, "height at \(c)")
+        }
     }
 }

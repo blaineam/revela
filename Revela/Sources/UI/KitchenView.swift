@@ -84,6 +84,7 @@ struct KitchenView: View {
                 }
                 .accessibilityIdentifier("studio.cameraButton")
                 .padding(.trailing, 16)
+                .clearOfStatusColumn()
                 .padding(.top, 54)
             }
         }
@@ -1061,7 +1062,9 @@ private struct FridgeBody: View {
     }
 
     private func interior(size: CGSize) -> some View {
-        RoundedRectangle(cornerRadius: 22)
+        let boxScale = FridgeShelfLayout.boxScale(
+            interior: size, rows: (FilmStock.catalog.count + 2) / 3)
+        return RoundedRectangle(cornerRadius: 22)
             .fill(
                 // A fridge liner, not a void: warm cream, shaded at the walls
                 LinearGradient(colors: [Color(red: 0.82, green: 0.81, blue: 0.75),
@@ -1100,9 +1103,9 @@ private struct FridgeBody: View {
                             // The shelf itself: a surface with depth
                             FridgeShelfSurface()
                                 .padding(.horizontal, 7)
-                            HStack(alignment: .bottom, spacing: 10) {
+                            HStack(alignment: .bottom, spacing: FridgeShelfLayout.gap) {
                                 ForEach(FilmStock.catalog[row..<min(row + 3, FilmStock.catalog.count)]) { stock in
-                                    FilmBoxView(stock: stock)
+                                    FilmBoxView(stock: stock, scale: boxScale)
                                         .onTapGesture {
                                             guard doorOpen else { return }
                                             Haptics.detent()
@@ -1119,7 +1122,7 @@ private struct FridgeBody: View {
                         .frame(maxHeight: .infinity, alignment: .bottom)
                     }
                 }
-                .padding(.vertical, 14)
+                .padding(.vertical, FridgeShelfLayout.verticalMargin)
                 .padding(.horizontal, 10)
             }
             .clipShape(RoundedRectangle(cornerRadius: 22))
@@ -1601,10 +1604,37 @@ private struct PolaroidMagnet: View {
 
 /// A box of film with honest depth: the back of the box is a rounded copy
 /// offset up-right, so the extrusion follows the corners without gaps.
+/// Sizing for the film boxes on the fridge shelves: scales the boxes so the
+/// whole grid sits inside the fridge interior (hinge-side margin included)
+/// at any fridge size. Pure so it can be tested.
+enum FridgeShelfLayout {
+    static let boxWidth: CGFloat = 54 + 7      // face + extrusion depth
+    static let boxHeight: CGFloat = 84 + 6
+    static let sideMargin: CGFloat = 24        // wall shading + door-hinge clearance
+    static let gap: CGFloat = 8
+    static let shelfLip: CGFloat = 19          // shelf surface under each row
+    static let verticalMargin: CGFloat = 16
+
+    static func boxScale(interior: CGSize, columns: Int = 3, rows: Int = 4) -> CGFloat {
+        let cols = CGFloat(max(columns, 1)), rws = CGFloat(max(rows, 1))
+        let byWidth = (interior.width - 2 * sideMargin - gap * (cols - 1)) / cols / boxWidth
+        let byHeight = ((interior.height - 2 * verticalMargin) / rws - shelfLip) / boxHeight
+        return max(0.2, min(1, byWidth, byHeight))
+    }
+}
+
 struct FilmBoxView: View {
     let stock: FilmStock
+    var scale: CGFloat = 1
 
     var body: some View {
+        box
+            .scaleEffect(scale)
+            .frame(width: FridgeShelfLayout.boxWidth * scale,
+                   height: FridgeShelfLayout.boxHeight * scale)
+    }
+
+    private var box: some View {
         // A 35mm box is PORTRAIT — a hair over half as wide as it is tall,
         // just big enough to swallow the canister.
         ExtrudedBox(size: CGSize(width: 54, height: 84), radius: 2.5,

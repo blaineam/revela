@@ -182,7 +182,8 @@ struct PhotoStackView: View {
             .accessibilityLabel("Projector night")
             .accessibilityIdentifier("stack.projector")
         }
-        .padding(.horizontal, 20)
+        .padding(.leading, 20)
+        .clearOfStatusColumn(reachesEdge: true, base: 20)
         .padding(.top, 18 + Self.topInset)
     }
 

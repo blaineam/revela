@@ -89,6 +89,7 @@ struct PropShowcaseView: View {
                     .padding(14)
             }
             .padding(.top, 46)
+            .clearOfStatusColumn()
         }
     }
 

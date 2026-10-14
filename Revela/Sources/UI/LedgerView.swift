@@ -62,6 +62,7 @@ struct LedgerView: View {
             .accessibilityLabel("Close the ledger")
             .accessibilityIdentifier("ledger.close")
             .padding(14)
+            .clearOfStatusColumn()
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("ledger.root")
