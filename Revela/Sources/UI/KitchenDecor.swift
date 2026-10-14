@@ -568,9 +568,12 @@ struct FramedMiniPrint: View {
 /// floor is off limits; a dog already inside steps out (outward only), and
 /// one outside stops short of the edge and waits.
 enum DogLane {
+    /// Half the dog's body: his centre must stay this far outside the swing.
+    static let bodyMargin: CGFloat = 30
+
     /// Door-swing footprint: the fridge's x-range plus the hinge-side swing.
     static func blockedZone(fridgeMinX: CGFloat, fridgeMaxX: CGFloat) -> ClosedRange<CGFloat> {
-        (fridgeMinX - 60)...fridgeMaxX
+        (fridgeMinX - 60 - bodyMargin)...(fridgeMaxX + bodyMargin)
     }
 
     /// May a dog at `x` take a step in `direction` (+1 right, -1 left)?
@@ -583,6 +586,20 @@ enum DogLane {
             return direction == outward
         }
         return !zone.contains(x + direction)
+    }
+
+    /// How far (up to `want`) a dog may move this stride without entering
+    /// the zone while the door is open. 0 = wait.
+    static func allowedStep(x: CGFloat, direction: CGFloat, want: CGFloat, doorOpen: Bool,
+                            zone: ClosedRange<CGFloat>) -> CGFloat {
+        guard doorOpen else { return want }
+        if zone.contains(x) {
+            return dogCanAdvance(x: x, direction: direction, doorOpen: true, zone: zone) ? want : 0
+        }
+        let edgeDistance = direction > 0 ? zone.lowerBound - x : x - zone.upperBound
+        // Already facing away from the zone: free; toward it: stop at the edge.
+        let towardZone = (direction > 0 && x < zone.lowerBound) || (direction < 0 && x > zone.upperBound)
+        return towardZone ? max(0, min(want, edgeDistance - 1)) : want
     }
 
     /// A target the dog can actually walk to without entering the zone.
@@ -630,7 +647,16 @@ struct RoamingDog: View {
                 .onTapGesture { pet() }
                 .offset(y: hop ? -14 : 0)
                 .position(x: x, y: anchorY ?? (geo.size.height - 66))
-                .task { await roam(width: geo.size.width) }
+                .task {
+                    // Launch/route states can open the door before the dog
+                    // exists, so read it now rather than waiting for a change.
+                    doorBlocked = avoidZone != nil && doorAngle < -12
+                    if let zone = avoidZone, zone.contains(x) {
+                        // Spawn outside the swing (nothing is on screen yet).
+                        x = zone.lowerBound > 60 ? zone.lowerBound - 30 : zone.upperBound + 30
+                    }
+                    await roam(width: geo.size.width)
+                }
                 .onChange(of: doorAngle) { _, angle in
                     doorBlocked = avoidZone != nil && angle < -12
                     if avoidZone == nil { fleeIfNeeded(angle: angle, width: geo.size.width) }
@@ -712,21 +738,27 @@ struct RoamingDog: View {
         // edge of its swing (or lets him finish stepping out) instead of
         // sliding him through it.
         let stride: CGFloat = 24
+        var target = target
         while !Task.isCancelled, moveSeq == seq, abs(target - x) > 0.5 {
+            if doorBlocked {
+                // The door opened mid-walk: re-aim so he never crosses, or
+                // steps out through the nearer edge if already inside.
+                let safe = DogLane.reachableTarget(from: x, target: target, doorOpen: true, zone: zone)
+                if safe != target { target = safe; facingRight = target > x }
+                if abs(target - x) <= 0.5 { break }
+            }
             let dir: CGFloat = target > x ? 1 : -1
-            guard DogLane.dogCanAdvance(x: x, direction: dir, doorOpen: doorBlocked, zone: zone) else {
+            let step = DogLane.allowedStep(x: x, direction: dir, want: min(stride, abs(target - x)),
+                                           doorOpen: doorBlocked, zone: zone)
+            guard step > 0.5 else {
                 // Wait at the edge until the door closes.
                 walking = false
                 try? await Task.sleep(for: .seconds(0.4))
-                if moveSeq == seq, DogLane.dogCanAdvance(x: x, direction: dir,
-                                                         doorOpen: doorBlocked, zone: zone) {
-                    walking = true
-                }
+                if moveSeq == seq, !doorBlocked { walking = true }
                 continue
             }
-            let step = min(stride, abs(target - x)) * dir
-            let dur = Double(abs(step)) / speed
-            withAnimation(.linear(duration: dur)) { x += step }
+            let dur = Double(step) / speed
+            withAnimation(.linear(duration: dur)) { x += step * dir }
             try? await Task.sleep(for: .seconds(dur))
         }
         if moveSeq == seq { walking = false }

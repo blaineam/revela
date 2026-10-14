@@ -66,23 +66,51 @@ final class RoomLayoutTests: XCTestCase {
     }
 
     func test_dogWaitsOutAnOpenDoorAndResumesWhenItCloses() {
-        let zone = DogLane.blockedZone(fridgeMinX: 200, fridgeMaxX: 400)   // 140...400
+        let zone = DogLane.blockedZone(fridgeMinX: 200, fridgeMaxX: 400)
+        let lo = zone.lowerBound, hi = zone.upperBound
+        XCTAssertEqual(lo, 200 - 60 - DogLane.bodyMargin)
+        XCTAssertEqual(hi, 400 + DogLane.bodyMargin)
         // Door closed: free to roam.
-        XCTAssertTrue(DogLane.dogCanAdvance(x: 139, direction: 1, doorOpen: false, zone: zone))
-        // Door open: stops short of the zone from either side.
-        XCTAssertFalse(DogLane.dogCanAdvance(x: 139.5, direction: 1, doorOpen: true, zone: zone))
-        XCTAssertFalse(DogLane.dogCanAdvance(x: 401, direction: -1, doorOpen: true, zone: zone))
-        XCTAssertTrue(DogLane.dogCanAdvance(x: 100, direction: 1, doorOpen: true, zone: zone))
-        XCTAssertTrue(DogLane.dogCanAdvance(x: 500, direction: -1, doorOpen: true, zone: zone))
+        XCTAssertTrue(DogLane.dogCanAdvance(x: lo - 1, direction: 1, doorOpen: false, zone: zone))
+        XCTAssertEqual(DogLane.allowedStep(x: lo - 5, direction: 1, want: 24, doorOpen: false, zone: zone), 24)
+        // Door open: stops short of the zone from either side, never jumping in.
+        XCTAssertFalse(DogLane.dogCanAdvance(x: lo - 0.5, direction: 1, doorOpen: true, zone: zone))
+        XCTAssertFalse(DogLane.dogCanAdvance(x: hi + 0.5, direction: -1, doorOpen: true, zone: zone))
+        XCTAssertEqual(DogLane.allowedStep(x: lo - 10, direction: 1, want: 24, doorOpen: true, zone: zone), 9, accuracy: 0.001)
+        XCTAssertEqual(DogLane.allowedStep(x: hi + 10, direction: -1, want: 24, doorOpen: true, zone: zone), 9, accuracy: 0.001)
+        XCTAssertEqual(DogLane.allowedStep(x: lo - 10, direction: -1, want: 24, doorOpen: true, zone: zone), 24)
         // Already inside when it opens: may only step out, never deeper.
-        XCTAssertTrue(DogLane.dogCanAdvance(x: 160, direction: -1, doorOpen: true, zone: zone))
-        XCTAssertFalse(DogLane.dogCanAdvance(x: 160, direction: 1, doorOpen: true, zone: zone))
-        XCTAssertTrue(DogLane.dogCanAdvance(x: 380, direction: 1, doorOpen: true, zone: zone))
-        // Targets are clamped to the edge; closed door leaves them alone.
-        XCTAssertEqual(DogLane.reachableTarget(from: 60, target: 500, doorOpen: true, zone: zone), 139)
-        XCTAssertEqual(DogLane.reachableTarget(from: 60, target: 500, doorOpen: false, zone: zone), 500)
-        XCTAssertEqual(DogLane.reachableTarget(from: 160, target: 300, doorOpen: true, zone: zone), 139)
-        XCTAssertEqual(DogLane.reachableTarget(from: 500, target: 50, doorOpen: true, zone: zone), 401)
+        XCTAssertTrue(DogLane.dogCanAdvance(x: lo + 10, direction: -1, doorOpen: true, zone: zone))
+        XCTAssertFalse(DogLane.dogCanAdvance(x: lo + 10, direction: 1, doorOpen: true, zone: zone))
+        XCTAssertTrue(DogLane.dogCanAdvance(x: hi - 10, direction: 1, doorOpen: true, zone: zone))
+        // Targets are clamped to the edge; a closed door leaves them alone.
+        XCTAssertEqual(DogLane.reachableTarget(from: 20, target: 600, doorOpen: true, zone: zone), lo - 1)
+        XCTAssertEqual(DogLane.reachableTarget(from: 20, target: 600, doorOpen: false, zone: zone), 600)
+        XCTAssertEqual(DogLane.reachableTarget(from: lo + 10, target: 300, doorOpen: true, zone: zone), lo - 1)
+        XCTAssertEqual(DogLane.reachableTarget(from: 700, target: 20, doorOpen: true, zone: zone), hi + 1)
+    }
+
+    /// Simulates a whole walk across a canvas while the door stays open: the
+    /// dog must never end a stride inside the zone or on the far side.
+    func test_dogCanNeverCrossAnOpenDoorZoneStrideByStride() {
+        let zone = DogLane.blockedZone(fridgeMinX: 200, fridgeMaxX: 400)
+        for startX in stride(from: CGFloat(10), through: 700, by: 7) where !zone.contains(startX) {
+            for target in [CGFloat(10), 150, 300, 500, 700] {
+                var x = startX, t = target
+                let side = startX < zone.lowerBound ? -1 : 1
+                for _ in 0..<200 {
+                    t = DogLane.reachableTarget(from: x, target: t, doorOpen: true, zone: zone)
+                    guard abs(t - x) > 0.5 else { break }
+                    let dir: CGFloat = t > x ? 1 : -1
+                    let step = DogLane.allowedStep(x: x, direction: dir, want: min(24, abs(t - x)),
+                                                   doorOpen: true, zone: zone)
+                    if step <= 0.5 { break }
+                    x += step * dir
+                    XCTAssertFalse(zone.contains(x), "entered zone from \(startX) to \(target)")
+                    XCTAssertEqual(x < zone.lowerBound ? -1 : 1, side, "crossed from \(startX) to \(target)")
+                }
+            }
+        }
     }
 
     func test_statusGroupStartsBelowTheStatusBlockOnlyWhenOneIsReported() {
@@ -100,7 +128,7 @@ final class RoomLayoutTests: XCTestCase {
             XCTAssertLessThanOrEqual(s, 1)
             XCTAssertGreaterThan(s, 0)
             let gridW = 3 * FridgeShelfLayout.boxWidth * s + 2 * FridgeShelfLayout.gap
-            XCTAssertLessThanOrEqual(gridW + 2 * FridgeShelfLayout.sideMargin, max(interior.width, 0) + 0.5, "width at \(c)")
+            XCTAssertLessThanOrEqual(gridW + 2 * FridgeShelfLayout.sideMargin, interior.width + 0.5, "width at \(c)")
             let rowsH = 4 * (FridgeShelfLayout.boxHeight * s + FridgeShelfLayout.shelfLip)
             XCTAssertLessThanOrEqual(rowsH + 2 * FridgeShelfLayout.verticalMargin, interior.height + 0.5, "height at \(c)")
         }

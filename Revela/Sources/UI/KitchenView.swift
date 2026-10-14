@@ -3401,11 +3401,19 @@ struct WallDecorLayout {
             let leftMid = (Self.sideEdgeMargin + fridgeMinX - Self.plantAllowance) / 2
             let rightMid = canvas.width - leftMid
             let top = fridgeTop
+            let calY = max(top + fridgeHeight * 0.22, 164), photoAY = top + fridgeHeight * 0.50
+            let clockY = max(top + fridgeHeight * 0.20, 164), photoBY = top + fridgeHeight * 0.48
+            // Short canvases (phone landscape): when a pair would stack too
+            // close, fan it out sideways instead of vertically.
+            let needA = halfSize(of: .calendar).height + halfSize(of: .photoA).height + 8
+            let needB = halfSize(of: .clock).height + halfSize(of: .photoB).height + 8
+            let spreadLeft = abs(photoAY - calY) < needA
+            let spreadRight = abs(photoBY - clockY) < needB
             switch piece {
-            case .calendar: return CGPoint(x: leftMid + 18, y: max(top + fridgeHeight * 0.22, 164))
-            case .photoA: return CGPoint(x: leftMid - 14, y: top + fridgeHeight * 0.50)
-            case .clock: return CGPoint(x: rightMid - 12, y: max(top + fridgeHeight * 0.20, 164))
-            case .photoB: return CGPoint(x: rightMid + 14, y: top + fridgeHeight * 0.48)
+            case .calendar: return CGPoint(x: leftMid + (spreadLeft ? 44 : 18), y: calY)
+            case .photoA: return CGPoint(x: leftMid - (spreadLeft ? 44 : 14), y: photoAY)
+            case .clock: return CGPoint(x: rightMid - (spreadRight ? 44 : 12), y: clockY)
+            case .photoB: return CGPoint(x: rightMid + (spreadRight ? 44 : 14), y: photoBY)
             }
         }
     }
