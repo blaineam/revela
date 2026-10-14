@@ -39,14 +39,11 @@ Shoot a roll of film the honest way: no preview, real develop times, and an enve
 
 ## whats_new
 
-Your film rolls are safer. If Revela ever has trouble reading your saved rolls, it now leaves them untouched instead of writing over them, and keeps them intact through later saves, so nothing you've shot is lost.
-
-Also in this update:
-• Archive Lab prints now work like developed rolls: each one keeps its identity, can be saved to Photos, and can be restored.
-• Prints now carry their frame identity from the moment they're made, and older prints are updated to match.
-• Sharing into Revela from other apps works again, as do Revela links and multiple windows on iPad.
-• A developed roll now counts toward your totals even when saving to Photos is turned off.
-• Reliability fixes and polish throughout the studio.
+Optimized for iPhone Duo. Revela now fits the screen whether your Duo is open or folded.
+• The camera keeps its controls in a trailing column and the film-wind lever along the bottom of the finder, clear of the cutout and the status area.
+• In the kitchen, the fridge and plants stand on the floor, wall decor hangs in clear space, and the film boxes fit inside the fridge. The dog now walks in front and waits while the fridge door is open.
+• Buttons on the print stack, ledger, manual and studio no longer sit under the cutout.
+• Scenery now reaches the edges of the screen.
 
 ## marketing_url
 https://wemiller.com/apps/revela/

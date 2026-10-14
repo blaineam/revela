@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 1.1.3 — 2026-10-14
+
+Optimized for iPhone Duo: the studio, kitchen and camera fit the screen opened or folded, and the App Store listing now carries iPhone Duo screenshots in all nine languages.
+
 Camera on wide canvases (iPad, Duo opened): the film-wind lever now runs along the bottom of the finder instead of being squeezed into the trailing column, so it is fully reachable.
 
 Camera on the folded iPhone Duo: the stock badge (two lines), status, flash and Studio now hang in the status stack's strip below the cutout, clock and Wi-Fi ring, flush to the trailing edge; the top plate clears the cutout; the shutter and wind lever ride lower; the finder grows into the freed width.
