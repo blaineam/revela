@@ -36,7 +36,7 @@ DEVICES=(
     "iPad Pro 13-inch (M5):ipad-13"
 )
 
-OUT_DIR="$PROJECT_ROOT/screenshots"
+OUT_DIR="${SHOTS_OUT:-$PROJECT_ROOT/screenshots}"
 
 echo "==> Generating Xcode project"
 xcodegen generate > /dev/null

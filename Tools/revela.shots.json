@@ -1,0 +1,140 @@
+{
+ "targets": [
+  {
+   "key": "iphone-6.9",
+   "device": "${DEVICE_IPHONE_6_9}",
+   "boot": true,
+   "appearance": "light",
+   "seed": [
+    {
+     "domain": "com.blaineam.revela",
+     "key": "RVDemo",
+     "kind": "bool",
+     "value": "true"
+    }
+   ],
+   "locales": "${HANK_LOCALES}",
+   "privacy": {
+    "app": "com.blaineam.revela",
+    "grant": [
+     "camera",
+     "microphone",
+     "photos"
+    ]
+   },
+   "guard": {
+    "appName": "Revela",
+    "strip": 0.03
+   }
+  },
+  {
+   "key": "ipad-13",
+   "device": "${DEVICE_IPAD_13}",
+   "boot": true,
+   "appearance": "light",
+   "seed": [
+    {
+     "domain": "com.blaineam.revela",
+     "key": "RVDemo",
+     "kind": "bool",
+     "value": "true"
+    }
+   ],
+   "locales": "${HANK_LOCALES}",
+   "privacy": {
+    "app": "com.blaineam.revela",
+    "grant": [
+     "camera",
+     "microphone",
+     "photos"
+    ]
+   },
+   "guard": {
+    "appName": "Revela",
+    "strip": 0.03
+   }
+  }
+ ],
+ "scenes": [
+  {
+   "name": "studio",
+   "settleMs": 4700,
+   "steps": [
+    {
+     "do": "launch",
+     "app": "com.blaineam.revela -RVRoute studio {locale_args}"
+    }
+   ]
+  },
+  {
+   "name": "fridge",
+   "settleMs": 4700,
+   "steps": [
+    {
+     "do": "launch",
+     "app": "com.blaineam.revela -RVRoute fridge {locale_args}"
+    }
+   ]
+  },
+  {
+   "name": "camera",
+   "settleMs": 4700,
+   "steps": [
+    {
+     "do": "launch",
+     "app": "com.blaineam.revela -RVRoute camera {locale_args}"
+    }
+   ]
+  },
+  {
+   "name": "shelf",
+   "settleMs": 4700,
+   "steps": [
+    {
+     "do": "launch",
+     "app": "com.blaineam.revela -RVRoute shelf {locale_args}"
+    }
+   ]
+  },
+  {
+   "name": "envelope",
+   "settleMs": 4700,
+   "steps": [
+    {
+     "do": "launch",
+     "app": "com.blaineam.revela -RVRoute envelope {locale_args}"
+    }
+   ]
+  },
+  {
+   "name": "stack",
+   "settleMs": 4700,
+   "steps": [
+    {
+     "do": "launch",
+     "app": "com.blaineam.revela -RVRoute stack {locale_args}"
+    }
+   ]
+  },
+  {
+   "name": "lab",
+   "settleMs": 4700,
+   "steps": [
+    {
+     "do": "launch",
+     "app": "com.blaineam.revela -RVRoute lab {locale_args}"
+    }
+   ]
+  },
+  {
+   "name": "theater",
+   "settleMs": 4700,
+   "steps": [
+    {
+     "do": "launch",
+     "app": "com.blaineam.revela -RVRoute theater {locale_args}"
+    }
+   ]
+  }
+ ]
+}
