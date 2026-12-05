@@ -7,3 +7,5 @@ screenshots/
 
 # Xcode derived data from the screenshot rig — build output, not source.
 .build-screenshots-*/
+
+soren-artifacts/
