@@ -1,0 +1,352 @@
+{
+ "targets": [
+  {
+   "key": "iphone-duo-cover",
+   "device": "${DEVICE_DUO_COVER}",
+   "boot": false,
+   "prepare": true,
+   "appearance": "light",
+   "baseArgs": "-AppleLanguages ({lang}) -AppleLocale {locale}",
+   "guard": {
+    "appName": "Revela",
+    "strip": 0.03
+   },
+   "content": true,
+   "app": "com.blaineam.revela",
+   "locales": "${HANK_LOCALES}",
+   "base": ${HANK_BASE},
+   "scenes": [
+    {
+     "name": "studio",
+     "settleMs": 4000,
+     "content": true,
+     "attempts": 3,
+     "steps": [
+      {
+       "do": "launch",
+       "app": "com.blaineam.revela -RVRoute studio {locale_args}"
+      }
+     ]
+    },
+    {
+     "name": "fridge",
+     "settleMs": 4000,
+     "content": true,
+     "attempts": 3,
+     "steps": [
+      {
+       "do": "launch",
+       "app": "com.blaineam.revela -RVRoute fridge {locale_args}"
+      }
+     ]
+    },
+    {
+     "name": "camera",
+     "settleMs": 4000,
+     "content": true,
+     "attempts": 3,
+     "steps": [
+      {
+       "do": "launch",
+       "app": "com.blaineam.revela -RVRoute camera {locale_args}"
+      }
+     ]
+    },
+    {
+     "name": "shelf",
+     "settleMs": 4000,
+     "content": true,
+     "attempts": 3,
+     "steps": [
+      {
+       "do": "launch",
+       "app": "com.blaineam.revela -RVRoute shelf {locale_args}"
+      }
+     ]
+    },
+    {
+     "name": "envelope",
+     "settleMs": 4000,
+     "content": true,
+     "attempts": 3,
+     "steps": [
+      {
+       "do": "launch",
+       "app": "com.blaineam.revela -RVRoute envelope {locale_args}"
+      }
+     ]
+    },
+    {
+     "name": "stack",
+     "settleMs": 4000,
+     "content": true,
+     "attempts": 3,
+     "steps": [
+      {
+       "do": "launch",
+       "app": "com.blaineam.revela -RVRoute stack {locale_args}"
+      }
+     ]
+    },
+    {
+     "name": "lab",
+     "settleMs": 4000,
+     "content": true,
+     "attempts": 3,
+     "steps": [
+      {
+       "do": "launch",
+       "app": "com.blaineam.revela -RVRoute lab {locale_args}"
+      }
+     ]
+    },
+    {
+     "name": "theater",
+     "settleMs": 4000,
+     "content": true,
+     "attempts": 3,
+     "steps": [
+      {
+       "do": "launch",
+       "app": "com.blaineam.revela -RVRoute theater {locale_args}"
+      }
+     ]
+    }
+   ],
+   "seed": {
+    "RVDemo": true
+   },
+   "privacy": {
+    "app": "com.blaineam.revela",
+    "grant": [
+     "camera",
+     "microphone",
+     "photos"
+    ]
+   }
+  },
+  {
+   "key": "iphone-duo-inner",
+   "device": "${DEVICE_DUO_INNER}",
+   "boot": false,
+   "prepare": true,
+   "appearance": "light",
+   "baseArgs": "-AppleLanguages ({lang}) -AppleLocale {locale}",
+   "guard": {
+    "appName": "Revela",
+    "strip": 0.03
+   },
+   "content": true,
+   "app": "com.blaineam.revela",
+   "locales": "${HANK_LOCALES}",
+   "base": ${HANK_BASE},
+   "scenes": [
+    {
+     "name": "studio",
+     "settleMs": 4000,
+     "content": true,
+     "attempts": 3,
+     "steps": [
+      {
+       "do": "launch",
+       "app": "com.blaineam.revela -RVRoute studio {locale_args}"
+      }
+     ]
+    },
+    {
+     "name": "fridge",
+     "settleMs": 4000,
+     "content": true,
+     "attempts": 3,
+     "steps": [
+      {
+       "do": "launch",
+       "app": "com.blaineam.revela -RVRoute fridge {locale_args}"
+      }
+     ]
+    },
+    {
+     "name": "camera",
+     "settleMs": 4000,
+     "content": true,
+     "attempts": 3,
+     "steps": [
+      {
+       "do": "launch",
+       "app": "com.blaineam.revela -RVRoute camera {locale_args}"
+      }
+     ]
+    },
+    {
+     "name": "shelf",
+     "settleMs": 4000,
+     "content": true,
+     "attempts": 3,
+     "steps": [
+      {
+       "do": "launch",
+       "app": "com.blaineam.revela -RVRoute shelf {locale_args}"
+      }
+     ]
+    },
+    {
+     "name": "envelope",
+     "settleMs": 4000,
+     "content": true,
+     "attempts": 3,
+     "steps": [
+      {
+       "do": "launch",
+       "app": "com.blaineam.revela -RVRoute envelope {locale_args}"
+      }
+     ]
+    },
+    {
+     "name": "stack",
+     "settleMs": 4000,
+     "content": true,
+     "attempts": 3,
+     "steps": [
+      {
+       "do": "launch",
+       "app": "com.blaineam.revela -RVRoute stack {locale_args}"
+      }
+     ]
+    },
+    {
+     "name": "lab",
+     "settleMs": 4000,
+     "content": true,
+     "attempts": 3,
+     "steps": [
+      {
+       "do": "launch",
+       "app": "com.blaineam.revela -RVRoute lab {locale_args}"
+      }
+     ]
+    },
+    {
+     "name": "theater",
+     "settleMs": 4000,
+     "content": true,
+     "attempts": 3,
+     "steps": [
+      {
+       "do": "launch",
+       "app": "com.blaineam.revela -RVRoute theater {locale_args}"
+      }
+     ]
+    }
+   ],
+   "seed": {
+    "RVDemo": true
+   },
+   "privacy": {
+    "app": "com.blaineam.revela",
+    "grant": [
+     "camera",
+     "microphone",
+     "photos"
+    ]
+   }
+  }
+ ],
+ "scenes": [
+  {
+   "name": "studio",
+   "settleMs": 4000,
+   "content": true,
+   "attempts": 3,
+   "steps": [
+    {
+     "do": "launch",
+     "app": "com.blaineam.revela -RVRoute studio {locale_args}"
+    }
+   ]
+  },
+  {
+   "name": "fridge",
+   "settleMs": 4000,
+   "content": true,
+   "attempts": 3,
+   "steps": [
+    {
+     "do": "launch",
+     "app": "com.blaineam.revela -RVRoute fridge {locale_args}"
+    }
+   ]
+  },
+  {
+   "name": "camera",
+   "settleMs": 4000,
+   "content": true,
+   "attempts": 3,
+   "steps": [
+    {
+     "do": "launch",
+     "app": "com.blaineam.revela -RVRoute camera {locale_args}"
+    }
+   ]
+  },
+  {
+   "name": "shelf",
+   "settleMs": 4000,
+   "content": true,
+   "attempts": 3,
+   "steps": [
+    {
+     "do": "launch",
+     "app": "com.blaineam.revela -RVRoute shelf {locale_args}"
+    }
+   ]
+  },
+  {
+   "name": "envelope",
+   "settleMs": 4000,
+   "content": true,
+   "attempts": 3,
+   "steps": [
+    {
+     "do": "launch",
+     "app": "com.blaineam.revela -RVRoute envelope {locale_args}"
+    }
+   ]
+  },
+  {
+   "name": "stack",
+   "settleMs": 4000,
+   "content": true,
+   "attempts": 3,
+   "steps": [
+    {
+     "do": "launch",
+     "app": "com.blaineam.revela -RVRoute stack {locale_args}"
+    }
+   ]
+  },
+  {
+   "name": "lab",
+   "settleMs": 4000,
+   "content": true,
+   "attempts": 3,
+   "steps": [
+    {
+     "do": "launch",
+     "app": "com.blaineam.revela -RVRoute lab {locale_args}"
+    }
+   ]
+  },
+  {
+   "name": "theater",
+   "settleMs": 4000,
+   "content": true,
+   "attempts": 3,
+   "steps": [
+    {
+     "do": "launch",
+     "app": "com.blaineam.revela -RVRoute theater {locale_args}"
+    }
+   ]
+  }
+ ]
+}
