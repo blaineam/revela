@@ -478,6 +478,7 @@ struct WallClock: View {
 /// A frame on the wall or shelf holding one of the user's own photos,
 /// hung the way the photo was shot.
 struct FramedUserPhoto: View {
+    @Environment(\.displayScale) private var displayScale
     let roll: Roll
     let frame: Frame
     var maxSide: CGFloat = 62
@@ -519,8 +520,9 @@ struct FramedUserPhoto: View {
         }
         .task(id: store.frameTick[frame.id] ?? 0) {
             let url = store.frameURL(roll, index: frame.index)
+            let scale = displayScale
             image = await Task.detached {
-                ImageLoading.downsampled(url: url, maxDimension: 160)
+                ImageLoading.downsampled(url: url, maxDimension: 160, displayScale: scale)
             }.value
         }
         .accessibilityLabel("Framed photo")

@@ -6,7 +6,7 @@ import AVFoundation
 /// Downsampled decoding via ImageIO — never inflate a 48 MP frame into a
 /// full bitmap just to fill a thumbnail (that's a jetsam waiting to happen).
 enum ImageLoading {
-    static func downsampled(url: URL, maxDimension: CGFloat) -> UIImage? {
+    static func downsampled(url: URL, maxDimension: CGFloat, displayScale: CGFloat) -> UIImage? {
         let sourceOptions = [kCGImageSourceShouldCache: false] as CFDictionary
         guard let source = CGImageSourceCreateWithURL(url as CFURL, sourceOptions) else {
             return nil
@@ -15,7 +15,7 @@ enum ImageLoading {
             kCGImageSourceCreateThumbnailFromImageAlways: true,
             kCGImageSourceCreateThumbnailWithTransform: true,
             kCGImageSourceShouldCacheImmediately: true,
-            kCGImageSourceThumbnailMaxPixelSize: maxDimension * UIScreen.main.scale,
+            kCGImageSourceThumbnailMaxPixelSize: maxDimension * displayScale,
         ] as CFDictionary
         guard let cg = CGImageSourceCreateThumbnailAtIndex(source, 0, thumbOptions) else {
             return nil

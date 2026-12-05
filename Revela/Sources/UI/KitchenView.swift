@@ -1173,7 +1173,7 @@ private struct FridgeBody: View {
                 // to a bit more than the full swing, so the door tracks the
                 // finger across the whole display.
                 let base: Double = doorOpen ? -104 : 0
-                let screenWidth = UIScreen.main.bounds.width
+                let screenWidth = size.width
                 let proposed = base + Double(value.translation.width / screenWidth) * 120
                 doorAngle = min(0, max(-112, proposed))
                 if !sealPopped, doorAngle < -8, base == 0 {
@@ -1442,6 +1442,7 @@ private struct DoorFlip<Front: View, Back: View>: View, Animatable {
 
 /// One of the user's developed frames, pinned under a magnet dot.
 private struct MagnetPhoto: View {
+    @Environment(\.displayScale) private var displayScale
     @EnvironmentObject private var store: RollStore
     let roll: Roll
     let frame: Frame
@@ -1483,8 +1484,9 @@ private struct MagnetPhoto: View {
                 return
             }
             let url = store.frameURL(roll, index: frame.index)
+            let scale = displayScale
             let loaded = await Task.detached {
-                ImageLoading.downsampled(url: url, maxDimension: 140)
+                ImageLoading.downsampled(url: url, maxDimension: 140, displayScale: scale)
             }.value
             if let loaded {
                 MagnetPhotoCache.shared.setObject(loaded, forKey: key)

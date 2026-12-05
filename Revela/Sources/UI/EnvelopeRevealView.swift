@@ -301,6 +301,7 @@ struct PostageStamp: View {
 }
 
 private struct PeekPrint: View {
+    @Environment(\.displayScale) private var displayScale
     @EnvironmentObject private var store: RollStore
     let roll: Roll
     let frame: Frame
@@ -321,9 +322,10 @@ private struct PeekPrint: View {
         .task(id: store.frameTick[frame.id] ?? 0) {
             let url = store.developedURL(roll, frame: frame)
             let isVideo = frame.isVideo
+            let scale = displayScale
             image = await Task.detached {
                 isVideo ? await ImageLoading.videoPoster(url: url, maxDimension: 400)
-                        : ImageLoading.downsampled(url: url, maxDimension: 400)
+                        : ImageLoading.downsampled(url: url, maxDimension: 400, displayScale: scale)
             }.value
         }
     }

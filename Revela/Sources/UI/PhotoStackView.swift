@@ -295,6 +295,7 @@ struct PhotoStackView: View {
 /// reaches the top of the stack it turns upright in your hand, and lies back
 /// down as it's tucked away.
 struct PrintView: View {
+    @Environment(\.displayScale) private var displayScale
     @EnvironmentObject private var store: RollStore
     let roll: Roll
     let frame: Frame
@@ -329,9 +330,10 @@ struct PrintView: View {
         .task(id: store.frameTick[frame.id] ?? 0) {
             let url = store.developedURL(roll, frame: frame)
             let isVideo = frame.isVideo
+            let scale = displayScale
             let loaded = await Task.detached {
                 isVideo ? await ImageLoading.videoPoster(url: url, maxDimension: 700)
-                        : ImageLoading.downsampled(url: url, maxDimension: 700)
+                        : ImageLoading.downsampled(url: url, maxDimension: 700, displayScale: scale)
             }.value
             if let loaded {
                 image = loaded
@@ -877,6 +879,7 @@ struct PrintPickupOverlay: View {
 
 /// A photo that lives in a frame arrives IN its frame.
 struct FramedPickupView: View {
+    @Environment(\.displayScale) private var displayScale
     @EnvironmentObject private var store: RollStore
     let roll: Roll
     let frame: Frame
@@ -904,8 +907,9 @@ struct FramedPickupView: View {
                height: isPortrait ? 330 : 250)
         .task(id: store.frameTick[frame.id] ?? 0) {
             let url = store.frameURL(roll, index: frame.index)
+            let scale = displayScale
             let loaded = await Task.detached {
-                ImageLoading.downsampled(url: url, maxDimension: 900)
+                ImageLoading.downsampled(url: url, maxDimension: 900, displayScale: scale)
             }.value
             if let loaded {
                 image = loaded

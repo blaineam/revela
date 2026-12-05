@@ -6,11 +6,14 @@ import AVKit
 /// Tap the right side to advance, left to go back; the reel keeps its own
 /// pace if you let it.
 struct ProjectorView: View {
+    @Environment(\.displayScale) private var displayScale
     @EnvironmentObject private var store: RollStore
     @Environment(\.dismiss) private var dismiss
     let roll: Roll
 
     @State private var index = 0
+    /// This view's own width: which half of it a tap landed in.
+    @State private var viewWidth: CGFloat = 0
     @State private var lampDip = false
     @State private var autoAdvance = true
     @State private var timer: Timer?
@@ -138,9 +141,10 @@ struct ProjectorView: View {
             ProjectionState.shared.clear()
             LibraryStaging.clear()
         }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { viewWidth = $0 }
         .contentShape(Rectangle())
         .onTapGesture { location in
-            if location.x > UIScreen.main.bounds.width / 2 {
+            if location.x > viewWidth / 2 {
                 advance(1)
             } else {
                 advance(-1)
@@ -407,8 +411,9 @@ struct ProjectorView: View {
         } else {
             let url = slide.url
             Task {
+                let scale = displayScale
                 let loaded = await Task.detached {
-                    ImageLoading.downsampled(url: url, maxDimension: 2200)
+                    ImageLoading.downsampled(url: url, maxDimension: 2200, displayScale: scale)
                 }.value
                 image = loaded
                 ProjectionState.shared.show(image: loaded, player: nil,
