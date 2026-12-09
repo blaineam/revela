@@ -10,6 +10,9 @@
 |---|----------|------|---------|------------|
 | 1 | Low | Input handling | Share extension, inbox drain and file-URL handler loaded arbitrary-size files fully into memory (memory-exhaustion DoS); now capped at 200 MB per item | this branch |
 | 2 | Low | Path handling | Share extension appended an unsanitised remote filename extension to inbox paths; now strict alphanumeric, max 8 chars | this branch |
+| 3 | Low | Decoder DoS | Lab/develop decoded any image regardless of declared dimensions (crafted ~1 MB PNG declares 400 MP); now refused from the header above 200 MP, fail-closed | this branch |
+| 4 | Low | Input handling | Earlier size cap failed open when file size was unreadable, followed symlinks and had no aggregate budget in the inbox drain; now regular-file-only, fail-closed, 600 MB batch budget | this branch |
+| 5 | Low | Path handling | Projector staging used the unsanitised picker file extension; now sanitised | this branch |
 
 ## Reviewed, no issue
 - Secrets: none in tree or git history (125 commits). `.local-screenshots.conf` holds only local capture settings.
@@ -27,3 +30,4 @@
 | Date | Commit | Passes | Result |
 |------|--------|--------|--------|
 | 2026-12-09 | 940afc2 | 2 | clean |
+| 2026-12-09 | second auditor | 2 | clean (3 further Low findings fixed; regression tests added; earlier cap test covered only extensions, size cap is now tested) |

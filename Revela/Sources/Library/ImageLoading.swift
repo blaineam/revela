@@ -6,6 +6,29 @@ import AVFoundation
 /// Downsampled decoding via ImageIO — never inflate a 48 MP frame into a
 /// full bitmap just to fill a thumbnail (that's a jetsam waiting to happen).
 enum ImageLoading {
+    /// Largest image (width x height) the darkroom will decode. A few KB of
+    /// crafted PNG/TIFF can declare billions of pixels; a real phone or
+    /// medium-format frame is under ~150 MP.
+    static let maxDecodePixels = 200_000_000
+
+    /// Declared pixel count of encoded image data, read from the header
+    /// alone (nothing is decoded). Nil when it can't be read.
+    static func pixelCount(of data: Data) -> Int? {
+        guard let source = CGImageSourceCreateWithData(data as CFData, [kCGImageSourceShouldCache: false] as CFDictionary),
+              let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let w = (props[kCGImagePropertyPixelWidth] as? NSNumber)?.doubleValue,
+              let h = (props[kCGImagePropertyPixelHeight] as? NSNumber)?.doubleValue,
+              w >= 1, h >= 1 else { return nil }
+        let pixels = w * h
+        return pixels > Double(Int.max / 2) ? Int.max / 2 : Int(pixels)
+    }
+
+    /// Whether `data` is an image small enough to decode. Fails closed.
+    static func isDecodable(_ data: Data, maxPixels: Int = maxDecodePixels) -> Bool {
+        guard let pixels = pixelCount(of: data) else { return false }
+        return pixels <= maxPixels
+    }
+
     static func downsampled(url: URL, maxDimension: CGFloat, displayScale: CGFloat) -> UIImage? {
         let sourceOptions = [kCGImageSourceShouldCache: false] as CFDictionary
         guard let source = CGImageSourceCreateWithURL(url as CFURL, sourceOptions) else {

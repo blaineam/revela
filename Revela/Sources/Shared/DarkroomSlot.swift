@@ -29,9 +29,26 @@ enum DarkroomSlot {
         return ok ? raw.lowercased() : fallback
     }
 
+    /// Most bytes one drain of the inbox (plus whatever is already on the
+    /// bench) will pull into memory. Files over the budget stay in the inbox
+    /// for the next drain instead of being loaded all at once.
+    static let maxBatchBytes = 600 * 1024 * 1024
+
     /// File size in bytes, or nil when unreadable.
     static func fileSize(_ url: URL) -> Int? {
         (try? url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize
+    }
+
+    /// Whether a hand-over is a regular file within the size cap. Fails
+    /// CLOSED: an unreadable size, a symlink, a directory or anything else
+    /// that is not a plain file is refused rather than waved through.
+    static func isAcceptable(_ url: URL, limit: Int = maxHandOverBytes) -> Bool {
+        guard let values = try? url.resourceValues(
+                forKeys: [.fileSizeKey, .isRegularFileKey, .isSymbolicLinkKey]),
+              values.isSymbolicLink != true,
+              values.isRegularFile == true,
+              let size = values.fileSize else { return false }
+        return size <= limit
     }
 
     /// The inbox inside a given App Group container.

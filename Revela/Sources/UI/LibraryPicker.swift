@@ -105,9 +105,8 @@ enum LibraryStaging {
                     return
                 }
                 let destination = directory.appendingPathComponent(
-                    UUID().uuidString + "." + (source.pathExtension.isEmpty
-                                               ? (type == .movie ? "mov" : "jpg")
-                                               : source.pathExtension))
+                    UUID().uuidString + "." + DarkroomSlot.safeExtension(
+                        source.pathExtension, fallback: type == .movie ? "mov" : "jpg"))
                 do {
                     try FileManager.default.copyItem(at: source, to: destination)
                     continuation.resume(returning: destination)

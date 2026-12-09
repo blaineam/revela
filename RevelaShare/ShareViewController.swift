@@ -70,7 +70,7 @@ final class ShareViewController: UIViewController {
             } ?? UTType.image.identifier
 
             provider.loadFileRepresentation(forTypeIdentifier: typeID) { url, _ in
-                if let url, (DarkroomSlot.fileSize(url) ?? 0) <= DarkroomSlot.maxHandOverBytes {
+                if let url, DarkroomSlot.isAcceptable(url) {
                     let ext = DarkroomSlot.safeExtension(url.pathExtension)
                     let dest = inbox.appendingPathComponent(prefix + UUID().uuidString + "." + ext)
                     if (try? FileManager.default.copyItem(at: url, to: dest)) != nil {

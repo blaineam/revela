@@ -32,9 +32,16 @@ final class LabRouter: ObservableObject {
     /// Nil = the App Group's DarkroomInbox (always, in the app); tests hand
     /// in a temp directory standing in for the share extension's drop slot.
     private let inboxURL: URL?
+    /// Per-item and per-batch memory caps (tests shrink them).
+    private let maxHandOverBytes: Int
+    private let maxBatchBytes: Int
 
-    init(inboxURL: URL? = nil) {
+    init(inboxURL: URL? = nil,
+         maxHandOverBytes: Int = DarkroomSlot.maxHandOverBytes,
+         maxBatchBytes: Int = DarkroomSlot.maxBatchBytes) {
         self.inboxURL = inboxURL
+        self.maxHandOverBytes = maxHandOverBytes
+        self.maxBatchBytes = maxBatchBytes
     }
 
     /// You stepped through a DOOR — the room fades up from darkness like
@@ -105,7 +112,7 @@ final class LabRouter: ObservableObject {
     func receive(url: URL) {
         let needsAccess = url.startAccessingSecurityScopedResource()
         defer { if needsAccess { url.stopAccessingSecurityScopedResource() } }
-        guard (DarkroomSlot.fileSize(url) ?? 0) <= DarkroomSlot.maxHandOverBytes,
+        guard DarkroomSlot.isAcceptable(url, limit: maxHandOverBytes),
               let data = try? Data(contentsOf: url) else { return }
         handedIn.append(data)
         open()
@@ -121,12 +128,18 @@ final class LabRouter: ObservableObject {
         guard let files = try? FileManager.default.contentsOfDirectory(
             at: inbox, includingPropertiesForKeys: nil), !files.isEmpty else { return }
         var found = false
+        var held = handedIn.reduce(0) { $0 + $1.count }
         for file in files.sorted(by: { $0.lastPathComponent < $1.lastPathComponent }) {
-            if (DarkroomSlot.fileSize(file) ?? 0) <= DarkroomSlot.maxHandOverBytes,
-               let data = try? Data(contentsOf: file) {
-                handedIn.append(data)
-                found = true
+            if DarkroomSlot.isAcceptable(file, limit: maxHandOverBytes) {
+                // Over the batch budget: leave it in the slot for a later drain.
+                if held + (DarkroomSlot.fileSize(file) ?? 0) > maxBatchBytes { break }
+                if let data = try? Data(contentsOf: file) {
+                    handedIn.append(data)
+                    held += data.count
+                    found = true
+                }
             }
+            // Refused entries (oversize, symlinks, directories) are discarded.
             try? FileManager.default.removeItem(at: file)
         }
         if found { open() }

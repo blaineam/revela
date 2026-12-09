@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Security hardening, second pass (no user-visible change): the darkroom refuses images that declare absurd pixel dimensions before decoding them, the inbox drain only accepts plain files (never symlinks or directories), fails closed when a size can't be read and stops at a per-batch memory budget, and the projector's staged copies use a sanitised filename extension.
+
 Security hardening (no user-visible change): photos handed over through the share extension, the darkroom inbox or "Open in Revela" are size-capped before loading, and the extension only writes strictly sanitised filename extensions into the shared inbox.
 
 ## 1.1.3 — 2026-10-14

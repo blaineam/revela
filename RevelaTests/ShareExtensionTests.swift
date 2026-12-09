@@ -188,4 +188,61 @@ final class ShareExtensionTests: XCTestCase {
         XCTAssertEqual(DarkroomSlot.safeExtension("..%2f"), "jpg")
         XCTAssertEqual(DarkroomSlot.safeExtension("waytoolongext"), "jpg")
     }
+
+    // MARK: - Hand-over caps (security)
+
+    func test_isAcceptableFailsClosed() throws {
+        let dir = try Fixtures.tempDirectory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let small = dir.appendingPathComponent("a.jpg")
+        try Data(count: 10).write(to: small)
+        XCTAssertTrue(DarkroomSlot.isAcceptable(small, limit: 10))
+        XCTAssertFalse(DarkroomSlot.isAcceptable(small, limit: 9), "over the cap")
+        XCTAssertFalse(DarkroomSlot.isAcceptable(dir.appendingPathComponent("missing.jpg")), "unreadable size")
+        XCTAssertFalse(DarkroomSlot.isAcceptable(dir), "a directory is not a negative")
+        let link = dir.appendingPathComponent("link.jpg")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: small)
+        XCTAssertFalse(DarkroomSlot.isAcceptable(link), "symlinks are never followed")
+    }
+
+    @MainActor
+    func test_drainRefusesOversizeAndSymlinksButStillRemovesThem() throws {
+        let inbox = try Fixtures.tempDirectory()
+        let outside = try Fixtures.tempDirectory()
+        defer { try? FileManager.default.removeItem(at: inbox); try? FileManager.default.removeItem(at: outside) }
+        try Data(count: 50).write(to: inbox.appendingPathComponent("1-big.jpg"))
+        try Data("ok".utf8).write(to: inbox.appendingPathComponent("2-ok.jpg"))
+        let secret = outside.appendingPathComponent("secret.txt")
+        try Data("secret".utf8).write(to: secret)
+        try FileManager.default.createSymbolicLink(at: inbox.appendingPathComponent("3-link.jpg"),
+                                                   withDestinationURL: secret)
+        let router = LabRouter(inboxURL: inbox, maxHandOverBytes: 10)
+        router.drainSharedInbox()
+        XCTAssertEqual(router.handedIn, [Data("ok".utf8)])
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: inbox.path), [])
+        XCTAssertTrue(FileManager.default.fileExists(atPath: secret.path), "the link target is untouched")
+    }
+
+    @MainActor
+    func test_drainStopsAtTheBatchBudgetAndLeavesTheRestInTheSlot() throws {
+        let inbox = try Fixtures.tempDirectory()
+        defer { try? FileManager.default.removeItem(at: inbox) }
+        for i in 1...4 { try Data(count: 10).write(to: inbox.appendingPathComponent("\(i).jpg")) }
+        let router = LabRouter(inboxURL: inbox, maxHandOverBytes: 10, maxBatchBytes: 25)
+        router.drainSharedInbox()
+        XCTAssertEqual(router.handedIn.count, 2)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: inbox.path).count, 2)
+    }
+
+    func test_decompressionBombDimensionsAreRefused() throws {
+        let jpeg = Fixtures.jpegData(width: 96, height: 64)
+        XCTAssertEqual(ImageLoading.pixelCount(of: jpeg), 96 * 64)
+        XCTAssertTrue(ImageLoading.isDecodable(jpeg))
+        XCTAssertFalse(ImageLoading.isDecodable(jpeg, maxPixels: 96 * 64 - 1))
+        XCTAssertFalse(ImageLoading.isDecodable(Data("not an image".utf8)))
+        // Garbage never reaches a decoder, and neither does a frame over the cap.
+        XCTAssertNil(FilmRenderer.shared.develop(latent: Data("nope".utf8), isRaw: false,
+                                                 stock: FilmStock.catalog[0]))
+        XCTAssertEqual(ImageLoading.maxDecodePixels, 200_000_000)
+    }
 }

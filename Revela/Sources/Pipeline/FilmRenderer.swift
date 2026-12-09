@@ -35,6 +35,9 @@ final class FilmRenderer {
     /// no second pass over the file.
     func develop(latent data: Data, isRaw: Bool, stock: FilmStock,
                  identityJSON: String? = nil) -> Data? {
+        // Decompression-bomb guard: refuse absurd declared dimensions before
+        // any decoder allocates for them (Lab negatives come from outside).
+        guard ImageLoading.isDecodable(data) else { return nil }
         guard var image = decodeLatent(data, isRaw: isRaw) else { return nil }
         image = image.transformed(by: .init(translationX: -image.extent.origin.x,
                                             y: -image.extent.origin.y))
