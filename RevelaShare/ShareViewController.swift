@@ -70,8 +70,8 @@ final class ShareViewController: UIViewController {
             } ?? UTType.image.identifier
 
             provider.loadFileRepresentation(forTypeIdentifier: typeID) { url, _ in
-                if let url {
-                    let ext = url.pathExtension.isEmpty ? "jpg" : url.pathExtension
+                if let url, (DarkroomSlot.fileSize(url) ?? 0) <= DarkroomSlot.maxHandOverBytes {
+                    let ext = DarkroomSlot.safeExtension(url.pathExtension)
                     let dest = inbox.appendingPathComponent(prefix + UUID().uuidString + "." + ext)
                     if (try? FileManager.default.copyItem(at: url, to: dest)) != nil {
                         counter.increment()
@@ -82,8 +82,8 @@ final class ShareViewController: UIViewController {
                 // Fallback: raw bytes
                 provider.loadDataRepresentation(forTypeIdentifier: typeID) { data, _ in
                     defer { group.leave() }
-                    guard let data else { return }
-                    let ext = UTType(typeID)?.preferredFilenameExtension ?? "jpg"
+                    guard let data, data.count <= DarkroomSlot.maxHandOverBytes else { return }
+                    let ext = DarkroomSlot.safeExtension(UTType(typeID)?.preferredFilenameExtension ?? "jpg")
                     let dest = inbox.appendingPathComponent(prefix + UUID().uuidString + "." + ext)
                     if (try? data.write(to: dest)) != nil {
                         counter.increment()

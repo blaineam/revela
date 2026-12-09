@@ -180,4 +180,12 @@ final class ShareExtensionTests: XCTestCase {
         XCTAssertEqual(info["UISupportedInterfaceOrientations~iphone"] as? [String],
                        ["UIInterfaceOrientationPortrait"])
     }
+
+    func test_hostileFilenameExtensionsNeverReachThePath() {
+        XCTAssertEqual(DarkroomSlot.safeExtension("HEIC"), "heic")
+        XCTAssertEqual(DarkroomSlot.safeExtension(""), "jpg")
+        XCTAssertEqual(DarkroomSlot.safeExtension("jp g"), "jpg")
+        XCTAssertEqual(DarkroomSlot.safeExtension("..%2f"), "jpg")
+        XCTAssertEqual(DarkroomSlot.safeExtension("waytoolongext"), "jpg")
+    }
 }

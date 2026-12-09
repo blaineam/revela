@@ -105,7 +105,8 @@ final class LabRouter: ObservableObject {
     func receive(url: URL) {
         let needsAccess = url.startAccessingSecurityScopedResource()
         defer { if needsAccess { url.stopAccessingSecurityScopedResource() } }
-        guard let data = try? Data(contentsOf: url) else { return }
+        guard (DarkroomSlot.fileSize(url) ?? 0) <= DarkroomSlot.maxHandOverBytes,
+              let data = try? Data(contentsOf: url) else { return }
         handedIn.append(data)
         open()
     }
@@ -121,7 +122,8 @@ final class LabRouter: ObservableObject {
             at: inbox, includingPropertiesForKeys: nil), !files.isEmpty else { return }
         var found = false
         for file in files.sorted(by: { $0.lastPathComponent < $1.lastPathComponent }) {
-            if let data = try? Data(contentsOf: file) {
+            if (DarkroomSlot.fileSize(file) ?? 0) <= DarkroomSlot.maxHandOverBytes,
+               let data = try? Data(contentsOf: file) {
                 handedIn.append(data)
                 found = true
             }

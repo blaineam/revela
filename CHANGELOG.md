@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Security hardening (no user-visible change): photos handed over through the share extension, the darkroom inbox or "Open in Revela" are size-capped before loading, and the extension only writes strictly sanitised filename extensions into the shared inbox.
+
 ## 1.1.3 — 2026-10-14
 
 Optimized for iPhone Duo: the studio, kitchen and camera fit the screen opened or folded, and the App Store listing now carries iPhone Duo screenshots in all nine languages.
