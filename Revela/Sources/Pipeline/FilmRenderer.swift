@@ -37,7 +37,13 @@ final class FilmRenderer {
                  identityJSON: String? = nil) -> Data? {
         // Decompression-bomb guard: refuse absurd declared dimensions before
         // any decoder allocates for them (Lab negatives come from outside).
-        guard ImageLoading.isDecodable(data) else { return nil }
+        // (RAW latents come from our own camera; only a *known* oversize
+        // dimension refuses them, so an unreadable header can't block a shot.)
+        if isRaw {
+            if let pixels = ImageLoading.pixelCount(of: data), pixels > ImageLoading.maxDecodePixels { return nil }
+        } else {
+            guard ImageLoading.isDecodable(data) else { return nil }
+        }
         guard var image = decodeLatent(data, isRaw: isRaw) else { return nil }
         image = image.transformed(by: .init(translationX: -image.extent.origin.x,
                                             y: -image.extent.origin.y))
