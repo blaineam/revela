@@ -23,8 +23,8 @@ settings:
     # One version for the app AND its share extension — an embedded
     # extension whose version/build differs from its app's is flagged on
     # upload (ITMS-90473). Bump here; every target inherits it.
-    MARKETING_VERSION: "1.1.3"
-    CURRENT_PROJECT_VERSION: "31"
+    MARKETING_VERSION: "1.1.4"
+    CURRENT_PROJECT_VERSION: "32"
 packages:
   # Shared feedback / rating / "other apps" kit (Libraries/MillerKit).
   MillerKit:

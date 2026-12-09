@@ -39,11 +39,7 @@ pellicola,analogico,fotocamera,vintage,grana,35mm,retrò,usa e getta,camera oscu
 Scatta un rullino come si deve: niente anteprima, tempi di sviluppo reali e una busta che vale l'attesa.
 
 ## whats_new
-Ottimizzata per iPhone Duo. Revela ora si adatta allo schermo, sia con il Duo aperto sia chiuso.
-• La fotocamera tiene i comandi in una colonna sul lato e la leva di avanzamento della pellicola lungo la parte bassa del mirino, lontano dall'incavo e dall'area di stato.
-• In cucina, il frigorifero e le piante poggiano sul pavimento, le decorazioni da parete stanno negli spazi liberi e le scatole di pellicola entrano nel frigorifero. Il cane ora passa davanti e aspetta finché lo sportello del frigorifero è aperto.
-• I pulsanti della pila di stampe, del registro, del manuale e dello studio non finiscono più sotto l'incavo.
-• Lo scenario ora arriva fino ai bordi dello schermo.
+Sicurezza e stabilità: le foto condivise con Revela, aperte da un’altra app o lasciate nella casella della camera oscura vengono ora controllate nelle dimensioni prima del caricamento, e le immagini troppo grandi o danneggiate vengono rifiutate in modo pulito invece di rischiare un arresto anomalo.
 
 ## marketing_url
 https://wemiller.com/apps/revela/

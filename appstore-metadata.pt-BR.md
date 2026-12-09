@@ -39,11 +39,7 @@ filme,câmera,analógica,vintage,granulado,35mm,retrô,descartável,lomo,revela�
 Fotografe um rolo do jeito honesto: sem preview, revelação real e um envelope que vale a espera.
 
 ## whats_new
-Otimizado para iPhone Duo. O Revela agora se ajusta à tela, com o seu Duo aberto ou dobrado.
-• A câmera mantém os controles em uma coluna na lateral e a alavanca de avanço do filme ao longo da parte de baixo do visor, longe do recorte e da área de status.
-• Na cozinha, a geladeira e as plantas ficam apoiadas no chão, a decoração de parede fica em espaços livres e as caixas de filme cabem dentro da geladeira. O cachorro agora passa pela frente e espera enquanto a porta da geladeira está aberta.
-• Os botões da pilha de cópias, do livro de registros, do manual e do estúdio não ficam mais sob o recorte.
-• O cenário agora vai até as bordas da tela.
+Segurança e estabilidade: as fotos compartilhadas com o Revela, abertas de outro app ou deixadas na caixa da câmara escura agora têm o tamanho verificado antes de carregar, e imagens grandes demais ou danificadas são recusadas de forma limpa, sem risco de travamento.
 
 ## marketing_url
 https://wemiller.com/apps/revela/

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.4 — 2026-12-09
 
 Security hardening, second pass (no user-visible change): the darkroom refuses images that declare absurd pixel dimensions before decoding them, the inbox drain only accepts plain files (never symlinks or directories), fails closed when a size can't be read and stops at a per-batch memory budget, and the projector's staged copies use a sanitised filename extension.
 

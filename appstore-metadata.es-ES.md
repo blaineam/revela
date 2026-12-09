@@ -39,11 +39,7 @@ fotos analógicas,cámara vintage,carrete,grano,35mm,retro,cámara desechable,la
 Revela un carrete como toca: sin previsualización, tiempos de revelado reales y un sobre que merece la espera.
 
 ## whats_new
-Optimizada para iPhone Duo. Revela ahora se adapta a la pantalla tanto si tu Duo está abierto como plegado.
-• La cámara coloca sus controles en una columna lateral y la palanca de avance de la película a lo largo de la parte inferior del visor, lejos del recorte y de la zona de estado.
-• En la cocina, la nevera y las plantas se apoyan en el suelo, la decoración de pared cuelga en espacios libres y las cajas de película caben dentro de la nevera. El perro ahora pasa por delante y espera mientras la puerta de la nevera está abierta.
-• Los botones de la pila de copias, el registro, el manual y el estudio ya no quedan bajo el recorte.
-• El decorado ahora llega hasta los bordes de la pantalla.
+Seguridad y estabilidad: las fotos compartidas con Revela, abiertas desde otra app o dejadas en la bandeja del cuarto oscuro ahora se comprueban de tamaño antes de cargarse, y las imágenes demasiado grandes o dañadas se rechazan limpiamente en lugar de arriesgar un cierre inesperado.
 
 ## marketing_url
 https://wemiller.com/apps/revela/

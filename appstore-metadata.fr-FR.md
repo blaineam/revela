@@ -39,11 +39,7 @@ pellicule,argentique,appareil photo,vintage,grain,35mm,rétro,jetable,chambre no
 Photographiez une pellicule à l'ancienne : sans aperçu, avec de vrais délais de développement et une enveloppe qui se mérite.
 
 ## whats_new
-Optimisé pour l'iPhone Duo. Revela s'adapte désormais à l'écran, que votre Duo soit ouvert ou replié.
-• L'appareil photo place ses commandes dans une colonne sur le bord et le levier d'avancement du film le long du bas du viseur, à l'écart de l'encoche et de la zone d'état.
-• Dans la cuisine, le réfrigérateur et les plantes reposent sur le sol, la décoration murale s'accroche dans l'espace libre et les boîtes de pellicules tiennent dans le réfrigérateur. Le chien passe désormais devant et attend tant que la porte du réfrigérateur est ouverte.
-• Les boutons de la pile de tirages, du registre, du manuel et du studio ne se trouvent plus sous l'encoche.
-• Le décor s'étend désormais jusqu'aux bords de l'écran.
+Sécurité et stabilité : les photos partagées vers Revela, ouvertes depuis une autre app ou déposées dans la boîte de la chambre noire sont désormais contrôlées en taille avant d’être chargées, et les images trop volumineuses ou endommagées sont refusées proprement au lieu de risquer un plantage.
 
 ## marketing_url
 https://wemiller.com/apps/revela/

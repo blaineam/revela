@@ -40,11 +40,7 @@ film,analog,vintage,retro,körnung,35mm,einwegkamera,dunkelkammer,dia,super 8,fi
 Filme knipsen wie früher: keine Vorschau, echte Entwicklungszeiten und ein Umschlag, auf den sich das Warten lohnt.
 
 ## whats_new
-Optimiert für das iPhone Duo. Revela passt jetzt zum Bildschirm, egal ob dein Duo aufgeklappt oder zugeklappt ist.
-• Die Kamera hat ihre Bedienelemente in einer Spalte am Rand, und der Filmtransporthebel verläuft unten am Sucher – abseits der Aussparung und des Statusbereichs.
-• In der Küche stehen Kühlschrank und Pflanzen auf dem Boden, die Wanddeko hängt an freien Stellen, und die Filmschachteln passen in den Kühlschrank. Der Hund läuft jetzt davor entlang und wartet, solange die Kühlschranktür offen ist.
-• Schaltflächen am Abzugsstapel, im Logbuch, im Handbuch und im Studio liegen nicht mehr unter der Aussparung.
-• Die Kulisse reicht jetzt bis an die Bildschirmränder.
+Sicherheit und Stabilität: Fotos, die in Revela geteilt, aus einer anderen App geöffnet oder im Entwicklungsraum abgelegt werden, werden jetzt vor dem Laden auf ihre Größe geprüft. Zu große oder beschädigte Bilder werden sauber abgelehnt, statt einen Absturz zu riskieren.
 
 ## marketing_url
 https://wemiller.com/apps/revela/

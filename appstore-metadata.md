@@ -38,12 +38,7 @@ film,camera,analog,vintage,grain,35mm,retro,disposable,dispo,darkroom,slide,cine
 Shoot a roll of film the honest way: no preview, real develop times, and an envelope worth waiting for.
 
 ## whats_new
-
-Optimized for iPhone Duo. Revela now fits the screen whether your Duo is open or folded.
-• The camera keeps its controls in a trailing column and the film-wind lever along the bottom of the finder, clear of the cutout and the status area.
-• In the kitchen, the fridge and plants stand on the floor, wall decor hangs in clear space, and the film boxes fit inside the fridge. The dog now walks in front and waits while the fridge door is open.
-• Buttons on the print stack, ledger, manual and studio no longer sit under the cutout.
-• Scenery now reaches the edges of the screen.
+Security and stability: photos shared into Revela, opened from another app, or dropped in the darkroom inbox are now size-checked before they load, and oversized or damaged images are refused cleanly instead of risking a crash.
 
 ## marketing_url
 https://wemiller.com/apps/revela/
