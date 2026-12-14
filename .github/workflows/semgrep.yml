@@ -1,0 +1,37 @@
+# Static security scan (Semgrep OSS). Private repos cannot use GitHub code scanning without Advanced Security,
+# so findings are printed in this job's log and an ERROR-severity finding fails the run.
+# Metrics are off: nothing about this repository is sent to Semgrep. Rules are fetched from the public registry.
+name: semgrep
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: '17 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: semgrep-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Install Semgrep
+        run: pipx install semgrep==1.189.0
+      - name: Scan
+        run: >
+          semgrep scan
+          --metrics=off
+          --config p/security-audit --config p/secrets
+          --severity ERROR --error
+          --exclude node_modules --exclude Pods --exclude .build --exclude vendor --exclude '*.min.js'
