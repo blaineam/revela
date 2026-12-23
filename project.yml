@@ -90,6 +90,7 @@ targets:
     sources:
       - Revela/Sources
       - Revela/Resources/Assets.xcassets
+      - Revela/Resources/AppIcon.icon
       - Revela/Resources/Localizable.xcstrings
       - Revela/Resources/InfoPlist.xcstrings
       - path: Revela/Resources/Sounds
