@@ -5,6 +5,11 @@ set -euo pipefail
 # project.yml is the source of truth — the .xcodeproj is generated, never
 # committed. Install XcodeGen and produce it before Xcode Cloud looks for it.
 
+# Stop at once when this version is already on sale (shared guard, pinned). Goes on if it can't be fetched.
+if guard=$(curl -fsSL --max-time 20 https://raw.githubusercontent.com/blaineam/ark/269cfb610acf7041a0ebe5f9124fed78f88bf99e/ci/xcc-version-guard.sh); then
+  bash -c "$guard" xcc-version-guard "${CI_PRIMARY_REPOSITORY_PATH:-.}" || exit 1
+fi
+
 echo "=== Revela: Xcode Cloud post-clone ==="
 
 cd "$CI_PRIMARY_REPOSITORY_PATH"
