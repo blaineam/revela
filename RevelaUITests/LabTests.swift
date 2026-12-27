@@ -25,10 +25,17 @@ final class LabTests: RevelaUITestCase {
         // Keep agitating until the prints are fully up (progress reads the
         // smaller of agitation and the developer's own progress).
         for n in 0..<8 {
+            // Snapshots, not element queries: developing can finish between
+            // two queries and take the bar and the tray off screen with it.
             guard (el("lab.title").value as? String) == "developing",
-                  el("lab.progress").exists, el("lab.progress").label != "100%" else { break }
+                  let progress = try? el("lab.progress").snapshot(), progress.label != "100%",
+                  let frame = (try? tray.snapshot())?.frame else { break }
             let (from, to) = sweeps[n % sweeps.count]
-            drag(tray, from: from, to: to)   // frame-anchored: the tray may go mid-sweep
+            let origin = app.coordinate(withNormalizedOffset: .zero)
+            func point(_ v: CGVector) -> XCUICoordinate {
+                origin.withOffset(CGVector(dx: frame.minX + frame.width * v.dx, dy: frame.minY + frame.height * v.dy))
+            }
+            point(from).press(forDuration: 0.05, thenDragTo: point(to))
         }
         // Scanning then delivery (the scanner runs fast in test mode).
         waitForValue(el("lab.title"), "delivered")

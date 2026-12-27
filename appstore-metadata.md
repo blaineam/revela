@@ -31,6 +31,9 @@ Project finished rolls onto the big screen over AirPlay — a real projector nig
 
 One price. No subscription. No account. Your photographs never leave your devices.
 
+This uses Apple's Standard Terms of Use (EULA):
+https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
+
 ## keywords
 film,camera,analog,vintage,grain,35mm,retro,disposable,dispo,darkroom,slide,cine,super 8
 
@@ -38,7 +41,7 @@ film,camera,analog,vintage,grain,35mm,retro,disposable,dispo,darkroom,slide,cine
 Shoot a roll of film the honest way: no preview, real develop times, and an envelope worth waiting for.
 
 ## whats_new
-Security and stability: photos shared into Revela, opened from another app, or dropped in the darkroom inbox are now size-checked before they load, and oversized or damaged images are refused cleanly instead of risking a crash.
+A small maintenance update. No new features or changes to how the app works.
 
 ## marketing_url
 https://wemiller.com/apps/revela/
