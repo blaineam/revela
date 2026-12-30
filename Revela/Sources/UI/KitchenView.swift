@@ -2624,7 +2624,10 @@ private struct ShelfFloor: View {
         .onChange(of: shelfRolls.count) { _, _ in dealSlots() }
         .overlay {
             if let roll = openRoll {
-                PhotoStackView(roll: roll, onDone: { openRoll = nil })
+                PhotoStackView(roll: roll, onDone: {
+                    openRoll = nil
+                    PlansOffer.center.calmMoment()
+                })
                     .transition(.opacity.combined(with: .scale(scale: 1.04)))
                     .zIndex(30)
             }
@@ -2655,6 +2658,7 @@ private struct ShelfFloor: View {
         .fullScreenCover(item: $revealRoll) { roll in
             EnvelopeRevealView(roll: roll) {
                 store.markOpened(roll)
+                PlansOffer.center.finishedSomething()
                 DispatchQueue.main.asyncAfter(deadline: .now() + Choreo.t(0.3)) {
                     openRoll = roll
                 }

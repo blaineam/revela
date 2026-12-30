@@ -66,6 +66,7 @@ struct RevelaPlansView: View {
         .preferredColorScheme(.dark)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("plans.root")
+        .onAppear { PlansOffer.center.plansOpened() }
         .task { await shop.refresh() }
         .task {
             shop.clearMessage()

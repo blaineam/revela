@@ -1,5 +1,6 @@
 import SwiftUI
 import MillerKit
+import MillerSuite
 
 @main
 struct RevelaApp: App {
@@ -39,6 +40,7 @@ struct RevelaApp: App {
     var body: some Scene {
         WindowGroup {
             ContentView()
+                .suiteOffer(PlansOffer.center) { RevelaPlansView() }
                 .environmentObject(store)
                 .environmentObject(rating)
                 .task { if Self.asksForRatings { rating.recordLaunch() } }
@@ -52,7 +54,7 @@ struct RevelaApp: App {
                 .onChange(of: store.rollsDeveloped) { _, _ in
                     if Self.asksForRatings { rating.recordSignificantAction() }
                 }
-                .requestReviewAfterSuccess(rating, when: Self.asksForRatings && store.rollsDeveloped > 0)
+                .requestReviewAfterSuccess(rating, when: Self.asksForRatings && store.rollsDeveloped > 0 && PlansOffer.center.mayAskForReview)
                 .preferredColorScheme(.dark)
                 .onChange(of: scenePhase) { _, phase in
                     switch phase {

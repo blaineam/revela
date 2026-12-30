@@ -1,3 +1,4 @@
+import MillerSuite
 import SwiftUI
 
 /// Why a selling screen is on: what the person reached for.
@@ -144,5 +145,28 @@ struct ShopMessage: View {
                 .background(ShopTheme.card, in: RoundedRectangle(cornerRadius: 12))
                 .accessibilityIdentifier("shop.message")
         }
+    }
+}
+
+/// Shows the film counter by itself, once, after the first envelope has been
+/// opened and the prints put away, and then rarely (`SuiteOfferPolicy` has the
+/// rules). Never to anyone who bought something.
+@MainActor
+enum PlansOffer {
+    static let center = makeCenter()
+
+    private static func makeCenter() -> SuiteOfferCenter {
+        let center = SuiteOfferCenter(
+            policy: SuiteOfferPolicy(appID: RevelaProducts.prefix, rules: .utility),
+            productIDs: [RevelaProducts.everything],
+            ownership: {
+                await RevelaShop.shared.refresh()
+                guard RevelaGate.shared.hasAnswer else { return .unknown }
+                return await .check(alreadyPaid: RevelaGate.shared.access.hasEverything)
+            })
+        #if DEBUG
+        center.isEnabled = !UITestMode.isOn && ScreenshotStage.route == nil
+        #endif
+        return center
     }
 }
