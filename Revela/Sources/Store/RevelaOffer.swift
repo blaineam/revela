@@ -9,6 +9,8 @@ enum RevelaOffer: Identifiable, Equatable {
     case darkroom
     case oneHour
     case instant
+    /// The plans that cover Revela and my other apps.
+    case plans
 
     var id: String {
         switch self {
@@ -18,6 +20,19 @@ enum RevelaOffer: Identifiable, Equatable {
         case .darkroom: return "darkroom"
         case .oneHour: return "onehour"
         case .instant: return "instant"
+        case .plans: return "plans"
+        }
+    }
+
+    /// The purchase that's selected when the plans screen opens for it.
+    var productID: String? {
+        switch self {
+        case .freeFilm, .everything: return nil
+        case .film(let stock): return RevelaProducts.film(stock)
+        case .darkroom: return RevelaProducts.darkroom
+        case .oneHour: return RevelaProducts.oneHour
+        case .instant: return RevelaProducts.instant
+        case .plans: return "\(RevelaProducts.prefix).suite.suite.yearly"
         }
     }
 }

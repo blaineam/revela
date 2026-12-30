@@ -4,7 +4,7 @@
 
 Revela becomes free, with one film stock the person chooses. The other eleven films, the darkroom, the one-hour lab and instant developing are one-time purchases, and "Everything in Revela" is all of it, including what's added later. Miller Suite, Player Won and Ultimate plans include everything. Everyone who bought Revela before keeps everything. The rules are in `docs/PLANS.md`.
 
-New screens: the film counter (from the owner's manual), the free film choice, and a page for each film that shows a photo developed on it. Locked boxes in the fridge carry a price, and the hall ends in a dark door until the darkroom opens.
+New screens: the film counter (from the owner's manual), which is the plans screen all the apps share, with Revela's own pictures; the free film choice, and a page for each film that shows a photo developed on it. Locked boxes in the fridge carry a price, and the hall ends in a dark door until the darkroom opens.
 
 The darkroom opens by itself after ten developed rolls (it was three). A darkroom that is already open stays open. Overnight is now the lab a new person starts with.
 

@@ -24,9 +24,15 @@ Store. The dollar amounts here are only what to enter in App Store Connect.
 
 ## Where it lives
 `Revela/Sources/Store`: `RevelaAccess` (the rules, no StoreKit), `RevelaGate` (what this
-person has), `RevelaShop` (buying, restoring), `RevelaPlansView` (THE FILM COUNTER),
+person has), `RevelaShop` (buying, restoring), `RevelaPlansView` (THE FILM COUNTER: Revela's
+pictures, words and prices for the shared `SuiteShowcaseView`), `PlansArt` (the pictures),
 `FilmChoiceView` (the free film, and one film for sale), `RevelaOffer` (which screen
 opens for which lock).
+
+The plans screen is the shared paywall from MillerSuite (`Sources/MillerSuite/Showcase`).
+This branch needs a MillerSuite copy that has it: refresh `Packages/MillerSuite` with
+`scripts/sync-miller-suite.sh` first. The app icons in `Assets.xcassets/SuiteIcons` are only
+for the pictures of the three plans. No icon may show twice in one picture.
 
 ## Purchases to create
 `docs/purchases.json` holds the sixteen one-time purchases with names and descriptions

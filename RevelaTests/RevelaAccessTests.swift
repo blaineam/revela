@@ -294,4 +294,23 @@ final class RevelaLocksTests: XCTestCase {
         XCTAssertEqual(seen.count, FilmStock.catalog.count)
         for scene in SampleScene.allCases { XCTAssertNotNil(UIImage(named: scene.rawValue), scene.rawValue) }
     }
+    /// What the plans screen counts on: twelve films, as it says, colors that
+    /// keep the house rule, and a picture for every app it shows, once each.
+    @MainActor
+    func test_thePlansScreenHasWhatItShows() {
+        XCTAssertEqual(FilmStock.catalog.count, 12, "the plans screen says twelve films, in its title and on the first card")
+        XCTAssertEqual(RevelaPlansView.theme.forbiddenColors, [])
+        let shown = ["revela"] + SuiteBundles.games + SuiteBundles.utilities
+        XCTAssertEqual(Set(shown).count, shown.count)
+        for name in shown { XCTAssertNotNil(UIImage(named: "suite-\(name)"), name) }
+    }
+
+    func test_everyOfferOpensOnItsOwnPurchase() {
+        XCTAssertEqual(RevelaOffer.film("velvet50").productID, RevelaProducts.film("velvet50"))
+        XCTAssertEqual(RevelaOffer.darkroom.productID, RevelaProducts.darkroom)
+        XCTAssertEqual(RevelaOffer.oneHour.productID, RevelaProducts.oneHour)
+        XCTAssertEqual(RevelaOffer.instant.productID, RevelaProducts.instant)
+        XCTAssertNil(RevelaOffer.everything.productID, "the bundle is what it opens on anyway")
+        XCTAssertEqual(SuiteProductID.parse(RevelaOffer.plans.productID ?? "")?.tier, .suite)
+    }
 }

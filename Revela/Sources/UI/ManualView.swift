@@ -261,7 +261,7 @@ struct ManualView: View {
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("manual.root")
         .sheet(isPresented: $showLedger) { LedgerView() }
-        .sheet(isPresented: $showSuite) { SuiteView() }
+        .sheet(isPresented: $showSuite) { RevelaPlansView(focus: .plans) }
         .sheet(isPresented: $showCounter) { RevelaPlansView() }
         .task {
             await RevelaShop.shared.refresh()

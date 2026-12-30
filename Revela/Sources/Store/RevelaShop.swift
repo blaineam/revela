@@ -126,19 +126,6 @@ final class RevelaShop {
     /// "$1.99", or nil while the App Store hasn't answered.
     func price(_ id: String) -> String? { products[id]?.displayPrice }
 
-    /// What buying every part by itself would cost, as "$29.86". Nil unless
-    /// every price is known and the bundle really is cheaper.
-    var separatePrice: String? {
-        let parts = RevelaProducts.films.dropFirst() + [RevelaProducts.darkroom, RevelaProducts.instant,
-                                                        RevelaProducts.oneHour]
-        guard let everything = products[RevelaProducts.everything] else { return nil }
-        let prices = parts.compactMap { products[$0]?.price }
-        guard prices.count == parts.count else { return nil }
-        let total = prices.reduce(Decimal(0), +)
-        guard total > everything.price else { return nil }
-        return total.formatted(everything.priceFormatStyle)
-    }
-
     // MARK: - Buying
 
     /// A screen that has just opened doesn't repeat what the last one said.

@@ -75,6 +75,24 @@ final class SuiteMembershipTests: XCTestCase {
         XCTAssertTrue(lifetime.ownsLifetime)
     }
 
+    /// Nobody is offered what their plan already includes.
+    func testWhatAPlanIncludes() async throws {
+        let id = { (plan: String) in "com.blaineam.revela.suite.\(plan)" }
+        let none = try await makeMembership(holding: nil)
+        XCTAssertFalse(none.includes(planID: id("suite.monthly")))
+        let suite = try await makeMembership(holding: "suite.monthly")
+        XCTAssertTrue(suite.includes(planID: id("suite.yearly")))
+        XCTAssertFalse(suite.includes(planID: id("playerwon.monthly")))
+        XCTAssertFalse(suite.includes(planID: id("ultimate.lifetime")))
+        let ultimate = try await makeMembership(holding: "ultimate.yearly")
+        XCTAssertTrue(ultimate.includes(planID: id("playerwon.monthly")))
+        XCTAssertTrue(ultimate.includes(planID: id("ultimate.monthly")))
+        XCTAssertFalse(ultimate.includes(planID: id("ultimate.lifetime")), "a subscriber may still pay once")
+        let lifetime = try await makeMembership(holding: "ultimate.lifetime", expires: false)
+        XCTAssertTrue(lifetime.includes(planID: id("ultimate.lifetime")))
+        XCTAssertTrue(lifetime.includes(planID: id("suite.yearly")))
+    }
+
     func testRevelaSellsPlayerWonToo() {
         XCTAssertEqual(SuiteConfig.playerWonIDs, ["com.blaineam.revela.suite.playerwon.monthly",
                                                   "com.blaineam.revela.suite.playerwon.yearly"])

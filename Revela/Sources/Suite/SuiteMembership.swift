@@ -69,6 +69,8 @@ final class SuiteMembership {
     private(set) var owned = false
     /// That plan is the one-time Ultimate Lifetime.
     private(set) var ownsLifetime = false
+    /// Which family of plans it is.
+    private(set) var tier: SuiteTier?
 
     @ObservationIgnored private let access: SuiteAccess?
 
@@ -88,6 +90,15 @@ final class SuiteMembership {
         let entitlement = await access.refresh()
         owned = SuiteConfig.covers(entitlement)
         ownsLifetime = owned && (entitlement?.isLifetime ?? false)
+        tier = owned ? entitlement?.tier : nil
+    }
+
+    /// Whether what they have already includes the plan with this product id.
+    /// A subscriber may still buy Ultimate Lifetime.
+    func includes(planID: String) -> Bool {
+        guard owned, let tier, let plan = SuiteProductID.parse(planID) else { return false }
+        if ownsLifetime { return true }
+        return !plan.isLifetime && (tier == .ultimate || tier == plan.tier)
     }
 
     /// Prices from StoreKit; safe to call again if the first try found none.
