@@ -29,7 +29,7 @@ final class SuiteTests: RevelaUITestCase {
         entry.tap()
         waitFor(el("suite.root"))
 
-        let plans = [("suite.monthly", "$9.99"), ("suite.yearly", "$79.99"),
+        let plans = [("suite.monthly", "$14.99"), ("suite.yearly", "$119.99"),
                      ("playerwon.monthly", "$9.99"), ("playerwon.yearly", "$79.99"),
                      ("ultimate.monthly", "$17.99"), ("ultimate.yearly", "$149.99"),
                      ("ultimate.lifetime", "$499.99")]
