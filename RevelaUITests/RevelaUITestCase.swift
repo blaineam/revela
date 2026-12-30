@@ -230,3 +230,35 @@ class RevelaUITestCase: XCTestCase {
     /// The shelf slot for a stock.
     func shelfRoll(_ stockID: String) -> XCUIElement { el("shelf.roll.\(stockID)") }
 }
+
+extension RevelaUITestCase {
+    /// Brings something on the plans screen to where a tap lands on it. The buy
+    /// panel (its choices, then the button) lies over the bottom of the page on a
+    /// phone; on a wide screen the choices have a column of their own.
+    func scrollOnPlans(to element: XCUIElement) {
+        waitFor(element)
+        let buy = button("SuiteShowcaseBuy")
+        waitFor(buy)
+        for _ in 0..<24 {
+            let page = el("SuiteShowcasePage").frame
+            let f = element.frame
+            let beside = buy.frame.minX >= page.maxX
+            let choices = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'SuiteOffer.'"))
+            let panelTop = choices.allElementsBoundByIndex.map(\.frame.minY).reduce(buy.frame.minY, min)
+            let inSidebar = beside && f.midX > page.maxX
+            let bottom = inSidebar ? buy.frame.minY - 20 : beside ? page.maxY - 40 : panelTop - 40
+            let top = page.minY + 90
+            let x = inSidebar ? buy.frame.minX + 4 : page.minX + 12
+            let room = bottom - top - 20
+            let distance: CGFloat
+            if f.midY > bottom { distance = -min(f.midY - bottom + 60, room) }
+            else if f.midY < top { distance = min(top - f.midY + 60, room) }
+            else { break }
+            let origin = app.coordinate(withNormalizedOffset: .zero)
+            let start = origin.withOffset(CGVector(dx: x, dy: distance < 0 ? bottom - 10 : top + 10))
+            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: distance)),
+                        withVelocity: .slow, thenHoldForDuration: 0.1)
+        }
+        XCTAssertTrue(element.isHittable, "\(element) scrolled into view")
+    }
+}

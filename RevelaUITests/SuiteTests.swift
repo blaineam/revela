@@ -31,7 +31,7 @@ final class SuiteTests: RevelaUITestCase {
         for bundle in bundles {
             let card = button("SuiteBundle.\(bundle.tier)")
             waitFor(card)
-            scroll(to: card, in: "SuiteShowcasePage")
+            scrollOnPlans(to: card)
             card.tap()
             for plan in bundle.plans {
                 waitForLabelContaining(button("SuiteOffer.com.blaineam.revela.suite.\(plan.id)"), plan.price)
@@ -46,8 +46,7 @@ final class SuiteTests: RevelaUITestCase {
         XCTAssertTrue(button("SuiteRedeemOfferCode").exists)
     }
 
-    /// The buy panel covers the bottom of the page, so a card counts as in
-    /// reach only once a tap would land on it.
+    /// Swipes a page up until a tap would land on the element.
     private func scroll(to element: XCUIElement, in root: String) {
         waitFor(element)
         var tries = 0
