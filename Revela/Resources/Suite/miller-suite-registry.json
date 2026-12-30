@@ -7,7 +7,9 @@
     "com.cenode.Tri-Add",
     "com.blainemiller.ridgeshot",
     "com.blainemiller.parlor",
-    "com.wemiller.afterglow"
+    "com.wemiller.afterglow",
+    "com.cenode.TechyOwlFlyer",
+    "com.blaineam.revela"
   ],
   "utilities": [
     "com.blainemiller.Deepsi",
@@ -22,7 +24,6 @@
     "com.blaineam.revela",
     "com.blainemiller.Sami",
     "com.blainemiller.SightQuick",
-    "com.cenode.TechyOwlFlyer",
     "com.wemiller.blade",
     "com.blainemiller.Tom",
     "com.blainemiller.Monkr",

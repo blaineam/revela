@@ -160,12 +160,7 @@ final class RevelaShowcaseStore: SuiteShowcaseStore {
     /// what they already paid for.
     var offers: [SuiteShowcaseOffer] {
         guard gate.hasAnswer else { return [] }
-        return own + plans.offers.map { plan in
-            // The package lists Player Won as Revela's own plan; its id says which it is.
-            var plan = plan
-            plan.bundle = plan.bundle ?? SuiteProductID.parse(plan.id)?.tier
-            return plan
-        }
+        return own + plans.offers
     }
 
     private var own: [SuiteShowcaseOffer] {

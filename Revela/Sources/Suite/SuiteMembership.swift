@@ -15,16 +15,13 @@ enum SuiteConfig {
     static let keychainService = "com.blainemiller.suite.entitlement"
     static let cloudContainer = "iCloud.com.blainemiller.suite"
 
-    /// The shared package lists an app as a utility or a game, and offers the
-    /// Player Won plans only in games. Revela sells them as well.
-    static let playerWonIDs = [SuitePeriod.monthly, .yearly].map {
-        SuiteProductID(bundleID: bundleID, tier: .playerWon, period: $0).string
-    }
+    /// Both a utility and a game, as the bundled app list has it.
+    static let family = AppFamily.both
 
     /// Whether a plan opens Revela: any running one does.
     static func covers(_ entitlement: SuiteEntitlement?, at now: Date = Date()) -> Bool {
         guard let entitlement else { return false }
-        return entitlement.covers(family: .utility, at: now) || entitlement.covers(family: .game, at: now)
+        return entitlement.covers(family: family, at: now)
     }
 
     static func catalog(in bundle: Bundle = .main) -> SuiteCatalog? {
@@ -63,8 +60,7 @@ enum SuiteConfig {
 final class SuiteMembership {
     static let shared = SuiteMembership()
 
-    let paywall = SuitePaywallModel(bundleID: SuiteConfig.bundleID, family: .utility,
-                                    ownSubscriptionIDs: SuiteConfig.playerWonIDs)
+    let paywall = SuitePaywallModel(bundleID: SuiteConfig.bundleID, family: SuiteConfig.family)
     /// A Miller Suite, Player Won or Ultimate plan, bought here or in another app.
     private(set) var owned = false
     /// That plan is the one-time Ultimate Lifetime.

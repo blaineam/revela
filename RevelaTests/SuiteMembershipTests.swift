@@ -94,12 +94,11 @@ final class SuiteMembershipTests: XCTestCase {
     }
 
     func testRevelaSellsPlayerWonToo() {
-        XCTAssertEqual(SuiteConfig.playerWonIDs, ["com.blaineam.revela.suite.playerwon.monthly",
-                                                  "com.blaineam.revela.suite.playerwon.yearly"])
-        for id in SuiteConfig.playerWonIDs {
-            XCTAssertEqual(SuiteProductID.parse(id)?.tier, .playerWon)
-            XCTAssertEqual(SuiteProductID.parse(id)?.belongs(to: SuiteConfig.bundleID), true)
-        }
+        let ids = StoreKitSuiteSource.productIDs(bundleID: SuiteConfig.bundleID, family: SuiteConfig.family)
+        let playerWon = ids.filter { SuiteProductID.parse($0)?.tier == .playerWon }
+        XCTAssertEqual(playerWon, ["com.blaineam.revela.suite.playerwon.monthly",
+                                   "com.blaineam.revela.suite.playerwon.yearly"])
+        XCTAssertEqual(ids.count, 7, "both smaller plans, and Ultimate with its lifetime")
     }
 
     func testAnEndedPlanCoversNothing() throws {
@@ -112,7 +111,8 @@ final class SuiteMembershipTests: XCTestCase {
     }
 
     func testBundledRegistryAndRootShip() throws {
-        XCTAssertEqual(SuiteConfig.catalog()?.family(of: SuiteConfig.bundleID), .utility)
+        XCTAssertEqual(SuiteConfig.catalog()?.family(of: SuiteConfig.bundleID), .both)
+        XCTAssertEqual(SuiteConfig.catalog()?.family(of: "com.cenode.TechyOwlFlyer"), .game)
         XCTAssertNotNil(Bundle.main.url(forResource: "AppleRootCA-G3", withExtension: "cer"))
         XCTAssertNotNil(SuiteConfig.access())
     }
