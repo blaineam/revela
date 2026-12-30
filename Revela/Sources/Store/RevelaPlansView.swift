@@ -118,13 +118,15 @@ struct RevelaPlansView: View {
 enum SuiteBundles {
     static let games = ["zap", "parlor", "tilebreak", "tri-add", "pinline", "ridgeshot", "kern", "afterglow", "wise-flyer"]
     static let utilities = ["blip", "blade", "luma", "ari", "sami", "enter-space", "haven", "pano-owl", "embr",
-                            "mi-speaks", "deepsi", "keystone", "sightquick", "tom", "monkr", "wise-flyer"]
+                            "mi-speaks", "deepsi", "keystone", "sightquick", "tom", "monkr"]
+    /// Listed among the games above, and part of Miller Suite too.
+    static let alsoUtilities = ["wise-flyer"]
 
     static var all: [SuiteShowcaseContent.Bundle] {
         [.init(tier: .playerWon, title: "Player Won", detail: String(localized: "Revela and every game."),
                art: AnyViewBox(wall(games, [Color(red: 1.0, green: 0.36, blue: 0.55), Color(red: 0.48, green: 0.17, blue: 0.88)]))),
          .init(tier: .suite, title: "Miller Suite", detail: String(localized: "Revela and every utility."),
-               art: AnyViewBox(wall(utilities, [Color(red: 0.25, green: 0.42, blue: 1.0), Color(red: 0.06, green: 0.64, blue: 0.78)]))),
+               art: AnyViewBox(wall(utilities + alsoUtilities, [Color(red: 0.25, green: 0.42, blue: 1.0), Color(red: 0.06, green: 0.64, blue: 0.78)]))),
          .init(tier: .ultimate, title: "Ultimate", detail: String(localized: "Every app and every game."),
                art: AnyViewBox(wall(mixed, [Color(red: 1.0, green: 0.36, blue: 0.24), Color(red: 0.63, green: 0.17, blue: 0.88)])))]
     }
