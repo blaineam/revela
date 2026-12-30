@@ -112,7 +112,7 @@ final class SuiteMembershipTests: XCTestCase {
 
     func testBundledRegistryAndRootShip() throws {
         XCTAssertEqual(SuiteConfig.catalog()?.family(of: SuiteConfig.bundleID), .both)
-        XCTAssertEqual(SuiteConfig.catalog()?.family(of: "com.cenode.TechyOwlFlyer"), .game)
+        XCTAssertEqual(SuiteConfig.catalog()?.family(of: "com.cenode.TechyOwlFlyer"), .both)
         XCTAssertNotNil(Bundle.main.url(forResource: "AppleRootCA-G3", withExtension: "cer"))
         XCTAssertNotNil(SuiteConfig.access())
     }

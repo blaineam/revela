@@ -118,7 +118,7 @@ struct RevelaPlansView: View {
 enum SuiteBundles {
     static let games = ["zap", "parlor", "tilebreak", "tri-add", "pinline", "ridgeshot", "kern", "afterglow", "wise-flyer"]
     static let utilities = ["blip", "blade", "luma", "ari", "sami", "enter-space", "haven", "pano-owl", "embr",
-                            "mi-speaks", "deepsi", "keystone", "sightquick", "tom", "monkr"]
+                            "mi-speaks", "deepsi", "keystone", "sightquick", "tom", "monkr", "wise-flyer"]
 
     static var all: [SuiteShowcaseContent.Bundle] {
         [.init(tier: .playerWon, title: "Player Won", detail: String(localized: "Revela and every game."),
