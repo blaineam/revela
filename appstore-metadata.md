@@ -71,9 +71,9 @@ ONE-TIME PURCHASES (16, non-consumable):
 - Instant Developing: load a roll with "Honest roll" off, prints ready when the roll is finished.
 - One-Hour Lab: the "Rush" develop time. Overnight and Send-away are always free.
 
-WHERE THEY ARE SOLD: on the first screen (the studio) open the owner's manual, the booklet on top of the fridge. Scroll to THE FILM COUNTER, tap "Visit the film counter". That screen sells all 16, with Restore purchases, Terms and Privacy. The boxes in the fridge show their prices once the free film is chosen. They are also offered where they are used: priced boxes in the fridge, the dark door at the end of the hall, and "Honest roll" and "Rush" on the back of a box.
+WHERE THEY ARE SOLD: on the first screen (the studio) open the owner's manual, the booklet on top of the fridge. Scroll to THE FILM COUNTER, tap "Visit the film counter". That one screen sells everything, with Restore, Redeem code, Terms and Privacy. Tap a film, a card or a tile to select it, then the red button. The boxes in the fridge show their prices once the free film is chosen. They are also offered where they are used: priced boxes in the fridge, the dark door at the end of the hall, and "Honest roll" and "Rush" on the back of a box.
 
-WHERE THE PLANS ARE: same manual, MILLER SUITE section below, "See the Miller Suite plans": Suite, Player Won and Ultimate (monthly and yearly) and Ultimate Lifetime, with Restore, Redeem offer code, Terms and Privacy. Each includes everything in Revela plus paid features in the developer's other apps. Plans are shared between those apps through a keychain group and the user's own private iCloud database. The section appears once the App Store returns the products.
+WHERE THE PLANS ARE: on the same screen, last, under "Or unlock everything I make". Tap Player Won, Miller Suite or Ultimate to see its monthly and yearly plans (and Ultimate Lifetime) beside the button, with the renewal terms under it. Each includes everything in Revela plus paid features in the developer's other apps. Plans are shared between those apps through a keychain group and the user's own private iCloud database.
 
 REVIEW PATH (about 3 minutes with a test purchase of Instant Developing or Everything, which removes the wait):
 1. STUDIO: tap the fridge, tap a box, choose the free film, then tap that box.

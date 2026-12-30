@@ -3,207 +3,282 @@ import SwiftUI
 // The pictures on the plans screen. Every photograph is developed live by
 // Revela's own pipeline (`StockSampleView`), so what sells a film is the film.
 
-/// A strip of 35mm running past: the same photograph, a different film in
-/// every frame.
-struct FilmStripArt: View {
-    var frameHeight: CGFloat = 168
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+/// The top of the screen: fresh prints on the line, under the safelight.
+struct RevelaHeroArt: View {
+    private struct Hung: Identifiable {
+        let id: Int
+        let scene: SampleScene
+        let stock: String
+        /// Where the print's middle sits and how wide it is, as fractions of the picture.
+        let x, y, width: CGFloat
+        let tilt: Double
+    }
 
-    private var stripWidth: CGFloat { FilmStripLength.width(frameHeight: frameHeight) }
+    private static let narrow = [
+        Hung(id: 0, scene: .redwoods, stock: "velvet50", x: 0.12, y: 0.45, width: 0.40, tilt: -5),
+        Hung(id: 1, scene: .harbor, stock: "chrome25", x: 0.90, y: 0.43, width: 0.40, tilt: 5),
+        Hung(id: 2, scene: .street, stock: "velvet50", x: 0.50, y: 0.50, width: 0.48, tilt: -1.5)
+    ]
+    private static let wide = [
+        Hung(id: 0, scene: .redwoods, stock: "velvet50", x: 0.09, y: 0.44, width: 0.18, tilt: -4),
+        Hung(id: 1, scene: .harbor, stock: "chrome25", x: 0.91, y: 0.43, width: 0.18, tilt: 4),
+        Hung(id: 2, scene: .street, stock: "silver3200", x: 0.28, y: 0.48, width: 0.20, tilt: 3),
+        Hung(id: 3, scene: .redwoods, stock: "portrait400", x: 0.72, y: 0.48, width: 0.20, tilt: -3),
+        Hung(id: 4, scene: .street, stock: "velvet50", x: 0.50, y: 0.50, width: 0.24, tilt: -1.5)
+    ]
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: reduceMotion)) { timeline in
-            let t = reduceMotion ? 0 : timeline.date.timeIntervalSinceReferenceDate
-            let travel = CGFloat((t * 14).truncatingRemainder(dividingBy: Double(stripWidth)))
-            Color.clear
-                .overlay(alignment: .leading) {
-                    HStack(spacing: 0) {
-                        FilmStripLength(frameHeight: frameHeight)
-                        FilmStripLength(frameHeight: frameHeight)
-                    }
-                        .fixedSize()
-                        .offset(x: -travel)
+        GeometryReader { geo in
+            let size = geo.size
+            let prints = size.width > size.height * 1.35 ? Self.wide : Self.narrow
+            ZStack {
+                Color(red: 0.05, green: 0.02, blue: 0.03)
+                RadialGradient(colors: [Color(red: 1.0, green: 0.25, blue: 0.14),
+                                        Color(red: 0.74, green: 0.10, blue: 0.10),
+                                        Color(red: 0.36, green: 0.04, blue: 0.07), .clear],
+                               center: .init(x: 0.5, y: -0.02), startRadius: 0, endRadius: size.height * 0.95)
+                Path { line in
+                    line.move(to: CGPoint(x: 0, y: size.height * 0.17))
+                    line.addQuadCurve(to: CGPoint(x: size.width, y: size.height * 0.14),
+                                      control: CGPoint(x: size.width / 2, y: size.height * 0.26))
                 }
+                .stroke(Color(red: 1.0, green: 0.62, blue: 0.52).opacity(0.7), lineWidth: 1.5)
+                ForEach(prints) { hung in
+                    // A tall phone hangs them by its width, a wide window by its height.
+                    let width = min(size.width * hung.width, size.height * 0.52)
+                    print(hung, width: width)
+                        .position(x: size.width * hung.x, y: size.height * hung.y)
+                }
+            }
         }
-        .frame(height: frameHeight + 44)
-        .clipped()
+        .accessibilityHidden(true)
+    }
+
+    private func print(_ hung: Hung, width: CGFloat) -> some View {
+        StockSampleView(stock: FilmStock.stock(for: hung.stock), scene: hung.scene, side: 900)
+            .padding(width * 0.055)
+            .background(Color(red: 0.96, green: 0.95, blue: 0.93))
+            .frame(width: width, height: width * 1.28)
+            .overlay(alignment: .top) {
+                RoundedRectangle(cornerRadius: 2)
+                    .fill(LinearGradient(colors: [Color(red: 1.0, green: 0.54, blue: 0.43),
+                                                  Color(red: 0.80, green: 0.20, blue: 0.14)],
+                                         startPoint: .leading, endPoint: .trailing))
+                    .frame(width: width * 0.07, height: width * 0.15)
+                    .offset(y: -width * 0.07)
+            }
+            .rotationEffect(.degrees(hung.tilt), anchor: .top)
+            .shadow(color: .black.opacity(0.55), radius: 12, y: 8)
+    }
+}
+
+/// One photograph, a different film in every strip of it.
+struct FilmMoodsArt: View {
+    private static let stocks = ["velvet50", "panchro400", "portrait400", "tungsten500t"].map(FilmStock.stock(for:))
+
+    var body: some View {
+        GeometryReader { geo in
+            let strip = geo.size.width / CGFloat(Self.stocks.count)
+            HStack(spacing: 0) {
+                ForEach(Self.stocks) { stock in
+                    StockSampleView(stock: stock, scene: .street, side: 900)
+                        .frame(width: strip, height: geo.size.height)
+                        .overlay(alignment: .bottom) {
+                            Text(verbatim: stock.name)
+                                .font(.system(size: 12, weight: .semibold, design: .rounded))
+                                .lineLimit(2)
+                                .minimumScaleFactor(0.7)
+                                .multilineTextAlignment(.center)
+                                .foregroundStyle(.white)
+                                .shadow(color: .black, radius: 3)
+                                .padding(.horizontal, 4)
+                                .padding(.bottom, 10)
+                                .frame(width: strip)
+                                .background(alignment: .bottom) {
+                                    LinearGradient(colors: [.clear, .black.opacity(0.65)],
+                                                   startPoint: .top, endPoint: .bottom)
+                                        .frame(height: 80)
+                                }
+                        }
+                        .overlay(alignment: .leading) {
+                            if stock != Self.stocks.first { Rectangle().fill(.white.opacity(0.9)).frame(width: 1.5) }
+                        }
+                }
+            }
+        }
         .accessibilityHidden(true)
     }
 }
 
-/// One length of the strip. Its own view, so the running film only moves it
-/// and never lays it out again.
-private struct FilmStripLength: View {
-    let frameHeight: CGFloat
-    static let gap: CGFloat = 10
+/// A roll of one film in front of a photograph taken on it.
+struct FilmRollArt: View {
+    let stock: FilmStock
 
-    static func width(frameHeight: CGFloat) -> CGFloat {
-        (frameHeight * 0.75 + gap) * CGFloat(FilmStock.catalog.count)
+    var body: some View {
+        StockSampleView(stock: stock, side: 480)
+            .overlay {
+                LinearGradient(colors: [.clear, .black.opacity(0.55)], startPoint: .center, endPoint: .bottom)
+            }
+            .overlay(alignment: .bottomLeading) {
+                FilmRoll(stock: stock)
+                    .frame(width: 44, height: 80)
+                    .rotationEffect(.degrees(-7))
+                    .padding(10)
+            }
+            .accessibilityHidden(true)
+    }
+}
+
+/// A 35mm cassette in the stock's own colors.
+private struct FilmRoll: View {
+    let stock: FilmStock
+
+    /// "Velvet 50" is Velvet, 50.
+    private var words: (name: String, number: String) {
+        guard let gap = stock.name.lastIndex(of: " ") else { return (stock.name, "\(stock.iso)") }
+        return (String(stock.name[..<gap]), String(stock.name[stock.name.index(after: gap)...]))
     }
 
     var body: some View {
         VStack(spacing: 0) {
-            FilmPerforations().frame(height: 22)
-            HStack(spacing: Self.gap) {
-                ForEach(FilmStock.catalog) { stock in
-                    StockSampleView(stock: stock, scene: .street, side: 480)
-                        .frame(width: frameHeight * 0.75, height: frameHeight)
-                        .clipShape(RoundedRectangle(cornerRadius: 4))
-                        .overlay(alignment: .bottomLeading) {
-                            Text(verbatim: stock.name.uppercased())
-                                .font(Theme.edge(8))
-                                .foregroundStyle(.white)
-                                .shadow(color: .black, radius: 2)
-                                .padding(6)
-                        }
+            RoundedRectangle(cornerRadius: 1.5).fill(Color(white: 0.3)).frame(width: 16, height: 7)
+            ZStack {
+                RoundedRectangle(cornerRadius: 4)
+                    .fill(LinearGradient(colors: [Color(white: 0.28), Color(white: 0.9), Color(white: 0.55), Color(white: 0.22)],
+                                         startPoint: .leading, endPoint: .trailing))
+                VStack(spacing: 2) {
+                    Text(verbatim: words.number)
+                        .font(Theme.display(17))
+                        .minimumScaleFactor(0.5)
+                    Text(verbatim: words.name.uppercased())
+                        .font(.system(size: 6.5, weight: .heavy))
+                        .minimumScaleFactor(0.6)
                 }
+                .lineLimit(1)
+                .foregroundStyle(.white)
+                .shadow(color: .black.opacity(0.5), radius: 1.5)
+                .padding(.horizontal, 3)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background {
+                    ZStack {
+                        LinearGradient(colors: stock.swatch, startPoint: .top, endPoint: .bottom)
+                        // Round, not flat.
+                        LinearGradient(colors: [.black.opacity(0.55), .clear, .white.opacity(0.18), .black.opacity(0.5)],
+                                       startPoint: .leading, endPoint: .trailing)
+                    }
+                }
+                .padding(.vertical, 6)
             }
-            .padding(.trailing, Self.gap)
-            FilmPerforations().frame(height: 22)
         }
-        .frame(width: Self.width(frameHeight: frameHeight))
-        .background(Color(red: 0.045, green: 0.03, blue: 0.028))
+        .shadow(color: .black.opacity(0.6), radius: 5, y: 3)
     }
 }
 
-/// Sprocket holes along one edge of the strip.
-struct FilmPerforations: View {
-    var body: some View {
-        Canvas { context, size in
-            let pitch: CGFloat = 21, hole = CGSize(width: 11, height: 8)
-            var x: CGFloat = 5
-            while x < size.width {
-                let rect = CGRect(x: x, y: (size.height - hole.height) / 2, width: hole.width, height: hole.height)
-                context.fill(Path(roundedRect: rect, cornerRadius: 2), with: .color(.white.opacity(0.16)))
-                x += pitch
-            }
-        }
-    }
-}
-
-/// Every box in the fridge, fanned like a hand of cards.
-struct FilmFanArt: View {
+/// A print coming up in the tray, under red light.
+struct DarkroomTrayArt: View {
     var body: some View {
         GeometryReader { geo in
-            let films = FilmStock.catalog
-            let middle = Double(films.count - 1) / 2
-            let step = min(27, (geo.size.width - 90) / CGFloat(films.count - 1))
+            let w = geo.size.width, h = geo.size.height
             ZStack {
-                ForEach(Array(films.enumerated()), id: \.element.id) { i, stock in
-                    let from = Double(i) - middle
-                    FilmBoxView(stock: stock, scale: 1.0)
-                        .rotationEffect(.degrees(from * 4.2), anchor: .bottom)
-                        .offset(x: CGFloat(from) * step, y: CGFloat(from * from) * 1.1)
-                }
-            }
-            .frame(width: geo.size.width, height: geo.size.height)
-        }
-        .frame(height: 142)
-        .accessibilityHidden(true)
-    }
-}
-
-/// The darkroom under its safelight: prints coming up in red on the line.
-struct DarkroomArt: View {
-    var body: some View {
-        ZStack(alignment: .top) {
-            Color(red: 0.10, green: 0.02, blue: 0.02)
-            RadialGradient(colors: [ShopTheme.glow.opacity(0.75), .clear],
-                           center: .init(x: 0.5, y: 0.0), startRadius: 4, endRadius: 260)
-            // The line, and what hangs on it
-            Capsule().fill(Color(white: 0.4)).frame(height: 1.5).padding(.top, 34)
-            HStack(alignment: .top, spacing: 18) {
-                hanging(.redwoods, FilmStock.stock(for: "panchro400"), tilt: -3)
-                hanging(.street, FilmStock.stock(for: "silver3200"), tilt: 1.5)
-                hanging(.harbor, FilmStock.stock(for: "chrome25"), tilt: 4)
-            }
-            .padding(.top, 28)
-            // The tray on the bench
-            VStack {
-                Spacer()
-                UnevenRoundedRectangle(topLeadingRadius: 5, bottomLeadingRadius: 16,
-                                       bottomTrailingRadius: 16, topTrailingRadius: 5)
-                    .fill(LinearGradient(colors: [Color(red: 0.52, green: 0.16, blue: 0.12),
-                                                  Color(red: 0.26, green: 0.07, blue: 0.05)],
-                                         startPoint: .top, endPoint: .bottom))
-                    .frame(width: 210, height: 30)
-                    .overlay(alignment: .top) {
-                        Ellipse().fill(ShopTheme.light.opacity(0.35)).frame(width: 190, height: 8).offset(y: 2)
-                    }
+                Color(red: 0.06, green: 0.02, blue: 0.03)
+                RadialGradient(colors: [ShopTheme.glow, Color(red: 0.70, green: 0.09, blue: 0.10).opacity(0.5), .clear],
+                               center: .top, startRadius: 2, endRadius: h * 1.1)
+                Capsule().fill(Color(red: 1.0, green: 0.70, blue: 0.63))
+                    .frame(width: 48, height: 14)
+                    .shadow(color: ShopTheme.glow, radius: 18)
+                    .position(x: w / 2, y: 5)
+                tray(width: min(w * 0.76, h * 1.5), height: h * 0.52)
+                    .position(x: w / 2, y: h * 0.69)
             }
         }
-        .frame(height: 210)
         .clipped()
         .accessibilityHidden(true)
     }
 
-    private func hanging(_ scene: SampleScene, _ stock: FilmStock, tilt: Double) -> some View {
-        VStack(spacing: -3) {
-            RoundedRectangle(cornerRadius: 1.5).fill(Color(red: 0.72, green: 0.56, blue: 0.40))
-                .frame(width: 7, height: 15)
-                .zIndex(1)
-            StockSampleView(stock: stock, scene: scene, side: 320)
-                .frame(width: 78, height: 100)
-                .saturation(0)
-                .colorMultiply(Color(red: 1.0, green: 0.36, blue: 0.28))
-                .padding(4)
-                .background(Color(red: 0.92, green: 0.42, blue: 0.34))
+    private func tray(width: CGFloat, height: CGFloat) -> some View {
+        ZStack {
+            Tray(inset: 0)
+                .fill(LinearGradient(colors: [Color(red: 0.37, green: 0.10, blue: 0.13), Color(red: 0.63, green: 0.17, blue: 0.18)],
+                                     startPoint: .top, endPoint: .bottom))
+            Tray(inset: 0.04)
+                .fill(LinearGradient(colors: [Color(red: 0.16, green: 0.03, blue: 0.05), Color(red: 0.29, green: 0.05, blue: 0.08)],
+                                     startPoint: .top, endPoint: .bottom))
+            StockSampleView(stock: FilmStock.stock(for: "panchro400"), scene: .harbor, side: 700)
+                .colorMultiply(Color(red: 1.0, green: 0.42, blue: 0.34))
+                .padding(5)
+                .background(Color(red: 1.0, green: 0.62, blue: 0.54))
+                .frame(width: width * 0.50, height: height * 0.68)
+                .rotationEffect(.degrees(-3))
+            // The developer, rocking over it.
+            VStack(spacing: height * 0.11) {
+                ForEach(0..<6, id: \.self) { i in
+                    Ripple(phase: Double(i) * 1.9)
+                        .stroke(Color(red: 1.0, green: 0.69, blue: 0.61).opacity(0.24), lineWidth: 1.3)
+                        .frame(height: 3)
+                }
+            }
+            .padding(.horizontal, width * 0.09)
         }
-        .rotationEffect(.degrees(tilt), anchor: .top)
-        .shadow(color: .black.opacity(0.6), radius: 5, y: 4)
+        .frame(width: width, height: height)
+        .shadow(color: .black.opacity(0.6), radius: 14, y: 6)
+    }
+
+    /// Wider at the near edge.
+    private struct Tray: Shape {
+        let inset: CGFloat
+        func path(in rect: CGRect) -> Path {
+            let side = rect.width * inset, edge = rect.height * inset * 1.4, lean = rect.width * 0.08
+            return Path { p in
+                p.move(to: CGPoint(x: rect.minX + lean + side, y: rect.minY + edge))
+                p.addLine(to: CGPoint(x: rect.maxX - lean - side, y: rect.minY + edge))
+                p.addLine(to: CGPoint(x: rect.maxX - side, y: rect.maxY - edge))
+                p.addLine(to: CGPoint(x: rect.minX + side, y: rect.maxY - edge))
+                p.closeSubpath()
+            }
+        }
+    }
+
+    private struct Ripple: Shape {
+        let phase: Double
+        func path(in rect: CGRect) -> Path {
+            Path { p in
+                for step in 0...40 {
+                    let x = rect.minX + rect.width * CGFloat(step) / 40
+                    let y = rect.midY + CGFloat(sin(Double(step) * 0.7 + phase)) * 2.2
+                    if step == 0 { p.move(to: CGPoint(x: x, y: y)) } else { p.addLine(to: CGPoint(x: x, y: y)) }
+                }
+            }
+        }
     }
 }
 
-/// The lab's clock, with one hour of it lit.
-struct OneHourArt: View {
+/// The same print three times, coming up out of nothing.
+struct InstantDevelopingArt: View {
     var body: some View {
-        ZStack {
-            Circle().fill(Theme.paper)
-            Path { path in
-                path.move(to: CGPoint(x: 52, y: 52))
-                path.addArc(center: CGPoint(x: 52, y: 52), radius: 43,
-                            startAngle: .degrees(-90), endAngle: .degrees(-60), clockwise: false)
-                path.closeSubpath()
+        GeometryReader { geo in
+            let w = geo.size.width, h = geo.size.height, side = min(w * 0.30, h * 0.62)
+            ZStack {
+                LinearGradient(colors: [Color(red: 1.0, green: 0.35, blue: 0.24), Color(red: 0.84, green: 0.14, blue: 0.42),
+                                        Color(red: 0.36, green: 0.11, blue: 0.56)],
+                               startPoint: .topLeading, endPoint: .bottomTrailing)
+                card(side, shown: 0.14).rotationEffect(.degrees(-8)).position(x: w * 0.20, y: h * 0.52)
+                card(side, shown: 0.5).rotationEffect(.degrees(2)).position(x: w * 0.50, y: h * 0.49)
+                card(side, shown: 1).rotationEffect(.degrees(9)).position(x: w * 0.80, y: h * 0.52)
             }
-            .fill(ShopTheme.glow)
-            ForEach(0..<12, id: \.self) { hour in
-                Capsule()
-                    .fill(Theme.ink.opacity(hour % 3 == 0 ? 0.9 : 0.4))
-                    .frame(width: hour % 3 == 0 ? 3.5 : 2, height: hour % 3 == 0 ? 10 : 6)
-                    .offset(y: -41)
-                    .rotationEffect(.degrees(Double(hour) * 30))
-            }
-            Capsule().fill(Theme.ink).frame(width: 4, height: 26).offset(y: -12).rotationEffect(.degrees(30))
-            Capsule().fill(Theme.ink).frame(width: 3, height: 38).offset(y: -18)
-            Circle().fill(Theme.stopBath).frame(width: 9, height: 9)
         }
-        .frame(width: 104, height: 104)
-        .overlay(Circle().strokeBorder(Theme.stopBath, lineWidth: 5))
-        .shadow(color: .black.opacity(0.5), radius: 8, y: 5)
-        .accessibilityHidden(true)
-    }
-}
-
-/// Prints straight out of the camera, still warm.
-struct InstantArt: View {
-    var body: some View {
-        ZStack {
-            card(.harbor, "sungold200").rotationEffect(.degrees(-13)).offset(x: -34, y: 4)
-            card(.redwoods, "velvet50").rotationEffect(.degrees(11)).offset(x: 34, y: 5)
-            card(.street, "instantsun").rotationEffect(.degrees(-1.5))
-        }
-        .frame(width: 168, height: 112)
+        .clipped()
         .accessibilityHidden(true)
     }
 
-    private func card(_ scene: SampleScene, _ stock: String) -> some View {
-        StockSampleView(stock: FilmStock.stock(for: stock), scene: scene, side: 320)
-            .frame(width: 70, height: 72)
-            .padding(5)
-            .padding(.bottom, 14)
+    private func card(_ side: CGFloat, shown: Double) -> some View {
+        StockSampleView(stock: FilmStock.stock(for: "instantsun"), scene: .street, side: 600)
+            .opacity(shown)
+            .background(Color(red: 0.89, green: 0.84, blue: 0.80))
+            .padding(side * 0.07)
+            .padding(.bottom, side * 0.15)
             .background(Theme.paper)
-            .clipShape(RoundedRectangle(cornerRadius: 2))
-            .shadow(color: .black.opacity(0.5), radius: 5, y: 3)
+            .frame(width: side, height: side * 1.2)
+            .shadow(color: .black.opacity(0.4), radius: 9, y: 5)
     }
 }
 

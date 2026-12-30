@@ -93,6 +93,36 @@ final class FilmCounterTests: RevelaUITestCase {
         waitForHittable(button("stock.load"))
     }
 
+    /// The shared plans screen's one buy button, and what it's about to sell.
+    private var buyNow: XCUIElement { button("SuiteShowcaseBuy") }
+
+    private func buyWhatIsSelected(_ price: String) {
+        waitFor(el("plans.root"))
+        waitForLabelContaining(buyNow, price)
+        waitForHittable(buyNow)
+        buyNow.tap()
+        waitForGone(el("plans.root"))
+    }
+
+    private func closePlans() {
+        button("SuiteShowcaseClose").tap()
+        waitForGone(el("plans.root"))
+    }
+
+    private func openCounter() {
+        let manual = button("fridge.manual")
+        waitForHittable(manual)
+        manual.tap()
+        scrollTo(button("manual.counter"), in: "manual.root")
+        button("manual.counter").tap()
+        waitFor(el("plans.root"))
+    }
+
+    private func closeManual() {
+        button("manual.close").tap()
+        waitForGone(el("manual.root"))
+    }
+
     /// Turning "Honest roll" off or asking for the one-hour lab sells it, and
     /// closing the screen puts the switch back.
     func test_aFasterLabIsSoldWhereItIsAskedFor() {
@@ -102,19 +132,16 @@ final class FilmCounterTests: RevelaUITestCase {
         waitForValue(honest, "1")
         honest.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
         waitFor(el("plans.root"))
-        button("plans.close").tap()
-        waitForGone(el("plans.root"))
+        waitForLabelContaining(buyNow, "$2.99")
+        picture("instant")
+        closePlans()
         waitForValue(honest, "1")
 
         app.segmentedControls["stock.service"].buttons["Rush · 1 hour"].tap()
         waitFor(el("plans.root"))
-        scrollTo(buy("develop.onehour"), in: "plans.root")
-        waitForLabelContaining(buy("develop.onehour"), "$0.99")
-        picture("faster-lab")
-        buy("develop.onehour").tap()
-        waitFor(el("shop.owned.\(Self.prefix).develop.onehour"))
-        button("plans.close").tap()
-        waitForGone(el("plans.root"))
+        waitForLabelContaining(buyNow, "$0.99")
+        picture("one-hour")
+        buyWhatIsSelected("$0.99")
         XCTAssertTrue(app.segmentedControls["stock.service"].buttons["Rush · 1 hour"].isSelected, "what they bought stays picked")
     }
 
@@ -129,12 +156,9 @@ final class FilmCounterTests: RevelaUITestCase {
         picture("locked-darkroom")
         button("lab.locked.open").tap()
         waitFor(el("plans.root"))
-        scrollTo(buy("darkroom"), in: "plans.root")
+        waitForLabelContaining(buyNow, "$3.99")
         picture("darkroom")
-        buy("darkroom").tap()
-        waitFor(el("plans.darkroomOpen"))
-        button("plans.close").tap()
-        waitForGone(el("plans.root"))
+        buyWhatIsSelected("$3.99")
         waitFor(el("lab.door"))
     }
 
@@ -147,11 +171,7 @@ final class FilmCounterTests: RevelaUITestCase {
         launchFree(["-UITestInbox", "2"])
         XCTAssertFalse(el("lab.root").exists)
         app.open(URL(string: "revela://lab")!)
-        waitFor(el("plans.root"))
-        scrollTo(buy("darkroom"), in: "plans.root")
-        buy("darkroom").tap()
-        waitFor(el("plans.darkroomOpen"))
-        button("plans.close").tap()
+        buyWhatIsSelected("$3.99")
         waitFor(el("lab.root"), "what they shared goes onto the bench")
         waitForLabel(el("lab.benchCount"), "2 negatives on the bench")
         picture("bench")
@@ -160,27 +180,20 @@ final class FilmCounterTests: RevelaUITestCase {
     /// The whole screen, top to bottom, then the bundle.
     func test_thePlansScreen_andTheBundleOpensEverything() {
         launchFree()
-        let manual = button("fridge.manual")
-        waitForHittable(manual)
-        manual.tap()
-        scrollTo(button("manual.counter"), in: "manual.root")
-        button("manual.counter").tap()
-        waitFor(el("plans.root"))
-        waitForLabelContaining(buy("everything"), "$14.99")
+        openCounter()
+        waitForLabelContaining(buyNow, "$14.99")
+        for (id, price) in [("everything", "$14.99"), ("darkroom", "$3.99"), ("develop.instant", "$2.99")] {
+            waitForLabelContaining(button("SuiteOffer.\(Self.prefix).\(id)"), price)
+        }
         picture("plans-1")
-        for page in 2...5 {
-            el("plans.root").swipeUp()
+        for page in 2...6 {
+            el("SuiteShowcasePage").swipeUp()
             picture("plans-\(page)")
         }
-        XCTAssertTrue(button("plans.restore").exists)
-        XCTAssertTrue(el("plans.supportNote").exists)
-        el("plans.bottomBar").buttons.firstMatch.tap()
-        waitForGone(el("plans.bottomBar"))
-        waitFor(el("plans.owned"))
-        button("plans.close").tap()
-        waitForGone(el("plans.root"))
-        button("manual.close").tap()
-        waitForGone(el("manual.root"))
+        XCTAssertTrue(button("SuiteShowcaseRestore").exists)
+        XCTAssertTrue(el("SuiteSupportNote").exists)
+        buyWhatIsSelected("$14.99")
+        closeManual()
         openFridge()
         XCTAssertEqual(el("fridge.stock.chrome25").value as? String ?? "", "", "no price tags left")
         waitForValue(button("studio.labSign"), "open")
@@ -197,18 +210,60 @@ final class FilmCounterTests: RevelaUITestCase {
         scrollTo(button("manual.counter"), in: "manual.root")
         button("manual.counter").tap()
         waitFor(el("plans.root"))
-        waitForLabelContaining(buy("everything"), "$14.99")
+        waitForLabelContaining(buyNow, "$14.99")
 
-        scrollTo(button("plans.restore"), in: "plans.root")
-        button("plans.restore").tap()
+        let restore = button("SuiteShowcaseRestore")
+        waitForHittable(restore)
+        restore.tap()
         waitFor(app.staticTexts["There was nothing to restore for this Apple Account."].firstMatch)
 
         try await storeKit.buyProduct(identifier: "\(Self.prefix).everything")
-        waitFor(el("plans.owned"))
-        scrollTo(button("plans.restore"), in: "plans.root")
-        button("plans.restore").tap()
+        waitFor(app.staticTexts["Everything in Revela is yours, now and later. Thank you."].firstMatch)
+        waitForHittable(restore)
+        restore.tap()
         waitFor(app.staticTexts["Your purchases are back."].firstMatch)
         picture("restored")
+    }
+
+    /// Every film has its place on the screen, and picking one sells that one.
+    func test_everyFilmIsOnTheScreen_andOneCanBeBoughtThere() {
+        launchFree()
+        openCounter()
+        waitForLabelContaining(buyNow, "$14.99")
+        for film in ["chrome25", "panchro400", "instantsun", "chrome64", "sungold200", "drugstore400",
+                     "flash99", "portrait400", "velvet50", "tungsten500t", "silver3200", "motion8"] {
+            XCTAssertTrue(button("SuitePack.\(Self.prefix).film.\(film)").exists, film)
+        }
+        let first = button("SuitePack.\(Self.prefix).film.chrome25")
+        scrollTo(first, in: "SuiteShowcasePage")
+        first.tap()
+        waitForLabelContaining(buyNow, "Chrome 25")
+        picture("film-picked")
+        buyWhatIsSelected("$1.99")
+        closeManual()
+        openStock("chrome25")
+    }
+
+    /// The free film can be picked on this screen as well.
+    func test_theFreeFilmCanBePickedOnThePlansScreen() {
+        launchFree(film: nil)
+        openCounter()
+        waitForLabelContaining(buyNow, "$14.99")
+        let first = button("SuitePack.\(Self.prefix).film.chrome25")
+        scrollTo(first, in: "SuiteShowcasePage")
+        first.tap()
+        let keep = button("SuiteShowcaseFreePick")
+        waitForLabel(keep, "Choose Chrome 25, free")
+        picture("free-pick")
+        keep.tap()
+        waitFor(button("SuiteShowcaseFreePickConfirm"))
+        button("SuiteShowcaseFreePickConfirm").tap()
+        waitForGone(keep)
+        closePlans()
+        closeManual()
+        openFridge()
+        XCTAssertFalse(el("fridge.freeNote").exists)
+        XCTAssertEqual(el("fridge.stock.chrome25").value as? String ?? "", "")
     }
 
     /// Someone who has everything never sees a price.
@@ -225,20 +280,13 @@ final class FilmCounterTests: RevelaUITestCase {
     /// choice still stands open for another.
     func test_aFilmBoughtBeforeTheFreeChoice_isNotAskedAbout() {
         launchFree(film: nil)
-        let manual = button("fridge.manual")
-        waitForHittable(manual)
-        manual.tap()
-        scrollTo(button("manual.counter"), in: "manual.root")
-        button("manual.counter").tap()
-        waitFor(el("plans.root"))
-        scrollTo(buy("film.chrome25"), in: "plans.root")
-        waitForLabel(buy("film.chrome25"), "Buy Chrome 25")
-        buy("film.chrome25").tap()
-        waitForGone(buy("film.chrome25"))
-        button("plans.close").tap()
-        waitForGone(el("plans.root"))
-        button("manual.close").tap()
-        waitForGone(el("manual.root"))
+        openCounter()
+        waitForLabelContaining(buyNow, "$14.99")
+        let first = button("SuitePack.\(Self.prefix).film.chrome25")
+        scrollTo(first, in: "SuiteShowcasePage")
+        first.tap()
+        buyWhatIsSelected("$1.99")
+        closeManual()
         openFridge()
         waitFor(el("fridge.freeNote"))
         waitForHittable(el("fridge.stock.chrome25"))

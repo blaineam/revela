@@ -1,49 +1,60 @@
 import XCTest
 import StoreKitTest
 
-/// The Miller Suite screen with real product data from Suite.storekit. Its
-/// screenshot is the picture App Review is sent.
+/// The plans that include Revela, with real product data from Suite.storekit.
+/// Its screenshots are the pictures App Review is sent for those plans.
 final class SuiteTests: RevelaUITestCase {
     private var storeKit: SKTestSession?
 
-    func testSuiteScreenShowsAllPlans() throws {
+    func testEveryPlanHasItsPlaceAndPrice() throws {
         let session = try SKTestSession(configurationFileNamed: "Suite")
         session.resetToDefaultState()
         session.clearTransactions()
         session.disableDialogs = true
         storeKit = session
 
-        launchStudio()
+        launchStudio(fixture: "empty", ["-UITestPlan", "free", "-UITestFilm", "sungold200"])
         let manual = button("fridge.manual")
         waitForHittable(manual)
         manual.tap()
         waitFor(el("manual.root"))
+        let entry = button("manual.counter")
+        scroll(to: entry, in: "manual.root")
+        entry.tap()
+        waitFor(el("plans.root"))
 
-        let entry = button("manual.suite")
-        waitFor(entry, "the entry shows once the plans load")
+        let bundles: [(tier: String, plans: [(id: String, price: String)])] = [
+            ("playerwon", [("playerwon.monthly", "$9.99"), ("playerwon.yearly", "$79.99")]),
+            ("suite", [("suite.monthly", "$14.99"), ("suite.yearly", "$119.99")]),
+            ("ultimate", [("ultimate.monthly", "$17.99"), ("ultimate.yearly", "$149.99"), ("ultimate.lifetime", "$499.99")])
+        ]
+        for bundle in bundles {
+            let card = button("SuiteBundle.\(bundle.tier)")
+            waitFor(card)
+            scroll(to: card, in: "SuiteShowcasePage")
+            card.tap()
+            for plan in bundle.plans {
+                waitForLabelContaining(button("SuiteOffer.com.blaineam.revela.suite.\(plan.id)"), plan.price)
+            }
+            XCTAssertTrue(el("SuiteRenewalLine").exists)
+            let picture = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+            picture.name = "suite-plans-\(bundle.tier)"
+            picture.lifetime = .keepAlways
+            add(picture)
+        }
+        XCTAssertTrue(button("SuiteShowcaseRestore").exists)
+        XCTAssertTrue(button("SuiteRedeemOfferCode").exists)
+    }
+
+    /// The buy panel covers the bottom of the page, so a card counts as in
+    /// reach only once a tap would land on it.
+    private func scroll(to element: XCUIElement, in root: String) {
+        waitFor(element)
         var tries = 0
-        while !entry.isHittable && tries < 10 {
-            el("manual.root").swipeUp()
+        while !element.isHittable && tries < 16 {
+            el(root).swipeUp()
             tries += 1
         }
-        entry.tap()
-        waitFor(el("suite.root"))
-
-        let plans = [("suite.monthly", "$14.99"), ("suite.yearly", "$119.99"),
-                     ("playerwon.monthly", "$9.99"), ("playerwon.yearly", "$79.99"),
-                     ("ultimate.monthly", "$17.99"), ("ultimate.yearly", "$149.99"),
-                     ("ultimate.lifetime", "$499.99")]
-        for (id, price) in plans {
-            let row = button("suite.plan.\(id)")
-            waitForLabelContaining(row, price)
-        }
-        XCTAssertTrue(button("suite.restore").exists)
-        XCTAssertTrue(button("suite.redeem").exists)
-        XCTAssertTrue(el("suite.renewal").exists)
-
-        let picture = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-        picture.name = "suite-plans"
-        picture.lifetime = .keepAlways
-        add(picture)
+        XCTAssertTrue(element.isHittable, "\(element) scrolled into view")
     }
 }
