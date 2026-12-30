@@ -29,7 +29,12 @@ Your rolls live in a studio you'll want to visit: shelves of photo boxes down a 
 SHOW THEM PROPERLY
 Project finished rolls onto the big screen over AirPlay — a real projector night, slide carousel sounds and all.
 
-One price. No subscription. No account. Your photographs never leave your devices.
+One price for Revela. No account, and no subscription needed: everything in Revela is yours. Your photographs never leave your devices.
+
+Optional Miller Suite and Ultimate plans unlock paid features in the developer's other apps and support this one.
+
+Terms of Use: https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
+Privacy Policy: https://wemiller.com/privacy/
 
 ## keywords
 film,camera,analog,vintage,grain,35mm,retro,disposable,dispo,darkroom,slide,cine,super 8
@@ -38,7 +43,7 @@ film,camera,analog,vintage,grain,35mm,retro,disposable,dispo,darkroom,slide,cine
 Shoot a roll of film the honest way: no preview, real develop times, and an envelope worth waiting for.
 
 ## whats_new
-Security and stability: photos shared into Revela, opened from another app, or dropped in the darkroom inbox are now size-checked before they load, and oversized or damaged images are refused cleanly instead of risking a crash.
+New: the optional Miller Suite plans, in the owner's manual. They unlock paid features in my other apps and support Revela. Everything in Revela is still yours.
 
 ## marketing_url
 https://wemiller.com/apps/revela/
@@ -50,7 +55,9 @@ https://wemiller.com/
 https://wemiller.com/privacy/
 
 ## review_notes
-Revela is a skeuomorphic film-camera experience: users load virtual film rolls, shoot without previews (optionally), wait real develop times, and open their photographs like mail. Everything is on-device: no accounts, no sign-in, no server components, no ads, no purchases beyond the paid download, no analytics or tracking of any kind.
+Revela is a skeuomorphic film-camera experience: users load virtual film rolls, shoot without previews (optionally), wait real develop times, and open their photographs like mail. Everything is on-device: no accounts, no sign-in, no server components of our own, no ads, no analytics or tracking of any kind. Revela is a paid download and locks nothing behind an in-app purchase. New in 1.1.7: it also offers the optional Miller Suite and Ultimate plans, which unlock paid features in the developer's other apps and support this one.
+
+WHERE THE PLANS ARE: in the studio (the first screen), open the owner's manual, the booklet on top of the fridge. Scroll to the MILLER SUITE section near the end and tap "See the Miller Suite plans". The screen lists all five products (Suite Monthly and Yearly, Ultimate Monthly and Yearly, Ultimate Lifetime) with Restore purchases, Redeem offer code, Terms of Use and Privacy Policy. The section appears once the App Store has returned the products. A plan bought here is shared with the developer's other apps through a shared keychain group and the user's own private iCloud database.
 
 FASTEST REVIEW PATH (about 3 minutes plus a 1-hour develop wait, or none — see step 4):
 1. THE STUDIO: the app opens in a room with a mint refrigerator. Tap the fridge — the door swings open showing film boxes. Tap any box.

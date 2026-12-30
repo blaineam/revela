@@ -30,7 +30,12 @@ I tuoi rullini vivono in uno studio dove avrai voglia di tornare: scaffali di sc
 MOSTRALE COME SI DEVE
 Proietta i rullini finiti sul grande schermo via AirPlay — una vera serata da proiezionista, con tanto di suoni del carosello per diapositive.
 
-Un prezzo unico. Nessun abbonamento. Nessun account. Le tue fotografie non lasciano mai i tuoi dispositivi.
+Un prezzo unico per Revela. Nessun account e nessun abbonamento necessario: tutto ciò che c’è in Revela è tuo. Le tue fotografie non lasciano mai i tuoi dispositivi.
+
+I piani facoltativi Miller Suite e Ultimate sbloccano le funzioni a pagamento nelle altre app dello sviluppatore e sostengono questa.
+
+Termini di utilizzo: https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
+Informativa sulla privacy: https://wemiller.com/privacy/
 
 ## keywords
 pellicola,analogico,fotocamera,vintage,grana,35mm,retrò,usa e getta,camera oscura,super 8,cine,lomo
@@ -39,7 +44,7 @@ pellicola,analogico,fotocamera,vintage,grana,35mm,retrò,usa e getta,camera oscu
 Scatta un rullino come si deve: niente anteprima, tempi di sviluppo reali e una busta che vale l'attesa.
 
 ## whats_new
-Sicurezza e stabilità: le foto condivise con Revela, aperte da un’altra app o lasciate nella casella della camera oscura vengono ora controllate nelle dimensioni prima del caricamento, e le immagini troppo grandi o danneggiate vengono rifiutate in modo pulito invece di rischiare un arresto anomalo.
+Novità: i piani facoltativi Miller Suite, nel manuale. Sbloccano le funzioni a pagamento nelle mie altre app e sostengono Revela. Tutto ciò che c’è in Revela resta tuo.
 
 ## marketing_url
 https://wemiller.com/apps/revela/

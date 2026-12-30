@@ -30,7 +30,12 @@ Vos pellicules vivent dans un studio où l'on a envie de passer : un couloir bor
 MONTREZ-LES COMME IL FAUT
 Projetez vos pellicules développées sur grand écran via AirPlay — une vraie soirée diapos, avec le bruit du carrousel.
 
-Un prix unique. Aucun abonnement. Aucun compte. Vos photos ne quittent jamais vos appareils.
+Un prix unique pour Revela. Aucun compte, aucun abonnement nécessaire : tout Revela est à vous. Vos photos ne quittent jamais vos appareils.
+
+Les formules facultatives Miller Suite et Ultimate débloquent les fonctions payantes des autres apps du développeur et soutiennent celle-ci.
+
+Conditions d’utilisation: https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
+Politique de confidentialité: https://wemiller.com/privacy/
 
 ## keywords
 pellicule,argentique,appareil photo,vintage,grain,35mm,rétro,jetable,chambre noire,diapo,super 8
@@ -39,7 +44,7 @@ pellicule,argentique,appareil photo,vintage,grain,35mm,rétro,jetable,chambre no
 Photographiez une pellicule à l'ancienne : sans aperçu, avec de vrais délais de développement et une enveloppe qui se mérite.
 
 ## whats_new
-Sécurité et stabilité : les photos partagées vers Revela, ouvertes depuis une autre app ou déposées dans la boîte de la chambre noire sont désormais contrôlées en taille avant d’être chargées, et les images trop volumineuses ou endommagées sont refusées proprement au lieu de risquer un plantage.
+Nouveau : les formules facultatives Miller Suite, dans le mode d’emploi. Elles débloquent les fonctions payantes de mes autres apps et soutiennent Revela. Tout Revela reste à vous.
 
 ## marketing_url
 https://wemiller.com/apps/revela/

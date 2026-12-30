@@ -1,0 +1,32 @@
+{
+  "games": [
+    "com.blainemiller.Tilebreak",
+    "com.blainemiller.zap",
+    "com.blainemiller.pinline",
+    "com.blainemiller.Kern",
+    "com.cenode.Tri-Add",
+    "com.blainemiller.ridgeshot",
+    "com.blainemiller.parlor",
+    "com.wemiller.afterglow"
+  ],
+  "utilities": [
+    "com.blainemiller.Deepsi",
+    "com.blainemiller.Blip",
+    "com.blaineam.kith",
+    "com.blainemiller.ReSpace",
+    "com.blaineam.Ari",
+    "com.blaineam.Embr",
+    "com.blainemiller.Luma",
+    "com.blaineam.Mi-Speaks",
+    "com.blainemiller.OwlPano",
+    "com.blaineam.revela",
+    "com.blainemiller.Sami",
+    "com.blainemiller.SightQuick",
+    "com.cenode.TechyOwlFlyer",
+    "com.wemiller.blade",
+    "com.blainemiller.Tom",
+    "com.blainemiller.Monkr",
+    "com.wemiller.keystone",
+    "com.blainemiller.snapeye"
+  ]
+}

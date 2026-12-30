@@ -31,7 +31,12 @@ Deine Rollen leben in einem Studio, das du gern besuchst: Regale voller Fotoscha
 RICHTIG VORFÜHREN
 Fertige Rollen per AirPlay auf die große Leinwand projizieren – ein echter Projektorabend, samt Diakarussell-Geräuschen.
 
-Ein Preis. Kein Abo. Kein Konto. Deine Fotos verlassen nie deine Geräte.
+Ein Preis für Revela. Kein Konto, kein Abo nötig: Alles in Revela gehört dir. Deine Fotos verlassen nie deine Geräte.
+
+Optionale Miller-Suite- und Ultimate-Pläne schalten Bezahlfunktionen in den anderen Apps des Entwicklers frei und unterstützen diese App.
+
+Nutzungsbedingungen: https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
+Datenschutzrichtlinie: https://wemiller.com/privacy/
 
 ## keywords
 film,analog,vintage,retro,körnung,35mm,einwegkamera,dunkelkammer,dia,super 8,filmlook,kamera
@@ -40,7 +45,7 @@ film,analog,vintage,retro,körnung,35mm,einwegkamera,dunkelkammer,dia,super 8,fi
 Filme knipsen wie früher: keine Vorschau, echte Entwicklungszeiten und ein Umschlag, auf den sich das Warten lohnt.
 
 ## whats_new
-Sicherheit und Stabilität: Fotos, die in Revela geteilt, aus einer anderen App geöffnet oder im Entwicklungsraum abgelegt werden, werden jetzt vor dem Laden auf ihre Größe geprüft. Zu große oder beschädigte Bilder werden sauber abgelehnt, statt einen Absturz zu riskieren.
+Neu: die optionalen Miller-Suite-Pläne im Handbuch. Sie schalten Bezahlfunktionen in meinen anderen Apps frei und unterstützen Revela. Alles in Revela gehört weiterhin dir.
 
 ## marketing_url
 https://wemiller.com/apps/revela/

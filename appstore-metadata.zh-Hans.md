@@ -35,7 +35,12 @@ Revela 从 RAW 原片开始冲印，为每种胶卷还原专属特性曲线、�
 
 通过 AirPlay 把成卷作品投到大屏幕上——一场真正的放映之夜，连幻灯机的换片声都在。
 
-一次付费。无订阅。无需账户。你的照片永远不会离开你的设备。
+Revela 一次付费。无需账户，也无需订阅：Revela 的全部内容都归你所有。你的照片永远不会离开你的设备。
+
+可选的 Miller Suite 和 Ultimate 方案可解锁开发者其他应用中的付费功能，并支持本应用。
+
+使用条款: https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
+隐私政策: https://wemiller.com/privacy/
 
 ## keywords
 胶片,胶卷,复古,相机,菲林,颗粒,35mm,老式,拍立得,一次性相机,暗房,底片,负片,滤镜,怀旧
@@ -44,7 +49,7 @@ Revela 从 RAW 原片开始冲印，为每种胶卷还原专属特性曲线、�
 以真实方式拍完一卷胶片：没有预览，真实的显影时长，还有一封值得等待的信封。
 
 ## whats_new
-安全与稳定性：分享到 Revela、从其他应用打开或放入暗房收件箱的照片，现在会在加载前检查大小；过大或损坏的图片会被安全拒绝，而不会有崩溃风险。
+新增：使用手册中加入可选的 Miller Suite 方案。可解锁我其他应用中的付费功能，并支持 Revela。Revela 的全部内容依然归你所有。
 
 ## marketing_url
 https://wemiller.com/apps/revela/

@@ -45,6 +45,9 @@ struct RevelaApp: App {
                 // Prints from before identities were written at encode time
                 // get theirs, once, in the background.
                 .task { store.backfillPrintIdentitiesIfNeeded() }
+                // Suite purchases made outside a buy button, and sharing an
+                // owned plan with the other apps. Nothing is shown.
+                .task { await SuiteMembership.shared.start() }
                 // A developed roll is the payoff this app is built around.
                 .onChange(of: store.rollsDeveloped) { _, _ in
                     if Self.asksForRatings { rating.recordSignificantAction() }

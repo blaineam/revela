@@ -30,7 +30,12 @@ Seus rolos moram num estúdio em que dá gosto entrar: prateleiras de caixas de 
 MOSTRE DO JEITO CERTO
 Projete os rolos finalizados na telona via AirPlay — uma sessão de projeção de verdade, com direito a som de carrossel de slides.
 
-Preço único. Sem assinatura. Sem conta. Suas fotos nunca saem dos seus dispositivos.
+Preço único pelo Revela. Sem conta e sem precisar de assinatura: tudo no Revela é seu. Suas fotos nunca saem dos seus dispositivos.
+
+Os planos opcionais Miller Suite e Ultimate liberam recursos pagos nos outros apps do desenvolvedor e apoiam este.
+
+Termos de Uso: https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
+Política de Privacidade: https://wemiller.com/privacy/
 
 ## keywords
 filme,câmera,analógica,vintage,granulado,35mm,retrô,descartável,lomo,revelação,slide,super 8
@@ -39,7 +44,7 @@ filme,câmera,analógica,vintage,granulado,35mm,retrô,descartável,lomo,revela�
 Fotografe um rolo do jeito honesto: sem preview, revelação real e um envelope que vale a espera.
 
 ## whats_new
-Segurança e estabilidade: as fotos compartilhadas com o Revela, abertas de outro app ou deixadas na caixa da câmara escura agora têm o tamanho verificado antes de carregar, e imagens grandes demais ou danificadas são recusadas de forma limpa, sem risco de travamento.
+Novidade: os planos opcionais do Miller Suite, no manual. Eles liberam recursos pagos nos meus outros apps e apoiam o Revela. Tudo no Revela continua sendo seu.
 
 ## marketing_url
 https://wemiller.com/apps/revela/

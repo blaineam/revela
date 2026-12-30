@@ -1,0 +1,86 @@
+import CryptoKit
+import MillerSuite
+import XCTest
+@testable import Revela
+
+/// Who sees the way in, and whose plan counts.
+@MainActor
+final class SuiteMembershipTests: XCTestCase {
+    /// Stands in for Apple's certificate chain: trusts one test key.
+    private struct KeyTrust: SuiteTrust {
+        let key: P256.Signing.PublicKey
+        func leafKey(chain: [Data], at date: Date) throws -> P256.Signing.PublicKey { key }
+    }
+
+    private let signer = P256.Signing.PrivateKey()
+
+    private func encode(_ data: Data) -> String {
+        data.base64EncodedString()
+            .replacingOccurrences(of: "+", with: "-")
+            .replacingOccurrences(of: "/", with: "_")
+            .replacingOccurrences(of: "=", with: "")
+    }
+
+    private func transaction(_ product: String, expires: Bool = true) throws -> String {
+        var payload: [String: Any] = ["bundleId": "com.blainemiller.Blip",
+                                      "productId": "com.blainemiller.Blip.suite.\(product)",
+                                      "originalTransactionId": "1", "environment": "Production"]
+        if expires { payload["expiresDate"] = Date().addingTimeInterval(86_400).timeIntervalSince1970 * 1000 }
+        let header = try JSONSerialization.data(withJSONObject: ["alg": "ES256", "x5c": ["AAAA", "BBBB"]])
+        let body = try JSONSerialization.data(withJSONObject: payload)
+        let input = encode(header) + "." + encode(body)
+        let signature = try signer.signature(for: Data(input.utf8))
+        return input + "." + encode(signature.rawRepresentation)
+    }
+
+    /// Membership over an entitlement another app left in the shared store.
+    private func makeMembership(holding product: String?, expires: Bool = true) async throws -> SuiteMembership {
+        let catalog = try XCTUnwrap(SuiteConfig.catalog())
+        let verifier = SuiteVerifier(trust: KeyTrust(key: signer.publicKey),
+                                     allowedBundleIDs: catalog.sellingBundleIDs)
+        let store = InMemoryEntitlementStore()
+        if let product {
+            let entitlement = try verifier.verify(transactionJWS: transaction(product, expires: expires),
+                                                  renewalJWS: nil)
+            try await store.save(entitlement)
+        }
+        let membership = SuiteMembership(access: SuiteAccess(verifier: verifier, stores: [store], catalog: catalog))
+        await membership.refresh()
+        return membership
+    }
+
+    func testEntryNeedsListedPlansOrAnOwnedOne() {
+        XCTAssertFalse(SuiteConfig.showsEntry(plansListed: false, owned: false))
+        XCTAssertTrue(SuiteConfig.showsEntry(plansListed: true, owned: false))
+        XCTAssertTrue(SuiteConfig.showsEntry(plansListed: false, owned: true))
+    }
+
+    func testNothingOwned() async throws {
+        let membership = try await makeMembership(holding: nil)
+        XCTAssertFalse(membership.owned)
+        XCTAssertFalse(membership.showsEntry)
+    }
+
+    func testSuiteAndUltimateCoverRevela() async throws {
+        for product in ["suite.monthly", "suite.yearly", "ultimate.monthly", "ultimate.yearly"] {
+            let membership = try await makeMembership(holding: product)
+            XCTAssertTrue(membership.owned, product)
+            XCTAssertFalse(membership.ownsLifetime, product)
+            XCTAssertTrue(membership.showsEntry, product)
+        }
+        let lifetime = try await makeMembership(holding: "ultimate.lifetime", expires: false)
+        XCTAssertTrue(lifetime.owned)
+        XCTAssertTrue(lifetime.ownsLifetime)
+    }
+
+    func testGamesPlanDoesNotCoverRevela() async throws {
+        let membership = try await makeMembership(holding: "playerwon.yearly")
+        XCTAssertFalse(membership.owned)
+    }
+
+    func testBundledRegistryAndRootShip() throws {
+        XCTAssertEqual(SuiteConfig.catalog()?.family(of: SuiteConfig.bundleID), .utility)
+        XCTAssertNotNil(Bundle.main.url(forResource: "AppleRootCA-G3", withExtension: "cer"))
+        XCTAssertNotNil(SuiteConfig.access())
+    }
+}

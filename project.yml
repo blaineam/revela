@@ -23,13 +23,17 @@ settings:
     # One version for the app AND its share extension — an embedded
     # extension whose version/build differs from its app's is flagged on
     # upload (ITMS-90473). Bump here; every target inherits it.
-    MARKETING_VERSION: "1.1.6"
-    CURRENT_PROJECT_VERSION: "32"
+    MARKETING_VERSION: "1.1.7"
+    CURRENT_PROJECT_VERSION: "33"
 packages:
   # Shared feedback / rating / "other apps" kit (Libraries/MillerKit).
   MillerKit:
     url: https://github.com/blaineam/MillerKit
     from: "1.1.0"
+  # Miller Suite plans and entitlement sharing. In-repo copy; refresh with
+  # scripts/sync-miller-suite.sh.
+  MillerSuite:
+    path: Packages/MillerSuite
 
 targets:
   # "Open in Revela" from any share sheet: drops the shared photos into the
@@ -80,6 +84,7 @@ targets:
           enabled: 1
     dependencies:
       - package: MillerKit
+      - package: MillerSuite
       - target: RevelaShare
         embed: true
     entitlements:
@@ -87,12 +92,23 @@ targets:
       properties:
         com.apple.security.application-groups:
           - group.com.blaineam.revela
+        # The app's own group first, so its default keychain group is
+        # unchanged; then the Miller Suite's shared one.
+        keychain-access-groups:
+          - $(AppIdentifierPrefix)com.blaineam.revela
+          - $(AppIdentifierPrefix)com.blainemiller.suite
+        com.apple.developer.icloud-container-identifiers:
+          - iCloud.com.blainemiller.suite
+        com.apple.developer.icloud-services:
+          - CloudKit
     sources:
       - Revela/Sources
       - Revela/Resources/Assets.xcassets
       - Revela/Resources/Localizable.xcstrings
       - Revela/Resources/InfoPlist.xcstrings
       - path: Revela/Resources/Sounds
+        buildPhase: resources
+      - path: Revela/Resources/Suite
         buildPhase: resources
     settings:
       base:
@@ -162,6 +178,7 @@ targets:
       - RevelaTests
     dependencies:
       - target: Revela
+      - package: MillerSuite
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.blaineam.revela.tests
@@ -175,11 +192,18 @@ targets:
     type: bundle.ui-testing
     platform: iOS
     sources:
-      - RevelaUITests
+      - path: RevelaUITests
+        excludes: ["*.storekit"]
+      # Test prices for the plans screen (SKTestSession reads it from the bundle).
+      - path: RevelaUITests/Suite.storekit
+        buildPhase: resources
     dependencies:
       - target: Revela
     settings:
       base:
+        # StoreKitTest's own header carries a deprecation warning that the
+        # project-wide warnings-as-errors would turn into a failure.
+        SWIFT_TREAT_WARNINGS_AS_ERRORS: NO
         PRODUCT_BUNDLE_IDENTIFIER: com.blaineam.revela.uitests
         GENERATE_INFOPLIST_FILE: YES
         TEST_TARGET_NAME: Revela

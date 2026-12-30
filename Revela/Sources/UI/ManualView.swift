@@ -15,6 +15,8 @@ struct ManualView: View {
     @State private var restoreStatus = ""
     @ObservedObject private var ledger = Ledger.shared
     @State private var showLedger = false
+    @State private var showSuite = false
+    private let suite = SuiteMembership.shared
 
     private let paper = Color(red: 0.93, green: 0.90, blue: 0.82)
     private let ink = Color(red: 0.24, green: 0.20, blue: 0.16)
@@ -181,6 +183,24 @@ struct ManualView: View {
                     LoveThisAppRows(app: .revela)
                 }
 
+                // Only once the App Store has listed the plans, or one is owned.
+                if suite.showsEntry {
+                    section("MILLER SUITE") {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text("Optional plans that unlock paid features in my other apps and support this one.")
+                            Button {
+                                showSuite = true
+                            } label: {
+                                Text("See the Miller Suite plans")
+                                    .font(Theme.edge(12))
+                            }
+                            .buttonStyle(.bordered)
+                            .tint(ink)
+                            .accessibilityIdentifier("manual.suite")
+                        }
+                    }
+                }
+
                 // The booklet carried no version or privacy row at all.
                 // AboutRows is the container-agnostic variant, so it inherits
                 // the paper styling here the same way SupportRows does above.
@@ -222,6 +242,11 @@ struct ManualView: View {
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("manual.root")
         .sheet(isPresented: $showLedger) { LedgerView() }
+        .sheet(isPresented: $showSuite) { SuiteView() }
+        .task {
+            await suite.refresh()
+            await suite.loadPlans()
+        }
         .preferredColorScheme(.light)
     }
 

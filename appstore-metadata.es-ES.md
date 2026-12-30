@@ -30,7 +30,12 @@ Tus carretes viven en un estudio al que querrás volver: estanterías con cajas 
 ENSÉÑALAS COMO MERECEN
 Proyecta los carretes terminados en la pantalla grande por AirPlay: una sesión de proyector de verdad, con sonidos de carrusel de diapositivas incluidos.
 
-Un solo pago. Sin suscripción. Sin cuenta. Tus fotos nunca salen de tus dispositivos.
+Un solo pago por Revela. Sin cuenta y sin necesidad de suscripción: todo lo que hay en Revela es tuyo. Tus fotos nunca salen de tus dispositivos.
+
+Los planes opcionales Miller Suite y Ultimate desbloquean funciones de pago en las otras apps del desarrollador y apoyan esta.
+
+Términos de uso: https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
+Política de privacidad: https://wemiller.com/privacy/
 
 ## keywords
 fotos analógicas,cámara vintage,carrete,grano,35mm,retro,cámara desechable,laboratorio,super 8
@@ -39,7 +44,7 @@ fotos analógicas,cámara vintage,carrete,grano,35mm,retro,cámara desechable,la
 Revela un carrete como toca: sin previsualización, tiempos de revelado reales y un sobre que merece la espera.
 
 ## whats_new
-Seguridad y estabilidad: las fotos compartidas con Revela, abiertas desde otra app o dejadas en la bandeja del cuarto oscuro ahora se comprueban de tamaño antes de cargarse, y las imágenes demasiado grandes o dañadas se rechazan limpiamente en lugar de arriesgar un cierre inesperado.
+Novedad: los planes opcionales de Miller Suite, en el manual. Desbloquean funciones de pago en mis otras apps y apoyan Revela. Todo lo que hay en Revela sigue siendo tuyo.
 
 ## marketing_url
 https://wemiller.com/apps/revela/
