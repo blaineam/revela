@@ -27,7 +27,7 @@ struct RevelaPlansView: View {
 
     /// The darkroom's red light and paper, in the app's own type.
     static let theme = SuiteTheme(background: ["#0A0406", "#16080B"], surface: "#1F0E11", surfaceStroke: "#38282B",
-                                  accent: ["#FF4A2E", "#D31F3C"], textPrimary: "#FFF6F1", textSecondary: "#CFB6B0",
+                                  accent: ["#DC2F1E", "#D31F3C"], textPrimary: "#FFF6F1", textSecondary: "#CFB6B0",
                                   onAccent: "#FFFFFF")
     static let style = SuiteShowcaseStyle(always: .dark, theme, titleFontName: "AmericanTypewriter-Bold")
 
