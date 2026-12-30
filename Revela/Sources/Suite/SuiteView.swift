@@ -69,7 +69,7 @@ struct SuiteView: View {
                     VStack(alignment: .leading, spacing: 10) {
                         Text("Suite covers the paid features of my utility apps. Ultimate adds the games.")
                         Text("A subscription renews until you cancel it in your Apple Account settings. Ultimate Lifetime is one payment with nothing to cancel.")
-                        Text("Paid features are completely optional. This is one of more than 24 apps that one person makes as a hobby project, not as a full-time job. Your support funds new features and the fixes each new device and software update requires. If you find it useful, it is appreciated, and the free app stays free either way.")
+                        Text("Paid features are completely optional. This is one of more than 24 apps that one person makes as a hobby project, not as a full-time job. Your support funds new features and the fixes each new device and software update requires. If you find it useful, it is appreciated, and the app keeps working either way.")
                             .accessibilityIdentifier("suite.supportNote")
                     }
                     .font(.footnote)
