@@ -98,3 +98,10 @@ Per-stock calibration against reference scans, share formats (negative strip, co
 sheet, roll postcard), more studio life, more easter eggs.
 
 $7.99 once. No subscription. You bought a camera; it's yours.
+
+## License
+
+Revela is free software under the [GNU AGPL, version 3 or later](LICENSE). Copyright (C) Blaine Miller.
+The name, icon and artwork are not part of that license: see [TRADEMARKS.md](TRADEMARKS.md).
+Third-party parts keep their own licenses: see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+Outside contributions need the [contributor agreement](CLA.md).
