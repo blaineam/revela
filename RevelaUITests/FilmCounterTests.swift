@@ -58,7 +58,16 @@ final class FilmCounterTests: RevelaUITestCase {
         el("fridge.stock.velvet50").tap()
         waitForLabel(el("choice.name"), "Velvet 50")
         picture("free-film")
-        button("choice.stock.sungold200").tap()
+        // The boxes are a sideways shelf, centred on the one being looked at.
+        let other = button("choice.stock.sungold200")
+        var swipes = 0
+        // (Asking an off-screen element whether it's hittable is itself a failure.)
+        waitFor(other)
+        while other.frame.minX < 0 && swipes < 6 {
+            button("choice.stock.velvet50").swipeRight()
+            swipes += 1
+        }
+        other.tap()
         waitForLabel(el("choice.name"), "Sungold 200")
         button("choice.choose").tap()
         tapDialogButton("Choose Sungold 200")
@@ -175,6 +184,31 @@ final class FilmCounterTests: RevelaUITestCase {
         openFridge()
         XCTAssertEqual(el("fridge.stock.chrome25").value as? String ?? "", "", "no price tags left")
         waitForValue(button("studio.labSign"), "open")
+    }
+
+    /// Restore says so when there's nothing, and brings back what was bought
+    /// somewhere else.
+    @MainActor
+    func test_restore_saysWhenThereIsNothing_andBringsBackAPurchase() async throws {
+        launchFree()
+        let manual = button("fridge.manual")
+        waitForHittable(manual)
+        manual.tap()
+        scrollTo(button("manual.counter"), in: "manual.root")
+        button("manual.counter").tap()
+        waitFor(el("plans.root"))
+        waitForLabelContaining(buy("everything"), "$14.99")
+
+        scrollTo(button("plans.restore"), in: "plans.root")
+        button("plans.restore").tap()
+        waitFor(app.staticTexts["There was nothing to restore for this Apple Account."].firstMatch)
+
+        try await storeKit.buyProduct(identifier: "\(Self.prefix).everything")
+        waitFor(el("plans.owned"))
+        scrollTo(button("plans.restore"), in: "plans.root")
+        button("plans.restore").tap()
+        waitFor(app.staticTexts["Your purchases are back."].firstMatch)
+        picture("restored")
     }
 
     /// Someone who has everything never sees a price.
