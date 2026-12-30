@@ -24,7 +24,7 @@ final class SuiteTests: RevelaUITestCase {
         waitFor(el("plans.root"))
 
         let bundles: [(tier: String, plans: [(id: String, price: String)])] = [
-            ("playerwon", [("playerwon.monthly", "$9.99"), ("playerwon.yearly", "$79.99")]),
+            ("playerwon", [("playerwon.monthly", "$5.99"), ("playerwon.yearly", "$49.99")]),
             ("suite", [("suite.monthly", "$14.99"), ("suite.yearly", "$119.99")]),
             ("ultimate", [("ultimate.monthly", "$17.99"), ("ultimate.yearly", "$149.99"), ("ultimate.lifetime", "$499.99")])
         ]
