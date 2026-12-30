@@ -16,7 +16,7 @@ Rolle einlegen. Blind fotografieren. Aufs Labor warten. Den Umschlag aufreißen.
 Revela ist eine Filmkamera, die in deinem Handy wohnt – kein Filter, sondern ein ganzes Ritual. Jede Rolle beginnt in einem summenden Mintkühlschrank voller Filmschachteln aus mehreren Jahrzehnten: Diafilme mit einem Rot, wie es das seither nicht mehr gab, warmes Farbnegativ aus der Drogerie, panchromatisches Schwarzweiß und Kinofilm, der als waschechte Filmrolle eingelegt wird.
 
 DER EHRLICHE WEG
-Im ehrlichen Modus gibt es keine Vorschau, kein Zweifeln, keinen Filmwechsel mitten in der Rolle. Du bekommst einen Sucher, einen Transporthebel und ein Bildzählwerk. Rolle vollmachen, zurückspulen, ab damit ins Labor – und dann warten, so wie früher alle. Express in einer Stunde, über Nacht oder tagelang unterwegs. Wenn dein Umschlag zurückkommt, drehst du ihn um, ziehst das Siegel auf und siehst deine Fotos zum ersten Mal. (Keine Geduld zum Experimentieren? Der lockere Modus behält den Look und spart das Warten.)
+Im ehrlichen Modus gibt es keine Vorschau, kein Zweifeln, keinen Filmwechsel mitten in der Rolle. Du bekommst einen Sucher, einen Transporthebel und ein Bildzählwerk. Rolle vollmachen, zurückspulen, ab damit ins Labor – und dann warten, so wie früher alle. Über Nacht oder tagelang unterwegs. Wenn dein Umschlag zurückkommt, drehst du ihn um, ziehst das Siegel auf und siehst deine Fotos zum ersten Mal. (Keine Geduld? Der lockere Modus behält den Look und spart das Warten, als Einmalkauf.)
 
 ECHTE FILMTREUE, VOLLE AUFLÖSUNG
 
@@ -31,9 +31,12 @@ Deine Rollen leben in einem Studio, das du gern besuchst: Regale voller Fotoscha
 RICHTIG VORFÜHREN
 Fertige Rollen per AirPlay auf die große Leinwand projizieren – ein echter Projektorabend, samt Diakarussell-Geräuschen.
 
-Ein Preis für Revela. Kein Konto, kein Abo nötig: Alles in Revela gehört dir. Deine Fotos verlassen nie deine Geräte.
+KOSTENLOS FOTOGRAFIEREN
+Revela ist kostenlos, mit einem Film deiner Wahl und so vielen Rollen, wie du magst. Die anderen Schachteln im Kühlschrank kaufst du einmalig, ebenso das Labor in einer Stunde, den lockeren Modus mit sofortiger Entwicklung und die Dunkelkammer, die sich nach zehn entwickelten Rollen auch von selbst öffnet. Oder du holst dir alles mit einer Zahlung, samt allen künftigen Filmen.
 
-Optionale Miller-Suite- und Ultimate-Pläne schalten Bezahlfunktionen in den anderen Apps des Entwicklers frei und unterstützen diese App.
+Kein Konto, keine Werbung. Deine Fotos verlassen nie deine Geräte. Wer Revela gekauft hat, bevor es kostenlos wurde, behält alles.
+
+Die optionalen Pläne Miller Suite, Player Won und Ultimate enthalten alles in Revela und dazu kostenpflichtige Funktionen in den anderen Apps des Entwicklers.
 
 Nutzungsbedingungen: https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
 Datenschutzrichtlinie: https://wemiller.com/privacy/
@@ -45,7 +48,9 @@ film,analog,vintage,retro,körnung,35mm,einwegkamera,dunkelkammer,dia,super 8,fi
 Filme knipsen wie früher: keine Vorschau, echte Entwicklungszeiten und ein Umschlag, auf den sich das Warten lohnt.
 
 ## whats_new
-Neu: die optionalen Miller-Suite-Pläne im Handbuch. Sie schalten Bezahlfunktionen in meinen anderen Apps frei und unterstützen Revela. Alles in Revela gehört weiterhin dir.
+Revela ist jetzt kostenlos, mit einem Film deiner Wahl. Alle anderen Filme, die Dunkelkammer, das Labor in einer Stunde und der lockere Modus sind Einmalkäufe. Oder du holst dir alles mit einer Zahlung, samt allen künftigen Filmen. Die Dunkelkammer öffnet sich nach zehn entwickelten Rollen auch von selbst.
+
+Revela schon gekauft? Alles bleibt dein. Danke, dass du so früh dabei warst.
 
 ## marketing_url
 https://wemiller.com/apps/revela/

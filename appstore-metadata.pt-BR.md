@@ -16,7 +16,7 @@ Coloque um filme. Fotografe às cegas. Espere o laboratório. Rasgue o envelope.
 Revela é uma câmera analógica que mora no seu celular — não um filtro, e sim um ritual inteiro. Todo rolo começa numa geladeirinha verde-menta que zumbe, abastecida com caixas de filme de várias décadas: cromos com vermelhos que ninguém mais fez, negativo colorido de farmácia, preto e branco pancromático e filme cinematográfico que entra como um rolo de cinema de verdade.
 
 DO JEITO HONESTO
-No Modo Honesto não existe prévia, nem hesitação, nem trocar de filme no meio do rolo. Você tem um visor, uma alavanca de avanço e um contador de poses. Termine o rolo, rebobine e mande para o laboratório — depois é esperar, como todo mundo esperava. Revele em uma hora, deixe durante a noite ou mande embora por dias. Quando o envelope volta, você o vira, puxa o lacre e conhece suas fotos pela primeira vez. (Com pressa de experimentar? O modo Casual mantém o visual e pula a espera.)
+No Modo Honesto não existe prévia, nem hesitação, nem trocar de filme no meio do rolo. Você tem um visor, uma alavanca de avanço e um contador de poses. Termine o rolo, rebobine e mande para o laboratório — depois é esperar, como todo mundo esperava. Deixe durante a noite ou mande embora por dias. Quando o envelope volta, você o vira, puxa o lacre e conhece suas fotos pela primeira vez. (Com pressa? O modo Casual mantém o visual e pula a espera, com uma compra única.)
 
 FIDELIDADE ANALÓGICA REAL, EM RESOLUÇÃO TOTAL
 A Revela parte da captura RAW e revela com curvas características de cada filme, grão em camadas, halation e bloom — o melhor do analógico, não uma imitação barata. As cópias finais são digitalizações de laboratório premium, em resolução total, que vão direto para a sua biblioteca do app Fotos.
@@ -30,9 +30,12 @@ Seus rolos moram num estúdio em que dá gosto entrar: prateleiras de caixas de 
 MOSTRE DO JEITO CERTO
 Projete os rolos finalizados na telona via AirPlay — uma sessão de projeção de verdade, com direito a som de carrossel de slides.
 
-Preço único pelo Revela. Sem conta e sem precisar de assinatura: tudo no Revela é seu. Suas fotos nunca saem dos seus dispositivos.
+FOTOGRAFE DE GRAÇA
+O Revela é gratuito com um filme à sua escolha, para quantos rolos você quiser. As outras caixas da geladeira são compras únicas, assim como o laboratório em uma hora, o modo Casual com revelação na hora e o quarto escuro, que também se abre sozinho depois de dez rolos revelados. Ou leve tudo em um só pagamento, com todos os filmes que ainda vierem.
 
-Os planos opcionais Miller Suite e Ultimate liberam recursos pagos nos outros apps do desenvolvedor e apoiam este.
+Sem conta e sem anúncios. Suas fotos nunca saem dos seus dispositivos. Se você comprou o Revela antes de ele ficar gratuito, tudo continua sendo seu.
+
+Os planos opcionais Miller Suite, Player Won e Ultimate incluem tudo no Revela, além de recursos pagos nos outros apps do desenvolvedor.
 
 Termos de Uso: https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
 Política de Privacidade: https://wemiller.com/privacy/
@@ -44,7 +47,9 @@ filme,câmera,analógica,vintage,granulado,35mm,retrô,descartável,lomo,revela�
 Fotografe um rolo do jeito honesto: sem preview, revelação real e um envelope que vale a espera.
 
 ## whats_new
-Novidade: os planos opcionais do Miller Suite, no manual. Eles liberam recursos pagos nos meus outros apps e apoiam o Revela. Tudo no Revela continua sendo seu.
+O Revela agora é gratuito com um filme à sua escolha. Os outros filmes, o quarto escuro, o laboratório em uma hora e o modo Casual são compras únicas, ou leve tudo em um só pagamento, com todos os filmes que ainda vierem. O quarto escuro também se abre sozinho depois de dez rolos revelados.
+
+Já comprou o Revela? Tudo continua sendo seu. Obrigado por estar aqui desde o começo.
 
 ## marketing_url
 https://wemiller.com/apps/revela/

@@ -16,7 +16,7 @@ Chargez une pellicule. Photographiez à l'aveugle. Attendez le labo. Déchirez l
 Revela est un appareil argentique qui vit dans votre téléphone — pas un filtre, un rituel complet. Chaque pellicule sort d'un frigo vert menthe qui ronronne, rempli de boîtes venues de toutes les décennies : diapositives aux rouges qu'on ne revoit plus nulle part, négatifs couleur chaleureux de supermarché, noir & blanc panchromatique, pellicule cinéma qui se charge en véritable bobine de film.
 
 LA MANIÈRE HONNÊTE
-En Mode Honnête, pas d'aperçu, pas d'hésitation, pas de changement de pellicule en cours de route. Vous avez un viseur, un levier d'armement et un compteur de vues. Terminez la pellicule, rembobinez, postez-la au labo — puis attendez, comme tout le monde le faisait autrefois. Développement express en une heure, du jour au lendemain, ou plusieurs jours d'attente. Quand l'enveloppe revient, vous la retournez, décollez le rabat et découvrez vos photos pour la première fois. (Envie d'expérimenter tout de suite ? Le mode Décontracté garde le rendu et supprime l'attente.)
+En Mode Honnête, pas d'aperçu, pas d'hésitation, pas de changement de pellicule en cours de route. Vous avez un viseur, un levier d'armement et un compteur de vues. Terminez la pellicule, rembobinez, postez-la au labo — puis attendez, comme tout le monde le faisait autrefois. Développement du jour au lendemain, ou plusieurs jours d'attente. Quand l'enveloppe revient, vous la retournez, décollez le rabat et découvrez vos photos pour la première fois. (Pressé ? Le mode Décontracté garde le rendu et supprime l'attente, contre un achat unique.)
 
 UN VRAI RENDU ARGENTIQUE, EN PLEINE RÉSOLUTION
 Revela développe à partir d'une capture RAW, avec des courbes caractéristiques propres à chaque pellicule, un grain en couches, du halo et du bloom — le meilleur de l'argentique, pas une imitation bon marché. Vos tirages sont des scans de labo haut de gamme en pleine résolution, livrés directement dans votre photothèque.
@@ -30,9 +30,12 @@ Vos pellicules vivent dans un studio où l'on a envie de passer : un couloir bor
 MONTREZ-LES COMME IL FAUT
 Projetez vos pellicules développées sur grand écran via AirPlay — une vraie soirée diapos, avec le bruit du carrousel.
 
-Un prix unique pour Revela. Aucun compte, aucun abonnement nécessaire : tout Revela est à vous. Vos photos ne quittent jamais vos appareils.
+PHOTOGRAPHIEZ GRATUITEMENT
+Revela est gratuit avec une pellicule de votre choix, pour autant de rouleaux que vous voulez. Les autres boîtes du frigo sont des achats uniques, tout comme le labo en une heure, le mode Décontracté au développement instantané et la chambre noire, qui s'ouvre aussi d'elle-même après dix pellicules développées. Ou prenez tout en un seul paiement, avec toutes les pellicules à venir.
 
-Les formules facultatives Miller Suite et Ultimate débloquent les fonctions payantes des autres apps du développeur et soutiennent celle-ci.
+Ni compte, ni publicité. Vos photos ne quittent jamais vos appareils. Si vous avez acheté Revela avant sa gratuité, tout reste à vous.
+
+Les formules facultatives Miller Suite, Player Won et Ultimate incluent tout Revela, ainsi que des fonctions payantes des autres apps du développeur.
 
 Conditions d’utilisation: https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
 Politique de confidentialité: https://wemiller.com/privacy/
@@ -44,7 +47,9 @@ pellicule,argentique,appareil photo,vintage,grain,35mm,rétro,jetable,chambre no
 Photographiez une pellicule à l'ancienne : sans aperçu, avec de vrais délais de développement et une enveloppe qui se mérite.
 
 ## whats_new
-Nouveau : les formules facultatives Miller Suite, dans le mode d’emploi. Elles débloquent les fonctions payantes de mes autres apps et soutiennent Revela. Tout Revela reste à vous.
+Revela est désormais gratuit avec une pellicule de votre choix. Les autres pellicules, la chambre noire, le labo en une heure et le mode Décontracté sont des achats uniques, ou prenez tout en un seul paiement, avec toutes les pellicules à venir. La chambre noire s'ouvre aussi d'elle-même après dix pellicules développées.
+
+Vous aviez déjà acheté Revela ? Tout reste à vous. Merci d'avoir été là dès le début.
 
 ## marketing_url
 https://wemiller.com/apps/revela/

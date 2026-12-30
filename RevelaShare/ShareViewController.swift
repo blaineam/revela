@@ -99,9 +99,9 @@ final class ShareViewController: UIViewController {
     private func finish(count: Int, hadImages: Bool) {
         if count > 0 {
             label.text = count == 1
-                ? String(localized: "One negative dropped at the darkroom.\n\nRevela develops it the moment\nyou open it.",
+                ? String(localized: "One negative dropped at the darkroom.\n\nIt waits there until\nyou open Revela.",
                          comment: "Share extension: one photo was handed to Revela")
-                : String(localized: "\(count) negatives dropped at the darkroom.\n\nRevela develops them the moment\nyou open it.",
+                : String(localized: "\(count) negatives dropped at the darkroom.\n\nThey wait there until\nyou open Revela.",
                          comment: "Share extension: several photos were handed to Revela (count is always 2 or more)")
             openHostApp()
         } else if hadImages {

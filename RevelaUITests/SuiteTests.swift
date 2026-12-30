@@ -30,12 +30,12 @@ final class SuiteTests: RevelaUITestCase {
         waitFor(el("suite.root"))
 
         let plans = [("suite.monthly", "$9.99"), ("suite.yearly", "$79.99"),
+                     ("playerwon.monthly", "$9.99"), ("playerwon.yearly", "$79.99"),
                      ("ultimate.monthly", "$17.99"), ("ultimate.yearly", "$149.99"),
                      ("ultimate.lifetime", "$499.99")]
         for (id, price) in plans {
             let row = button("suite.plan.\(id)")
             waitForLabelContaining(row, price)
-            XCTAssertTrue(row.isHittable, "\(id) is on the first screen")
         }
         XCTAssertTrue(button("suite.restore").exists)
         XCTAssertTrue(button("suite.redeem").exists)

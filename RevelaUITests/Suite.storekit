@@ -16,6 +16,246 @@
       "productID": "com.blaineam.revela.suite.ultimate.lifetime",
       "referenceName": "Ultimate Lifetime",
       "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "14.99",
+      "familyShareable": false,
+      "internalID": "6910000200",
+      "localizations": [
+        {
+          "description": "All films, darkroom and labs, now and later",
+          "displayName": "Everything in Revela",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "com.blaineam.revela.everything",
+      "referenceName": "Everything in Revela",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "1.99",
+      "familyShareable": false,
+      "internalID": "6910000201",
+      "localizations": [
+        {
+          "description": "Film stock, yours for good",
+          "displayName": "Chrome 25",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "com.blaineam.revela.film.chrome25",
+      "referenceName": "Chrome 25",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "1.99",
+      "familyShareable": false,
+      "internalID": "6910000202",
+      "localizations": [
+        {
+          "description": "Film stock, yours for good",
+          "displayName": "Panchro 400",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "com.blaineam.revela.film.panchro400",
+      "referenceName": "Panchro 400",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "1.99",
+      "familyShareable": false,
+      "internalID": "6910000203",
+      "localizations": [
+        {
+          "description": "Film stock, yours for good",
+          "displayName": "Instant Sun",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "com.blaineam.revela.film.instantsun",
+      "referenceName": "Instant Sun",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "1.99",
+      "familyShareable": false,
+      "internalID": "6910000204",
+      "localizations": [
+        {
+          "description": "Film stock, yours for good",
+          "displayName": "Chrome 64",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "com.blaineam.revela.film.chrome64",
+      "referenceName": "Chrome 64",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "1.99",
+      "familyShareable": false,
+      "internalID": "6910000205",
+      "localizations": [
+        {
+          "description": "Film stock, yours for good",
+          "displayName": "Sungold 200",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "com.blaineam.revela.film.sungold200",
+      "referenceName": "Sungold 200",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "1.99",
+      "familyShareable": false,
+      "internalID": "6910000206",
+      "localizations": [
+        {
+          "description": "Film stock, yours for good",
+          "displayName": "Drugstore 400",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "com.blaineam.revela.film.drugstore400",
+      "referenceName": "Drugstore 400",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "1.99",
+      "familyShareable": false,
+      "internalID": "6910000207",
+      "localizations": [
+        {
+          "description": "Film stock, yours for good",
+          "displayName": "Flash '99",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "com.blaineam.revela.film.flash99",
+      "referenceName": "Flash '99",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "1.99",
+      "familyShareable": false,
+      "internalID": "6910000208",
+      "localizations": [
+        {
+          "description": "Film stock, yours for good",
+          "displayName": "Portrait 400",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "com.blaineam.revela.film.portrait400",
+      "referenceName": "Portrait 400",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "1.99",
+      "familyShareable": false,
+      "internalID": "6910000209",
+      "localizations": [
+        {
+          "description": "Film stock, yours for good",
+          "displayName": "Velvet 50",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "com.blaineam.revela.film.velvet50",
+      "referenceName": "Velvet 50",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "1.99",
+      "familyShareable": false,
+      "internalID": "6910000210",
+      "localizations": [
+        {
+          "description": "Film stock, yours for good",
+          "displayName": "Tungsten 500T",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "com.blaineam.revela.film.tungsten500t",
+      "referenceName": "Tungsten 500T",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "1.99",
+      "familyShareable": false,
+      "internalID": "6910000211",
+      "localizations": [
+        {
+          "description": "Film stock, yours for good",
+          "displayName": "Silver 3200",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "com.blaineam.revela.film.silver3200",
+      "referenceName": "Silver 3200",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "1.99",
+      "familyShareable": false,
+      "internalID": "6910000212",
+      "localizations": [
+        {
+          "description": "Film stock, yours for good",
+          "displayName": "Motion 8 '65",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "com.blaineam.revela.film.motion8",
+      "referenceName": "Motion 8 '65",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "3.99",
+      "familyShareable": false,
+      "internalID": "6910000213",
+      "localizations": [
+        {
+          "description": "Open the darkroom right away",
+          "displayName": "The Darkroom",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "com.blaineam.revela.darkroom",
+      "referenceName": "The Darkroom",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "2.99",
+      "familyShareable": false,
+      "internalID": "6910000214",
+      "localizations": [
+        {
+          "description": "See each roll as soon as you finish it",
+          "displayName": "Instant Developing",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "com.blaineam.revela.develop.instant",
+      "referenceName": "Instant Developing",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "0.99",
+      "familyShareable": false,
+      "internalID": "6910000215",
+      "localizations": [
+        {
+          "description": "Your envelope back in an hour, every roll",
+          "displayName": "One-Hour Lab",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "com.blaineam.revela.develop.onehour",
+      "referenceName": "One-Hour Lab",
+      "type": "NonConsumable"
     }
   ],
   "settings": {},
@@ -114,6 +354,52 @@
           "productID": "com.blaineam.revela.suite.suite.yearly",
           "recurringSubscriptionPeriod": "P1Y",
           "referenceName": "Suite Yearly",
+          "subscriptionGroupID": "22000001",
+          "type": "RecurringSubscription"
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "9.99",
+          "familyShareable": false,
+          "groupNumber": 2,
+          "internalID": "6910000006",
+          "introductoryOffer": null,
+          "localizations": [
+            {
+              "description": "Player Won Monthly",
+              "displayName": "Player Won Monthly",
+              "locale": "en_US"
+            }
+          ],
+          "productID": "com.blaineam.revela.suite.playerwon.monthly",
+          "recurringSubscriptionPeriod": "P1M",
+          "referenceName": "Player Won Monthly",
+          "subscriptionGroupID": "22000001",
+          "type": "RecurringSubscription"
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "79.99",
+          "familyShareable": false,
+          "groupNumber": 2,
+          "internalID": "6910000007",
+          "introductoryOffer": {
+            "internalID": "6910000106",
+            "paymentMode": "free",
+            "subscriptionPeriod": "P1W"
+          },
+          "localizations": [
+            {
+              "description": "Player Won Yearly",
+              "displayName": "Player Won Yearly",
+              "locale": "en_US"
+            }
+          ],
+          "productID": "com.blaineam.revela.suite.playerwon.yearly",
+          "recurringSubscriptionPeriod": "P1Y",
+          "referenceName": "Player Won Yearly",
           "subscriptionGroupID": "22000001",
           "type": "RecurringSubscription"
         }

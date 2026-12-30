@@ -29,6 +29,16 @@ final class LabRouter: ObservableObject {
     /// before that. Set when the studio steps aside, honoured on the way out.
     private var studioWaitsForLab = false
 
+    /// Someone knocked and the darkroom isn't open to them yet: the plans
+    /// screen says how it opens. Shared photos wait in the slot; a file opened
+    /// from another app is kept only while that screen is up (see `lockedOfferDidDismiss`).
+    @Published var knockedWhileLocked = false
+    /// A knock that arrived while the studio sheet was still on screen.
+    private var knockWaitsForStudio = false
+
+    /// Whether the darkroom is open to this person (tests decide for themselves).
+    private let isUnlocked: @MainActor () -> Bool
+
     /// Nil = the App Group's DarkroomInbox (always, in the app); tests hand
     /// in a temp directory standing in for the share extension's drop slot.
     private let inboxURL: URL?
@@ -38,10 +48,14 @@ final class LabRouter: ObservableObject {
 
     init(inboxURL: URL? = nil,
          maxHandOverBytes: Int = DarkroomSlot.maxHandOverBytes,
-         maxBatchBytes: Int = DarkroomSlot.maxBatchBytes) {
+         maxBatchBytes: Int = DarkroomSlot.maxBatchBytes,
+         isUnlocked: @escaping @MainActor () -> Bool = {
+             RevelaGate.shared.darkroomOpen
+         }) {
         self.inboxURL = inboxURL
         self.maxHandOverBytes = maxHandOverBytes
         self.maxBatchBytes = maxBatchBytes
+        self.isUnlocked = isUnlocked
     }
 
     /// You stepped through a DOOR — the room fades up from darkness like
@@ -65,9 +79,21 @@ final class LabRouter: ObservableObject {
         present()
     }
 
+    /// In through the darkroom's own door, picking up on the way whatever was
+    /// left in the slot while it was still locked.
+    func walkIn() {
+        drainSharedInbox()      // opens by itself if it found something
+        if !isOpen, !labWaitsForStudio { open() }
+    }
+
     /// The studio sheet finished dismissing — the only safe moment to raise
     /// whatever was queued behind it.
     func studioDidDismiss() {
+        if knockWaitsForStudio {
+            knockWaitsForStudio = false
+            knockedWhileLocked = true
+            return
+        }
         guard labWaitsForStudio else { return }
         labWaitsForStudio = false
         present()
@@ -103,7 +129,7 @@ final class LabRouter: ObservableObject {
     func handle(url: URL) {
         if url.scheme?.lowercased() == DarkroomSlot.urlScheme {
             drainSharedInbox()
-            if url.host?.lowercased() == "lab", !isOpen { open() }
+            if url.host?.lowercased() == "lab", !isOpen { openOrExplain() }
         } else if url.isFileURL {
             receive(url: url)
         }
@@ -115,12 +141,37 @@ final class LabRouter: ObservableObject {
         guard DarkroomSlot.isAcceptable(url, limit: maxHandOverBytes),
               let data = try? Data(contentsOf: url) else { return }
         handedIn.append(data)
-        open()
+        openOrExplain()
+    }
+
+    private func openOrExplain() {
+        guard !isUnlocked() else { return open() }
+        // Same rule as `open()`: one modal at a time at the root.
+        if studioOpen {
+            knockWaitsForStudio = true
+            studioOpen = false
+        } else {
+            knockedWhileLocked = true
+        }
+    }
+
+    /// The screen that explained the lock is gone. If the darkroom was bought
+    /// there, whatever was handed in goes onto the bench now.
+    func lockedOfferDidDismiss() {
+        if knockedWhileLocked { knockedWhileLocked = false }
+        guard isUnlocked() else {
+            handedIn = []
+            return
+        }
+        drainSharedInbox()
+        if !handedIn.isEmpty, !isOpen { open() }
     }
 
     /// Collect anything the share extension left in the App Group inbox —
-    /// negatives dropped at the darkroom's night slot.
+    /// negatives dropped at the darkroom's night slot. While the darkroom is
+    /// locked, or the screen about that is still up, they stay in the slot.
     func drainSharedInbox() {
+        guard isUnlocked(), !knockedWhileLocked else { return }
         guard let inbox = inboxURL ?? DarkroomSlot.sharedInbox() else { return }
         // Ensure the slot exists — this also materializes the group
         // container the very first time, so the extension always has a home.
@@ -159,7 +210,36 @@ struct LabView: View {
 
     @State private var pickerItems: [PhotosPickerItem] = []
     @State private var negatives: [Data] = []
-    @State private var chosenStock: FilmStock = FilmStock.catalog[4]
+    @State private var chosenStock: FilmStock = LabView.firstStock
+    @State private var offer: RevelaOffer?
+    /// The film they reached for and didn't have.
+    @State private var wantedStock: FilmStock?
+    private let gate = RevelaGate.shared
+
+    /// Sungold 200 if it's theirs, or else a film that is.
+    private static var firstStock: FilmStock {
+        let access = RevelaGate.shared.access
+        let usual = FilmStock.catalog[4]
+        return access.ownsFilm(usual.id) ? usual
+            : FilmStock.catalog.first { access.ownsFilm($0.id) } ?? usual
+    }
+
+    private func reach(for stock: FilmStock) {
+        wantedStock = stock
+        offer = gate.offer(for: stock)
+    }
+
+    /// Back from the film counter: load what they went for, or else a film
+    /// that's theirs.
+    private func pickUpFilm() {
+        if let wantedStock, gate.access.ownsFilm(wantedStock.id) {
+            chosenStock = wantedStock
+        } else if !gate.access.ownsFilm(chosenStock.id) {
+            chosenStock = Self.firstStock
+        }
+        wantedStock = nil
+    }
+
     /// The roll these prints become, fixed before the first one develops so
     /// each print carries its identity from its own encode.
     @State private var plan: Roll?
@@ -258,6 +338,7 @@ struct LabView: View {
         .background(Color.black.ignoresSafeArea())
         .statusBarHidden()
         .preferredColorScheme(.dark)
+        .sheet(item: $offer, onDismiss: { pickUpFilm() }) { RevelaOfferSheet(offer: $0) }
         .onAppear {
             // Through the door, into darkness — then eyes adjust.
             withAnimation(.easeInOut(duration: 0.5)) { eyesAdjusted = true }
@@ -387,7 +468,8 @@ struct LabView: View {
                         ForEach(FilmStock.catalog) { stock in
                             Button {
                                 Haptics.detent()
-                                chosenStock = stock
+                                if gate.access.ownsFilm(stock.id) { chosenStock = stock }
+                                else { reach(for: stock) }
                             } label: {
                                 VStack(spacing: 3) {
                                     LinearGradient(colors: stock.swatch,
@@ -402,12 +484,22 @@ struct LabView: View {
                                                               : .clear,
                                                               lineWidth: 2.5)
                                         }
+                                        .overlay {
+                                            if !gate.access.ownsFilm(stock.id) {
+                                                Image(systemName: "lock.fill")
+                                                    .font(.system(size: 11, weight: .bold))
+                                                    .foregroundStyle(.white)
+                                                    .shadow(color: .black.opacity(0.8), radius: 2)
+                                            }
+                                        }
                                     Text(stock.name)
                                         .font(Theme.edge(7.5))
                                         .foregroundStyle(Color(red: 0.85, green: 0.6, blue: 0.52))
                                 }
                             }
-                            .accessibilityValue(chosenStock.id == stock.id ? "chosen" : "")
+                            .accessibilityValue(gate.access.ownsFilm(stock.id)
+                                                ? (chosenStock.id == stock.id ? "chosen" : "")
+                                                : String(localized: "Locked"))
                             .accessibilityIdentifier("lab.stock.\(stock.id)")
                         }
                     }
@@ -429,7 +521,8 @@ struct LabView: View {
                 .accessibilityIdentifier("lab.bringIn")
                 if !negatives.isEmpty {
                     Button {
-                        startDeveloping()
+                        if gate.access.ownsFilm(chosenStock.id) { startDeveloping() }
+                        else { reach(for: chosenStock) }
                     } label: {
                         Text("Into the developer")
                             .font(Theme.display(14))

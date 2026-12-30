@@ -16,7 +16,7 @@ Carica un rullino. Scatta alla cieca. Aspetta il laboratorio. Strappa la busta.
 Revela è una macchina fotografica analogica che vive nel tuo telefono — non un filtro, ma un rituale completo. Ogni rullino nasce in un frigorifero color menta che ronza, pieno di scatole di pellicola di ogni decennio: diapositive con rossi mai più visti, negativi a colori caldi da drogheria, bianco e nero pancromatico, pellicola cinematografica che si carica come una vera bobina da film.
 
 IL METODO ONESTO
-In Modalità Onesta non c'è anteprima, niente ripensamenti, niente cambi di pellicola a metà rullino. Hai un mirino, una leva di carica e un contafotogrammi. Finisci il rullino, riavvolgi e spediscilo al laboratorio — poi aspetti, come si faceva una volta. Sviluppo in un'ora, tutta la notte o giorni interi. Quando la busta torna, la giri, apri il sigillo e incontri le tue fotografie per la prima volta. (Hai fretta di sperimentare? La modalità Casual mantiene la resa e salta l'attesa.)
+In Modalità Onesta non c'è anteprima, niente ripensamenti, niente cambi di pellicola a metà rullino. Hai un mirino, una leva di carica e un contafotogrammi. Finisci il rullino, riavvolgi e spediscilo al laboratorio — poi aspetti, come si faceva una volta. Sviluppo durante la notte o giorni interi di attesa. Quando la busta torna, la giri, apri il sigillo e incontri le tue fotografie per la prima volta. (Hai fretta? La modalità Casual mantiene la resa e salta l'attesa, con un acquisto una tantum.)
 
 FEDELTÀ ANALOGICA VERA, PIENA RISOLUZIONE
 Revela sviluppa dallo scatto RAW con curve caratteristiche per ogni pellicola, grana stratificata, halation e bloom — il meglio della pellicola, non una sua imitazione da quattro soldi. Le stampe finite sono scansioni di laboratorio premium a piena risoluzione, salvate nella tua libreria Foto.
@@ -30,9 +30,12 @@ I tuoi rullini vivono in uno studio dove avrai voglia di tornare: scaffali di sc
 MOSTRALE COME SI DEVE
 Proietta i rullini finiti sul grande schermo via AirPlay — una vera serata da proiezionista, con tanto di suoni del carosello per diapositive.
 
-Un prezzo unico per Revela. Nessun account e nessun abbonamento necessario: tutto ciò che c’è in Revela è tuo. Le tue fotografie non lasciano mai i tuoi dispositivi.
+SCATTA GRATIS
+Revela è gratis con una pellicola a tua scelta, per tutti i rullini che vuoi. Le altre scatole nel frigorifero sono acquisti una tantum, come il laboratorio in un'ora, la modalità Casual con sviluppo immediato e la camera oscura, che si apre anche da sola dopo dieci rullini sviluppati. Oppure prendi tutto con un solo pagamento, comprese tutte le pellicole future.
 
-I piani facoltativi Miller Suite e Ultimate sbloccano le funzioni a pagamento nelle altre app dello sviluppatore e sostengono questa.
+Nessun account, nessuna pubblicità. Le tue fotografie non lasciano mai i tuoi dispositivi. Se hai comprato Revela prima che diventasse gratis, tutto resta tuo.
+
+I piani facoltativi Miller Suite, Player Won e Ultimate includono tutto ciò che c'è in Revela, oltre a funzioni a pagamento nelle altre app dello sviluppatore.
 
 Termini di utilizzo: https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
 Informativa sulla privacy: https://wemiller.com/privacy/
@@ -44,7 +47,9 @@ pellicola,analogico,fotocamera,vintage,grana,35mm,retrò,usa e getta,camera oscu
 Scatta un rullino come si deve: niente anteprima, tempi di sviluppo reali e una busta che vale l'attesa.
 
 ## whats_new
-Novità: i piani facoltativi Miller Suite, nel manuale. Sbloccano le funzioni a pagamento nelle mie altre app e sostengono Revela. Tutto ciò che c’è in Revela resta tuo.
+Revela ora è gratis con una pellicola a tua scelta. Le altre pellicole, la camera oscura, il laboratorio in un'ora e la modalità Casual sono acquisti una tantum, oppure prendi tutto con un solo pagamento, comprese tutte le pellicole future. La camera oscura si apre anche da sola dopo dieci rullini sviluppati.
+
+Hai già comprato Revela? Tutto resta tuo. Grazie per esserci dall'inizio.
 
 ## marketing_url
 https://wemiller.com/apps/revela/

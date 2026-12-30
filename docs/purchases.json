@@ -1,0 +1,726 @@
+{
+  "app": "com.blaineam.revela",
+  "note": "The sixteen one-time purchases for App Store Connect. Player Won Monthly and Yearly are added to the existing Miller Suite group and take the price they have in the other games.",
+  "products": [
+    {
+      "productId": "com.blaineam.revela.everything",
+      "type": "NON_CONSUMABLE",
+      "referenceName": "Revela Everything in Revela",
+      "usd": "14.99",
+      "familySharable": false,
+      "localizations": {
+        "en-US": {
+          "name": "Everything in Revela",
+          "description": "All films, darkroom and labs, now and later"
+        },
+        "de-DE": {
+          "name": "Alles in Revela",
+          "description": "Alle Filme und Labore, jetzt und später"
+        },
+        "es-ES": {
+          "name": "Todo Revela",
+          "description": "Todas las películas y el laboratorio"
+        },
+        "fr-FR": {
+          "name": "Tout Revela",
+          "description": "Pellicules, chambre noire et labos"
+        },
+        "it": {
+          "name": "Tutto Revela",
+          "description": "Pellicole, camera oscura e laboratori"
+        },
+        "ja": {
+          "name": "Revelaのすべて",
+          "description": "全フィルムと暗室、これから加わる分も"
+        },
+        "ko": {
+          "name": "Revela의 모든 것",
+          "description": "모든 필름과 암실, 앞으로 나올 것까지"
+        },
+        "pt-BR": {
+          "name": "Tudo no Revela",
+          "description": "Todos os filmes, quarto escuro e mais"
+        },
+        "zh-Hans": {
+          "name": "Revela 全部内容",
+          "description": "所有胶卷、暗房与冲印，含今后新增"
+        }
+      }
+    },
+    {
+      "productId": "com.blaineam.revela.film.chrome25",
+      "type": "NON_CONSUMABLE",
+      "referenceName": "Revela Chrome 25",
+      "usd": "1.99",
+      "familySharable": false,
+      "localizations": {
+        "en-US": {
+          "name": "Chrome 25",
+          "description": "Film stock, yours for good"
+        },
+        "de-DE": {
+          "name": "Chrome 25",
+          "description": "Ein Film, der dir für immer gehört"
+        },
+        "es-ES": {
+          "name": "Chrome 25",
+          "description": "Una película, tuya para siempre"
+        },
+        "fr-FR": {
+          "name": "Chrome 25",
+          "description": "Une pellicule, à vous pour toujours"
+        },
+        "it": {
+          "name": "Chrome 25",
+          "description": "Una pellicola, tua per sempre"
+        },
+        "ja": {
+          "name": "Chrome 25",
+          "description": "ずっと使えるフィルム"
+        },
+        "ko": {
+          "name": "Chrome 25",
+          "description": "영원히 소장하는 필름"
+        },
+        "pt-BR": {
+          "name": "Chrome 25",
+          "description": "Um filme, seu para sempre"
+        },
+        "zh-Hans": {
+          "name": "Chrome 25",
+          "description": "胶卷一款，永久拥有"
+        }
+      }
+    },
+    {
+      "productId": "com.blaineam.revela.film.panchro400",
+      "type": "NON_CONSUMABLE",
+      "referenceName": "Revela Panchro 400",
+      "usd": "1.99",
+      "familySharable": false,
+      "localizations": {
+        "en-US": {
+          "name": "Panchro 400",
+          "description": "Film stock, yours for good"
+        },
+        "de-DE": {
+          "name": "Panchro 400",
+          "description": "Ein Film, der dir für immer gehört"
+        },
+        "es-ES": {
+          "name": "Panchro 400",
+          "description": "Una película, tuya para siempre"
+        },
+        "fr-FR": {
+          "name": "Panchro 400",
+          "description": "Une pellicule, à vous pour toujours"
+        },
+        "it": {
+          "name": "Panchro 400",
+          "description": "Una pellicola, tua per sempre"
+        },
+        "ja": {
+          "name": "Panchro 400",
+          "description": "ずっと使えるフィルム"
+        },
+        "ko": {
+          "name": "Panchro 400",
+          "description": "영원히 소장하는 필름"
+        },
+        "pt-BR": {
+          "name": "Panchro 400",
+          "description": "Um filme, seu para sempre"
+        },
+        "zh-Hans": {
+          "name": "Panchro 400",
+          "description": "胶卷一款，永久拥有"
+        }
+      }
+    },
+    {
+      "productId": "com.blaineam.revela.film.instantsun",
+      "type": "NON_CONSUMABLE",
+      "referenceName": "Revela Instant Sun",
+      "usd": "1.99",
+      "familySharable": false,
+      "localizations": {
+        "en-US": {
+          "name": "Instant Sun",
+          "description": "Film stock, yours for good"
+        },
+        "de-DE": {
+          "name": "Instant Sun",
+          "description": "Ein Film, der dir für immer gehört"
+        },
+        "es-ES": {
+          "name": "Instant Sun",
+          "description": "Una película, tuya para siempre"
+        },
+        "fr-FR": {
+          "name": "Instant Sun",
+          "description": "Une pellicule, à vous pour toujours"
+        },
+        "it": {
+          "name": "Instant Sun",
+          "description": "Una pellicola, tua per sempre"
+        },
+        "ja": {
+          "name": "Instant Sun",
+          "description": "ずっと使えるフィルム"
+        },
+        "ko": {
+          "name": "Instant Sun",
+          "description": "영원히 소장하는 필름"
+        },
+        "pt-BR": {
+          "name": "Instant Sun",
+          "description": "Um filme, seu para sempre"
+        },
+        "zh-Hans": {
+          "name": "Instant Sun",
+          "description": "胶卷一款，永久拥有"
+        }
+      }
+    },
+    {
+      "productId": "com.blaineam.revela.film.chrome64",
+      "type": "NON_CONSUMABLE",
+      "referenceName": "Revela Chrome 64",
+      "usd": "1.99",
+      "familySharable": false,
+      "localizations": {
+        "en-US": {
+          "name": "Chrome 64",
+          "description": "Film stock, yours for good"
+        },
+        "de-DE": {
+          "name": "Chrome 64",
+          "description": "Ein Film, der dir für immer gehört"
+        },
+        "es-ES": {
+          "name": "Chrome 64",
+          "description": "Una película, tuya para siempre"
+        },
+        "fr-FR": {
+          "name": "Chrome 64",
+          "description": "Une pellicule, à vous pour toujours"
+        },
+        "it": {
+          "name": "Chrome 64",
+          "description": "Una pellicola, tua per sempre"
+        },
+        "ja": {
+          "name": "Chrome 64",
+          "description": "ずっと使えるフィルム"
+        },
+        "ko": {
+          "name": "Chrome 64",
+          "description": "영원히 소장하는 필름"
+        },
+        "pt-BR": {
+          "name": "Chrome 64",
+          "description": "Um filme, seu para sempre"
+        },
+        "zh-Hans": {
+          "name": "Chrome 64",
+          "description": "胶卷一款，永久拥有"
+        }
+      }
+    },
+    {
+      "productId": "com.blaineam.revela.film.sungold200",
+      "type": "NON_CONSUMABLE",
+      "referenceName": "Revela Sungold 200",
+      "usd": "1.99",
+      "familySharable": false,
+      "localizations": {
+        "en-US": {
+          "name": "Sungold 200",
+          "description": "Film stock, yours for good"
+        },
+        "de-DE": {
+          "name": "Sungold 200",
+          "description": "Ein Film, der dir für immer gehört"
+        },
+        "es-ES": {
+          "name": "Sungold 200",
+          "description": "Una película, tuya para siempre"
+        },
+        "fr-FR": {
+          "name": "Sungold 200",
+          "description": "Une pellicule, à vous pour toujours"
+        },
+        "it": {
+          "name": "Sungold 200",
+          "description": "Una pellicola, tua per sempre"
+        },
+        "ja": {
+          "name": "Sungold 200",
+          "description": "ずっと使えるフィルム"
+        },
+        "ko": {
+          "name": "Sungold 200",
+          "description": "영원히 소장하는 필름"
+        },
+        "pt-BR": {
+          "name": "Sungold 200",
+          "description": "Um filme, seu para sempre"
+        },
+        "zh-Hans": {
+          "name": "Sungold 200",
+          "description": "胶卷一款，永久拥有"
+        }
+      }
+    },
+    {
+      "productId": "com.blaineam.revela.film.drugstore400",
+      "type": "NON_CONSUMABLE",
+      "referenceName": "Revela Drugstore 400",
+      "usd": "1.99",
+      "familySharable": false,
+      "localizations": {
+        "en-US": {
+          "name": "Drugstore 400",
+          "description": "Film stock, yours for good"
+        },
+        "de-DE": {
+          "name": "Drugstore 400",
+          "description": "Ein Film, der dir für immer gehört"
+        },
+        "es-ES": {
+          "name": "Drugstore 400",
+          "description": "Una película, tuya para siempre"
+        },
+        "fr-FR": {
+          "name": "Drugstore 400",
+          "description": "Une pellicule, à vous pour toujours"
+        },
+        "it": {
+          "name": "Drugstore 400",
+          "description": "Una pellicola, tua per sempre"
+        },
+        "ja": {
+          "name": "Drugstore 400",
+          "description": "ずっと使えるフィルム"
+        },
+        "ko": {
+          "name": "Drugstore 400",
+          "description": "영원히 소장하는 필름"
+        },
+        "pt-BR": {
+          "name": "Drugstore 400",
+          "description": "Um filme, seu para sempre"
+        },
+        "zh-Hans": {
+          "name": "Drugstore 400",
+          "description": "胶卷一款，永久拥有"
+        }
+      }
+    },
+    {
+      "productId": "com.blaineam.revela.film.flash99",
+      "type": "NON_CONSUMABLE",
+      "referenceName": "Revela Flash '99",
+      "usd": "1.99",
+      "familySharable": false,
+      "localizations": {
+        "en-US": {
+          "name": "Flash '99",
+          "description": "Film stock, yours for good"
+        },
+        "de-DE": {
+          "name": "Flash '99",
+          "description": "Ein Film, der dir für immer gehört"
+        },
+        "es-ES": {
+          "name": "Flash '99",
+          "description": "Una película, tuya para siempre"
+        },
+        "fr-FR": {
+          "name": "Flash '99",
+          "description": "Une pellicule, à vous pour toujours"
+        },
+        "it": {
+          "name": "Flash '99",
+          "description": "Una pellicola, tua per sempre"
+        },
+        "ja": {
+          "name": "Flash '99",
+          "description": "ずっと使えるフィルム"
+        },
+        "ko": {
+          "name": "Flash '99",
+          "description": "영원히 소장하는 필름"
+        },
+        "pt-BR": {
+          "name": "Flash '99",
+          "description": "Um filme, seu para sempre"
+        },
+        "zh-Hans": {
+          "name": "Flash '99",
+          "description": "胶卷一款，永久拥有"
+        }
+      }
+    },
+    {
+      "productId": "com.blaineam.revela.film.portrait400",
+      "type": "NON_CONSUMABLE",
+      "referenceName": "Revela Portrait 400",
+      "usd": "1.99",
+      "familySharable": false,
+      "localizations": {
+        "en-US": {
+          "name": "Portrait 400",
+          "description": "Film stock, yours for good"
+        },
+        "de-DE": {
+          "name": "Portrait 400",
+          "description": "Ein Film, der dir für immer gehört"
+        },
+        "es-ES": {
+          "name": "Portrait 400",
+          "description": "Una película, tuya para siempre"
+        },
+        "fr-FR": {
+          "name": "Portrait 400",
+          "description": "Une pellicule, à vous pour toujours"
+        },
+        "it": {
+          "name": "Portrait 400",
+          "description": "Una pellicola, tua per sempre"
+        },
+        "ja": {
+          "name": "Portrait 400",
+          "description": "ずっと使えるフィルム"
+        },
+        "ko": {
+          "name": "Portrait 400",
+          "description": "영원히 소장하는 필름"
+        },
+        "pt-BR": {
+          "name": "Portrait 400",
+          "description": "Um filme, seu para sempre"
+        },
+        "zh-Hans": {
+          "name": "Portrait 400",
+          "description": "胶卷一款，永久拥有"
+        }
+      }
+    },
+    {
+      "productId": "com.blaineam.revela.film.velvet50",
+      "type": "NON_CONSUMABLE",
+      "referenceName": "Revela Velvet 50",
+      "usd": "1.99",
+      "familySharable": false,
+      "localizations": {
+        "en-US": {
+          "name": "Velvet 50",
+          "description": "Film stock, yours for good"
+        },
+        "de-DE": {
+          "name": "Velvet 50",
+          "description": "Ein Film, der dir für immer gehört"
+        },
+        "es-ES": {
+          "name": "Velvet 50",
+          "description": "Una película, tuya para siempre"
+        },
+        "fr-FR": {
+          "name": "Velvet 50",
+          "description": "Une pellicule, à vous pour toujours"
+        },
+        "it": {
+          "name": "Velvet 50",
+          "description": "Una pellicola, tua per sempre"
+        },
+        "ja": {
+          "name": "Velvet 50",
+          "description": "ずっと使えるフィルム"
+        },
+        "ko": {
+          "name": "Velvet 50",
+          "description": "영원히 소장하는 필름"
+        },
+        "pt-BR": {
+          "name": "Velvet 50",
+          "description": "Um filme, seu para sempre"
+        },
+        "zh-Hans": {
+          "name": "Velvet 50",
+          "description": "胶卷一款，永久拥有"
+        }
+      }
+    },
+    {
+      "productId": "com.blaineam.revela.film.tungsten500t",
+      "type": "NON_CONSUMABLE",
+      "referenceName": "Revela Tungsten 500T",
+      "usd": "1.99",
+      "familySharable": false,
+      "localizations": {
+        "en-US": {
+          "name": "Tungsten 500T",
+          "description": "Film stock, yours for good"
+        },
+        "de-DE": {
+          "name": "Tungsten 500T",
+          "description": "Ein Film, der dir für immer gehört"
+        },
+        "es-ES": {
+          "name": "Tungsten 500T",
+          "description": "Una película, tuya para siempre"
+        },
+        "fr-FR": {
+          "name": "Tungsten 500T",
+          "description": "Une pellicule, à vous pour toujours"
+        },
+        "it": {
+          "name": "Tungsten 500T",
+          "description": "Una pellicola, tua per sempre"
+        },
+        "ja": {
+          "name": "Tungsten 500T",
+          "description": "ずっと使えるフィルム"
+        },
+        "ko": {
+          "name": "Tungsten 500T",
+          "description": "영원히 소장하는 필름"
+        },
+        "pt-BR": {
+          "name": "Tungsten 500T",
+          "description": "Um filme, seu para sempre"
+        },
+        "zh-Hans": {
+          "name": "Tungsten 500T",
+          "description": "胶卷一款，永久拥有"
+        }
+      }
+    },
+    {
+      "productId": "com.blaineam.revela.film.silver3200",
+      "type": "NON_CONSUMABLE",
+      "referenceName": "Revela Silver 3200",
+      "usd": "1.99",
+      "familySharable": false,
+      "localizations": {
+        "en-US": {
+          "name": "Silver 3200",
+          "description": "Film stock, yours for good"
+        },
+        "de-DE": {
+          "name": "Silver 3200",
+          "description": "Ein Film, der dir für immer gehört"
+        },
+        "es-ES": {
+          "name": "Silver 3200",
+          "description": "Una película, tuya para siempre"
+        },
+        "fr-FR": {
+          "name": "Silver 3200",
+          "description": "Une pellicule, à vous pour toujours"
+        },
+        "it": {
+          "name": "Silver 3200",
+          "description": "Una pellicola, tua per sempre"
+        },
+        "ja": {
+          "name": "Silver 3200",
+          "description": "ずっと使えるフィルム"
+        },
+        "ko": {
+          "name": "Silver 3200",
+          "description": "영원히 소장하는 필름"
+        },
+        "pt-BR": {
+          "name": "Silver 3200",
+          "description": "Um filme, seu para sempre"
+        },
+        "zh-Hans": {
+          "name": "Silver 3200",
+          "description": "胶卷一款，永久拥有"
+        }
+      }
+    },
+    {
+      "productId": "com.blaineam.revela.film.motion8",
+      "type": "NON_CONSUMABLE",
+      "referenceName": "Revela Motion 8 '65",
+      "usd": "1.99",
+      "familySharable": false,
+      "localizations": {
+        "en-US": {
+          "name": "Motion 8 '65",
+          "description": "Film stock, yours for good"
+        },
+        "de-DE": {
+          "name": "Motion 8 '65",
+          "description": "Ein Film, der dir für immer gehört"
+        },
+        "es-ES": {
+          "name": "Motion 8 '65",
+          "description": "Una película, tuya para siempre"
+        },
+        "fr-FR": {
+          "name": "Motion 8 '65",
+          "description": "Une pellicule, à vous pour toujours"
+        },
+        "it": {
+          "name": "Motion 8 '65",
+          "description": "Una pellicola, tua per sempre"
+        },
+        "ja": {
+          "name": "Motion 8 '65",
+          "description": "ずっと使えるフィルム"
+        },
+        "ko": {
+          "name": "Motion 8 '65",
+          "description": "영원히 소장하는 필름"
+        },
+        "pt-BR": {
+          "name": "Motion 8 '65",
+          "description": "Um filme, seu para sempre"
+        },
+        "zh-Hans": {
+          "name": "Motion 8 '65",
+          "description": "胶卷一款，永久拥有"
+        }
+      }
+    },
+    {
+      "productId": "com.blaineam.revela.darkroom",
+      "type": "NON_CONSUMABLE",
+      "referenceName": "Revela The Darkroom",
+      "usd": "3.99",
+      "familySharable": false,
+      "localizations": {
+        "en-US": {
+          "name": "The Darkroom",
+          "description": "Open the darkroom right away"
+        },
+        "de-DE": {
+          "name": "Die Dunkelkammer",
+          "description": "Öffne die Dunkelkammer sofort"
+        },
+        "es-ES": {
+          "name": "El cuarto oscuro",
+          "description": "Abre el cuarto oscuro ya mismo"
+        },
+        "fr-FR": {
+          "name": "La chambre noire",
+          "description": "Ouvrez la chambre noire tout de suite"
+        },
+        "it": {
+          "name": "La camera oscura",
+          "description": "Apri subito la camera oscura"
+        },
+        "ja": {
+          "name": "暗室",
+          "description": "暗室をすぐに使えます"
+        },
+        "ko": {
+          "name": "암실",
+          "description": "암실을 바로 여세요"
+        },
+        "pt-BR": {
+          "name": "A câmara escura",
+          "description": "Abra a câmara escura agora mesmo"
+        },
+        "zh-Hans": {
+          "name": "暗房",
+          "description": "立即开放暗房"
+        }
+      }
+    },
+    {
+      "productId": "com.blaineam.revela.develop.instant",
+      "type": "NON_CONSUMABLE",
+      "referenceName": "Revela Instant Developing",
+      "usd": "2.99",
+      "familySharable": false,
+      "localizations": {
+        "en-US": {
+          "name": "Instant Developing",
+          "description": "See each roll as soon as you finish it"
+        },
+        "de-DE": {
+          "name": "Sofortentwicklung",
+          "description": "Bilder sehen, sobald die Rolle voll ist"
+        },
+        "es-ES": {
+          "name": "Revelado al instante",
+          "description": "Mira tus fotos al acabar el carrete"
+        },
+        "fr-FR": {
+          "name": "Développement immédiat",
+          "description": "Vos photos dès la pellicule terminée"
+        },
+        "it": {
+          "name": "Sviluppo immediato",
+          "description": "Vedi le foto appena finisci il rullino"
+        },
+        "ja": {
+          "name": "即時現像",
+          "description": "撮り終えたらすぐに写真が見られます"
+        },
+        "ko": {
+          "name": "즉시 현상",
+          "description": "롤을 다 찍으면 바로 사진을 봅니다"
+        },
+        "pt-BR": {
+          "name": "Revelação na hora",
+          "description": "Veja as fotos ao terminar o rolo"
+        },
+        "zh-Hans": {
+          "name": "即时显影",
+          "description": "拍完一卷，立刻看到照片"
+        }
+      }
+    },
+    {
+      "productId": "com.blaineam.revela.develop.onehour",
+      "type": "NON_CONSUMABLE",
+      "referenceName": "Revela One-Hour Lab",
+      "usd": "0.99",
+      "familySharable": false,
+      "localizations": {
+        "en-US": {
+          "name": "One-Hour Lab",
+          "description": "Your envelope back in an hour, every roll"
+        },
+        "de-DE": {
+          "name": "Labor in einer Stunde",
+          "description": "Jeder Umschlag in einer Stunde zurück"
+        },
+        "es-ES": {
+          "name": "Laboratorio en una hora",
+          "description": "Tu sobre de vuelta en una hora"
+        },
+        "fr-FR": {
+          "name": "Labo en une heure",
+          "description": "Votre enveloppe en une heure"
+        },
+        "it": {
+          "name": "Laboratorio in un'ora",
+          "description": "La tua busta in un'ora, ogni rullino"
+        },
+        "ja": {
+          "name": "1時間仕上げのラボ",
+          "description": "どのロールも1時間で封筒が届きます"
+        },
+        "ko": {
+          "name": "한 시간 현상소",
+          "description": "모든 롤이 한 시간 만에 돌아옵니다"
+        },
+        "pt-BR": {
+          "name": "Laboratório em uma hora",
+          "description": "Seu envelope de volta em uma hora"
+        },
+        "zh-Hans": {
+          "name": "一小时冲印",
+          "description": "每一卷都在一小时内送回"
+        }
+      }
+    }
+  ]
+}

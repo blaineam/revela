@@ -45,9 +45,9 @@ struct RevelaApp: App {
                 // Prints from before identities were written at encode time
                 // get theirs, once, in the background.
                 .task { store.backfillPrintIdentitiesIfNeeded() }
-                // Suite purchases made outside a buy button, and sharing an
-                // owned plan with the other apps. Nothing is shown.
-                .task { await SuiteMembership.shared.start() }
+                // What this person has: their own purchases, a plan from any of
+                // the apps, or having bought Revela before it was free.
+                .task { await RevelaShop.shared.start() }
                 // A developed roll is the payoff this app is built around.
                 .onChange(of: store.rollsDeveloped) { _, _ in
                     if Self.asksForRatings { rating.recordSignificantAction() }
@@ -61,6 +61,8 @@ struct RevelaApp: App {
                         ParallaxMotion.shared.resume()
                         SoundEngine.shared.resumeAllLoops()
                         LabRouter.shared.drainSharedInbox()
+                        // A plan may have been bought in another app meanwhile.
+                        Task { await RevelaShop.shared.refresh() }
                     default:
                         ParallaxMotion.shared.pause()
                         SoundEngine.shared.pauseAllLoops()

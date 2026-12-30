@@ -1,55 +1,55 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "%lld negatives dropped at the darkroom.\n\nRevela develops them the moment\nyou open it." : {
+    "%lld negatives dropped at the darkroom.\n\nThey wait there until\nyou open Revela." : {
       "comment" : "Share extension: several photos were handed to Revela (count is always 2 or more)",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld Negative liegen in der Dunkelkammer.\n\nRevela entwickelt sie, sobald\ndu die App öffnest."
+            "value" : "%lld Negative liegen in der Dunkelkammer.\n\nDort warten sie, bis du\nRevela öffnest."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld negativos dejados en el cuarto oscuro.\n\nRevela los revela en cuanto\nabras la app."
+            "value" : "%lld negativos dejados en el cuarto oscuro.\n\nTe esperan ahí hasta que\nabras Revela."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld négatifs déposés à la chambre noire.\n\nRevela les développe dès que\nvous ouvrez l'app."
+            "value" : "%lld négatifs déposés à la chambre noire.\n\nIls y attendent que\nvous ouvriez Revela."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld negativi lasciati in camera oscura.\n\nRevela li sviluppa appena\napri l'app."
+            "value" : "%lld negativi lasciati in camera oscura.\n\nTi aspettano lì finché\nnon apri Revela."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ネガを %lld 枚、暗室に預けました。\n\nRevela を開けば\nすぐに現像します。"
+            "value" : "ネガを %lld 枚、暗室に預けました。\n\nRevela を開くまで、\nそこで待っています。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "네거티브 %lld장을 암실에 맡겼습니다.\n\nRevela를 열면\n바로 현상합니다."
+            "value" : "네거티브 %lld장을 암실에 맡겼습니다.\n\nRevela를 열 때까지\n그곳에서 기다립니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld negativos deixados na câmara escura.\n\nO Revela revela assim que\nvocê abrir o app."
+            "value" : "%lld negativos deixados na câmara escura.\n\nEles esperam lá até\nvocê abrir o Revela."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "已把 %lld 张底片送进暗房。\n\n打开 Revela，\n立刻为你冲洗。"
+            "value" : "已把 %lld 张底片送进暗房。\n\n它们会在那里等你\n打开 Revela。"
           }
         }
       }
@@ -213,55 +213,55 @@
         }
       }
     },
-    "One negative dropped at the darkroom.\n\nRevela develops it the moment\nyou open it." : {
+    "One negative dropped at the darkroom.\n\nIt waits there until\nyou open Revela." : {
       "comment" : "Share extension: one photo was handed to Revela",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ein Negativ liegt in der Dunkelkammer.\n\nRevela entwickelt es, sobald\ndu die App öffnest."
+            "value" : "Ein Negativ liegt in der Dunkelkammer.\n\nDort wartet es, bis du\nRevela öffnest."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Un negativo dejado en el cuarto oscuro.\n\nRevela lo revela en cuanto\nabras la app."
+            "value" : "Un negativo dejado en el cuarto oscuro.\n\nTe espera ahí hasta que\nabras Revela."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Un négatif déposé à la chambre noire.\n\nRevela le développe dès que\nvous ouvrez l'app."
+            "value" : "Un négatif déposé à la chambre noire.\n\nIl y attend que\nvous ouvriez Revela."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Un negativo lasciato in camera oscura.\n\nRevela lo sviluppa appena\napri l'app."
+            "value" : "Un negativo lasciato in camera oscura.\n\nTi aspetta lì finché\nnon apri Revela."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ネガを 1 枚、暗室に預けました。\n\nRevela を開けば\nすぐに現像します。"
+            "value" : "ネガを 1 枚、暗室に預けました。\n\nRevela を開くまで、\nそこで待っています。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "네거티브 1장을 암실에 맡겼습니다.\n\nRevela를 열면\n바로 현상합니다."
+            "value" : "네거티브 1장을 암실에 맡겼습니다.\n\nRevela를 열 때까지\n그곳에서 기다립니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Um negativo deixado na câmara escura.\n\nO Revela revela assim que\nvocê abrir o app."
+            "value" : "Um negativo deixado na câmara escura.\n\nEle espera lá até\nvocê abrir o Revela."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "已把 1 张底片送进暗房。\n\n打开 Revela，\n立刻为你冲洗。"
+            "value" : "已把 1 张底片送进暗房。\n\n它会在那里等你\n打开 Revela。"
           }
         }
       }

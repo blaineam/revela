@@ -3,17 +3,29 @@ import MillerSuite
 import Observation
 import StoreKit
 
-/// Revela's side of the Miller Suite. Revela is a paid download with nothing
-/// further to unlock: it sells the Suite and Ultimate plans (which open paid
-/// features in the other apps and support this one), recognises an owner, and
-/// shares a plan bought here with the other apps through the keychain group
-/// and the Suite's private iCloud container.
+/// Revela's side of the Miller Suite. Revela is as much a game as a utility, so
+/// every plan covers it: Miller Suite, Player Won and Ultimate each open
+/// everything sold here (`RevelaAccess`). It sells those plans too, recognises
+/// one bought in another app, and shares one bought here with the others
+/// through the keychain group and the Suite's private iCloud container.
 enum SuiteConfig {
     static let bundleID = "com.blaineam.revela"
     /// `<team>.com.blainemiller.suite`: the keychain group every app of the Suite shares.
     static let keychainGroup = "8ZVSPZYSVF.com.blainemiller.suite"
     static let keychainService = "com.blainemiller.suite.entitlement"
     static let cloudContainer = "iCloud.com.blainemiller.suite"
+
+    /// The shared package lists an app as a utility or a game, and offers the
+    /// Player Won plans only in games. Revela sells them as well.
+    static let playerWonIDs = [SuitePeriod.monthly, .yearly].map {
+        SuiteProductID(bundleID: bundleID, tier: .playerWon, period: $0).string
+    }
+
+    /// Whether a plan opens Revela: any running one does.
+    static func covers(_ entitlement: SuiteEntitlement?, at now: Date = Date()) -> Bool {
+        guard let entitlement else { return false }
+        return entitlement.covers(family: .utility, at: now) || entitlement.covers(family: .game, at: now)
+    }
 
     static func catalog(in bundle: Bundle = .main) -> SuiteCatalog? {
         guard let url = bundle.url(forResource: "miller-suite-registry", withExtension: "json"),
@@ -51,44 +63,30 @@ enum SuiteConfig {
 final class SuiteMembership {
     static let shared = SuiteMembership()
 
-    let paywall = SuitePaywallModel(bundleID: SuiteConfig.bundleID, family: .utility)
-    /// A Suite or Ultimate plan covers Revela, bought here or in another app.
+    let paywall = SuitePaywallModel(bundleID: SuiteConfig.bundleID, family: .utility,
+                                    ownSubscriptionIDs: SuiteConfig.playerWonIDs)
+    /// A Miller Suite, Player Won or Ultimate plan, bought here or in another app.
     private(set) var owned = false
     /// That plan is the one-time Ultimate Lifetime.
     private(set) var ownsLifetime = false
 
     @ObservationIgnored private let access: SuiteAccess?
-    @ObservationIgnored private var updates: Task<Void, Never>?
 
     init(access: SuiteAccess? = SuiteConfig.access()) {
         self.access = access
-        paywall.onPurchased = { [weak self] in await self?.refresh() }
+        paywall.onPurchased = { await RevelaShop.shared.refresh() }
     }
 
     var showsEntry: Bool {
         SuiteConfig.showsEntry(plansListed: !paywall.plans.isEmpty, owned: owned)
     }
 
-    /// Call once at launch: finishes Suite purchases that arrive outside a
-    /// buy button (offer codes, approvals, renewals) and shares what is owned.
-    func start() async {
-        if updates == nil {
-            updates = Task { [weak self] in
-                for await update in Transaction.updates {
-                    guard case .verified(let transaction) = update,
-                          SuiteProductID.parse(transaction.productID) != nil else { continue }
-                    await transaction.finish()
-                    await self?.refresh()
-                }
-            }
-        }
-        await refresh()
-    }
-
+    /// Reads every source again and shares what is owned. `RevelaShop` calls
+    /// this at launch and whenever a purchase changes.
     func refresh() async {
         guard let access else { return }
         let entitlement = await access.refresh()
-        owned = await access.covers(bundleID: SuiteConfig.bundleID)
+        owned = SuiteConfig.covers(entitlement)
         ownsLifetime = owned && (entitlement?.isLifetime ?? false)
     }
 

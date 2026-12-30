@@ -232,7 +232,7 @@ lifetime instrumentation
 | 4 | **No Peeking** | Ten honest rolls, finished. | 10th honest roll developed. | ⚠️ lifetime counter |
 | 5 | **Twelve Boxes** | You've shot every stock in the fridge. | Union of `stockID` over developed rolls covers all 12. | ⚠️ persisted stock set (must survive deletion) |
 | 6 | **Cold Storage** | A roll sat loaded in the camera for thirty days before you finished it. | On drop‑off, `now - loadedAt >= 30d`. | ✅ `loadedAt` already persisted |
-| 7 | **The Long Hall** | The darkroom opened at the end of the corridor. | `labUnlockedOnce` becomes true (3 developed rolls). | ✅ already persisted |
+| 7 | **The Long Hall** | The darkroom opened at the end of the corridor. | `labUnlockedOnce` becomes true (10 developed rolls, or a purchase). | ✅ already persisted |
 | 8 | **Safelight** | You developed your own photographs by hand. | First `addLabRoll` completion. | ⚠️ lifetime counter |
 | 9 | **Agitator** | You agitated a tray to a full, honest hundred percent. | Lab develop reaches `revealProgress >= 1.0` by drag, not timeout. | ⚠️ new |
 | 10 | **Twenty‑Four a Second** | You shot a motion reel and developed it. | A roll with `reelSeconds != nil` reaches `.developed`. | ⚠️ lifetime flag |

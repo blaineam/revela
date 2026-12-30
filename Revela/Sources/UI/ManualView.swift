@@ -16,6 +16,8 @@ struct ManualView: View {
     @ObservedObject private var ledger = Ledger.shared
     @State private var showLedger = false
     @State private var showSuite = false
+    @State private var showCounter = false
+    private let gate = RevelaGate.shared
     private let suite = SuiteMembership.shared
 
     private let paper = Color(red: 0.93, green: 0.90, blue: 0.82)
@@ -183,11 +185,28 @@ struct ManualView: View {
                     LoveThisAppRows(app: .revela)
                 }
 
+                section("THE FILM COUNTER") {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text(gate.hasAnswer && gate.access.hasEverything
+                             ? "Every film, the darkroom and the fast lab are yours, now and later."
+                             : "Your first film is free. Here is where the others come from, along with the darkroom and a faster lab.")
+                        Button {
+                            showCounter = true
+                        } label: {
+                            Text("Visit the film counter")
+                                .font(Theme.edge(12))
+                        }
+                        .buttonStyle(.bordered)
+                        .tint(ink)
+                        .accessibilityIdentifier("manual.counter")
+                    }
+                }
+
                 // Only once the App Store has listed the plans, or one is owned.
                 if suite.showsEntry {
                     section("MILLER SUITE") {
                         VStack(alignment: .leading, spacing: 10) {
-                            Text("Optional plans that unlock paid features in my other apps and support this one.")
+                            Text("Optional plans that include everything in Revela and unlock paid features in my other apps.")
                             Button {
                                 showSuite = true
                             } label: {
@@ -243,8 +262,9 @@ struct ManualView: View {
         .accessibilityIdentifier("manual.root")
         .sheet(isPresented: $showLedger) { LedgerView() }
         .sheet(isPresented: $showSuite) { SuiteView() }
+        .sheet(isPresented: $showCounter) { RevelaPlansView() }
         .task {
-            await suite.refresh()
+            await RevelaShop.shared.refresh()
             await suite.loadPlans()
         }
         .preferredColorScheme(.light)

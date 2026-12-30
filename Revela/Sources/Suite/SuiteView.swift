@@ -1,7 +1,8 @@
 import SwiftUI
 import MillerSuite
 
-/// The Miller Suite screen, reached from the owner's manual. Every price comes
+/// The plans that cover Revela and more: Miller Suite, Player Won and Ultimate.
+/// Reached from the film counter and the owner's manual. Every price comes
 /// from StoreKit.
 struct SuiteView: View {
     static let termsURL = URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!
@@ -43,20 +44,20 @@ struct SuiteView: View {
                             .font(Theme.display(22))
                             .accessibilityAddTraits(.isHeader)
                             .accessibilityIdentifier("suite.title")
-                        Text("Unlocks paid features in my other apps and supports Revela. Everything in Revela is already yours.")
+                        Text("Every plan includes everything in Revela, plus the paid features of my other apps or games.")
                             .font(.footnote)
                             .foregroundStyle(secondary)
                     }
                     .fixedSize(horizontal: false, vertical: true)
 
                     if membership.owned {
-                        Label("Your Miller Suite plan is active. Thank you.", systemImage: "checkmark.seal.fill")
+                        Label("Your plan is active, and everything in Revela is yours. Thank you.", systemImage: "checkmark.seal.fill")
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(.green)
                             .accessibilityIdentifier("suite.owned")
                     }
 
-                    ForEach(paywall.plans) { row($0) }
+                    ForEach(plans) { row($0) }
 
                     if let message = paywall.message {
                         // The package reports in English; the app's catalog carries each sentence.
@@ -67,7 +68,7 @@ struct SuiteView: View {
                     }
 
                     VStack(alignment: .leading, spacing: 10) {
-                        Text("Suite covers the paid features of my utility apps. Ultimate adds the games.")
+                        Text("Suite covers my utility apps, Player Won covers my games, and Ultimate covers them all. Revela is in every one.")
                         Text("A subscription renews until you cancel it in your Apple Account settings. Ultimate Lifetime is one payment with nothing to cancel.")
                         Text("Paid features are completely optional. This is one of more than 24 apps that one person makes as a hobby project, not as a full-time job. Your support funds new features and the fixes each new device and software update requires. If you find it useful, it is appreciated, and the app keeps working either way.")
                             .accessibilityIdentifier("suite.supportNote")
@@ -91,12 +92,25 @@ struct SuiteView: View {
         .accessibilityIdentifier("suite.root")
         .preferredColorScheme(.dark)
         .task {
-            await membership.refresh()
+            await RevelaShop.shared.refresh()
             await membership.loadPlans()
         }
     }
 
     // MARK: - Plans
+
+    /// The package lists Player Won as Revela's own plan; its id says which it is.
+    private func tier(_ plan: SuitePaywallModel.Plan) -> SuiteTier? {
+        plan.tier ?? SuiteProductID.parse(plan.id)?.tier
+    }
+
+    /// Suite, Player Won, Ultimate; monthly before yearly before lifetime.
+    private var plans: [SuitePaywallModel.Plan] {
+        paywall.plans.sorted { a, b in
+            let one = tier(a) ?? .suite, two = tier(b) ?? .suite
+            return one == two ? a.kind.rawValue < b.kind.rawValue : one < two
+        }
+    }
 
     private func row(_ plan: SuitePaywallModel.Plan) -> some View {
         let selected = paywall.selected == plan.id
@@ -127,7 +141,7 @@ struct SuiteView: View {
         .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
-        .accessibilityIdentifier("suite.plan.\(plan.tier?.rawValue ?? "own").\(period(plan))")
+        .accessibilityIdentifier("suite.plan.\(tier(plan)?.rawValue ?? "own").\(period(plan))")
     }
 
     private func period(_ plan: SuitePaywallModel.Plan) -> String {
@@ -139,11 +153,14 @@ struct SuiteView: View {
     }
 
     private func title(_ plan: SuitePaywallModel.Plan) -> Text {
-        let ultimate = plan.tier == .ultimate
-        return switch plan.kind {
-        case .monthly: ultimate ? Text("Ultimate Monthly") : Text("Suite Monthly")
-        case .yearly: ultimate ? Text("Ultimate Yearly") : Text("Suite Yearly")
-        case .lifetime: Text("Ultimate Lifetime")
+        switch (plan.kind, tier(plan)) {
+        case (.lifetime, _): Text("Ultimate Lifetime")
+        case (.monthly, .ultimate): Text("Ultimate Monthly")
+        case (.yearly, .ultimate): Text("Ultimate Yearly")
+        case (.monthly, .playerWon): Text("Player Won Monthly")
+        case (.yearly, .playerWon): Text("Player Won Yearly")
+        case (.monthly, _): Text("Suite Monthly")
+        case (.yearly, _): Text("Suite Yearly")
         }
     }
 

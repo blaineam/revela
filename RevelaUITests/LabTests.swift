@@ -50,7 +50,6 @@ final class LabTests: RevelaUITestCase {
 
     func test_openURL_revelaLab_opensDarkroom() {
         launchStudio(fixture: "empty")
-        XCTAssertFalse(el("studio.labSign").exists, "not unlocked — the URL is the way in")
         app.open(URL(string: "revela://lab")!)
         waitFor(el("lab.root"))
         waitForValue(el("lab.title"), "gather")

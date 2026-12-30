@@ -97,4 +97,6 @@ file in this app's own container and nothing reads it but this app.
 Per-stock calibration against reference scans, share formats (negative strip, contact
 sheet, roll postcard), more studio life, more easter eggs.
 
-$7.99 once. No subscription. You bought a camera; it's yours.
+## Free, and what's sold
+Free with one film stock you choose. Every other film, the darkroom and a faster lab are
+one-time purchases, or all of it at once. See `docs/PLANS.md`.

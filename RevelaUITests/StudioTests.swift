@@ -3,14 +3,14 @@ import XCTest
 /// The studio: the fridge end of the hall, the shelf above it, and the lab
 /// door down the hall once it's been earned.
 final class StudioTests: RevelaUITestCase {
-    func test_emptyStudio_showsClosedFridge_noShelfHint_noLabSign() {
-        launchStudio(fixture: "empty")
+    func test_emptyStudio_showsClosedFridge_noShelfHint_darkLabSign() {
+        launchStudio(fixture: "empty", ["-UITestPlan", "free"])
         waitForValue(studioFloor, "fridge")
         waitForValue(el("fridge.door"), "closed")
         XCTAssertTrue(el("fridge.calendarPad").exists)
         XCTAssertTrue(el("fridge.manual").exists)
         XCTAssertFalse(el("studio.hint.shelf").exists, "nothing on the shelf — no way up")
-        XCTAssertFalse(el("studio.labSign").exists, "the lab is earned, not given")
+        waitForValue(button("studio.labSign"), "locked")   // earned, not given
         XCTAssertFalse(el("studio.cameraButton").exists, "no film loaded")
         XCTAssertFalse(el("fridge.magnet.0").exists, "no prints to pin yet")
         // The shelf exists above, empty, with its own way back down.

@@ -16,7 +16,7 @@ Carga un carrete. Dispara a ciegas. Espera al laboratorio. Abre el sobre.
 Revela es una cámara de carrete que vive en tu teléfono: no un filtro, sino todo un ritual. Cada carrete sale de una nevera de menta que zumba, repleta de cajas de película de todas las décadas: diapositivas con rojos como ya no se ven, negativo en color cálido de los de toda la vida, blanco y negro pancromático y película de cine que se carga como una auténtica bobina de película.
 
 EL MÉTODO HONESTO
-En el Modo honesto no hay vista previa, ni dudas, ni cambiar de película a mitad del carrete. Tienes un visor, una palanca de arrastre y un contador de fotos. Termina el carrete, rebobina y envíalo al laboratorio; luego esperas, como se hacía siempre. Acelera el revelado a una hora, déjalo toda la noche o mándalo fuera durante días. Cuando vuelve tu sobre, le das la vuelta, rompes el precinto y ves tus fotos por primera vez. (¿Con prisa por experimentar? El modo informal mantiene el aspecto y se salta la espera.)
+En el Modo honesto no hay vista previa, ni dudas, ni cambiar de película a mitad del carrete. Tienes un visor, una palanca de arrastre y un contador de fotos. Termina el carrete, rebobina y envíalo al laboratorio; luego esperas, como se hacía siempre. Déjalo toda la noche o mándalo fuera durante días. Cuando vuelve tu sobre, le das la vuelta, rompes el precinto y ves tus fotos por primera vez. (¿Con prisa? El modo informal mantiene el aspecto y se salta la espera, con un pago único.)
 
 FIDELIDAD REAL, A TODA RESOLUCIÓN
 Revela revela a partir de la captura RAW con curvas características de cada película, grano por capas, halación y difusión: lo mejor del carrete, no una imitación barata. Tus copias finales son escaneos de laboratorio a resolución completa que llegan a tu fototeca.
@@ -30,9 +30,12 @@ Tus carretes viven en un estudio al que querrás volver: estanterías con cajas 
 ENSÉÑALAS COMO MERECEN
 Proyecta los carretes terminados en la pantalla grande por AirPlay: una sesión de proyector de verdad, con sonidos de carrusel de diapositivas incluidos.
 
-Un solo pago por Revela. Sin cuenta y sin necesidad de suscripción: todo lo que hay en Revela es tuyo. Tus fotos nunca salen de tus dispositivos.
+DISPARA GRATIS
+Revela es gratis con una película a tu elección, para todos los carretes que quieras. Las demás cajas de la nevera son compras únicas, igual que el laboratorio en una hora, el modo informal con revelado al instante y el cuarto oscuro, que también se abre solo tras diez carretes revelados. O llévatelo todo con un solo pago, incluidas todas las películas que vengan.
 
-Los planes opcionales Miller Suite y Ultimate desbloquean funciones de pago en las otras apps del desarrollador y apoyan esta.
+Sin cuenta ni anuncios. Tus fotos nunca salen de tus dispositivos. Si compraste Revela antes de que fuera gratis, todo sigue siendo tuyo.
+
+Los planes opcionales Miller Suite, Player Won y Ultimate incluyen todo lo que hay en Revela, además de funciones de pago en las otras apps del desarrollador.
 
 Términos de uso: https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
 Política de privacidad: https://wemiller.com/privacy/
@@ -44,7 +47,9 @@ fotos analógicas,cámara vintage,carrete,grano,35mm,retro,cámara desechable,la
 Revela un carrete como toca: sin previsualización, tiempos de revelado reales y un sobre que merece la espera.
 
 ## whats_new
-Novedad: los planes opcionales de Miller Suite, en el manual. Desbloquean funciones de pago en mis otras apps y apoyan Revela. Todo lo que hay en Revela sigue siendo tuyo.
+Revela ahora es gratis con una película a tu elección. Las demás películas, el cuarto oscuro, el laboratorio en una hora y el modo informal son compras únicas, o puedes llevártelo todo con un solo pago, incluidas todas las películas que vengan. El cuarto oscuro también se abre solo tras diez carretes revelados.
+
+¿Ya compraste Revela? Todo sigue siendo tuyo. Gracias por estar aquí desde el principio.
 
 ## marketing_url
 https://wemiller.com/apps/revela/

@@ -45,6 +45,9 @@ final class RollStore: ObservableObject {
     typealias PhotoDelivery = (_ stills: [URL], _ movies: [URL],
                                _ completion: @escaping ([String]) -> Void) -> Void
     private let photoDelivery: PhotoDelivery
+    /// What this person may load. The gate's answer in the app; everything,
+    /// unless they say otherwise, in tests.
+    private let access: @MainActor () -> RevelaAccess
     static let albumName = "Revela"
     private var docs: URL { directory ?? fm.urls(for: .documentDirectory, in: .userDomainMask)[0] }
     private var indexURL: URL { docs.appendingPathComponent("rolls.json") }
@@ -78,19 +81,22 @@ final class RollStore: ObservableObject {
         deliversToPhotos = nil
         schedulesNotifications = true
         photoDelivery = { PhotoSaver.save(stills: $0, movies: $1, toAlbum: RollStore.albumName, completion: $2) }
+        access = { RevelaGate.shared.access }
         load()
     }
 
     /// Test seam: an isolated shelf. Production uses `init()`.
     init(directory: URL, ledger: Ledger, defaults: UserDefaults,
          deliversToPhotos: Bool = false, schedulesNotifications: Bool = false,
-         photoDelivery: @escaping PhotoDelivery = { _, _, done in done([]) }) {
+         photoDelivery: @escaping PhotoDelivery = { _, _, done in done([]) },
+         access: @escaping @MainActor () -> RevelaAccess = { .everything }) {
         self.directory = directory
         self.ledger = ledger
         self.defaults = defaults
         self.deliversToPhotos = deliversToPhotos
         self.schedulesNotifications = schedulesNotifications
         self.photoDelivery = photoDelivery
+        self.access = access
         load()
     }
 
@@ -221,22 +227,28 @@ final class RollStore: ObservableObject {
 
     /// Load a fresh roll into the camera. One roll at a time — always —
     /// but an UNSHOT roll may be swapped straight back into the fridge.
+    /// A film or a lab speed this person doesn't have never gets in. Only
+    /// loading is ever refused: a roll already in the camera, at the lab or on
+    /// the shelf stays theirs to finish, open and keep.
     func loadRoll(stock: FilmStock, capacity: Int, honest: Bool,
                   audioMode: AudioMode = .silent, service: LabService,
                   reelSeconds: Double? = nil) {
+        let allowed = access()
+        guard allowed.ownsFilm(stock.id) else { return }
+        let lab = allowed.settle(honest: honest, service: service)
         if let existing = currentRoll {
             guard existing.frames.isEmpty else { return }
             try? fm.removeItem(at: rollDir(existing.id))
             rolls.removeAll { $0.id == existing.id }
         }
-        let roll = Roll.new(stock: stock, capacity: capacity, honest: honest,
-                            audioMode: audioMode, service: service,
+        let roll = Roll.new(stock: stock, capacity: capacity, honest: lab.honest,
+                            audioMode: audioMode, service: lab.service,
                             reelSeconds: reelSeconds)
         try? fm.createDirectory(at: rollDir(roll.id), withIntermediateDirectories: true)
         update(roll)
         ledger.record(.rollLoaded)
-        rememberLoadSettings(stockID: stock.id, capacity: capacity, honest: honest,
-                             audioMode: audioMode, service: service,
+        rememberLoadSettings(stockID: stock.id, capacity: capacity, honest: lab.honest,
+                             audioMode: audioMode, service: lab.service,
                              reelSeconds: reelSeconds)
     }
 

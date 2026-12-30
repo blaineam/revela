@@ -61,8 +61,10 @@ final class SuiteMembershipTests: XCTestCase {
         XCTAssertFalse(membership.showsEntry)
     }
 
-    func testSuiteAndUltimateCoverRevela() async throws {
-        for product in ["suite.monthly", "suite.yearly", "ultimate.monthly", "ultimate.yearly"] {
+    /// Revela is as much a game as a utility: every plan opens it.
+    func testEveryPlanCoversRevela() async throws {
+        for product in ["suite.monthly", "suite.yearly", "playerwon.monthly", "playerwon.yearly",
+                        "ultimate.monthly", "ultimate.yearly"] {
             let membership = try await makeMembership(holding: product)
             XCTAssertTrue(membership.owned, product)
             XCTAssertFalse(membership.ownsLifetime, product)
@@ -73,9 +75,22 @@ final class SuiteMembershipTests: XCTestCase {
         XCTAssertTrue(lifetime.ownsLifetime)
     }
 
-    func testGamesPlanDoesNotCoverRevela() async throws {
-        let membership = try await makeMembership(holding: "playerwon.yearly")
-        XCTAssertFalse(membership.owned)
+    func testRevelaSellsPlayerWonToo() {
+        XCTAssertEqual(SuiteConfig.playerWonIDs, ["com.blaineam.revela.suite.playerwon.monthly",
+                                                  "com.blaineam.revela.suite.playerwon.yearly"])
+        for id in SuiteConfig.playerWonIDs {
+            XCTAssertEqual(SuiteProductID.parse(id)?.tier, .playerWon)
+            XCTAssertEqual(SuiteProductID.parse(id)?.belongs(to: SuiteConfig.bundleID), true)
+        }
+    }
+
+    func testAnEndedPlanCoversNothing() throws {
+        XCTAssertFalse(SuiteConfig.covers(nil))
+        let ended = SuiteEntitlement(tier: .ultimate, productID: "com.blaineam.revela.suite.ultimate.yearly",
+                                     sourceBundleID: SuiteConfig.bundleID, originalTransactionID: "1",
+                                     expiresAt: Date().addingTimeInterval(-60), willAutoRenew: false,
+                                     environment: .production, transactionJWS: "")
+        XCTAssertFalse(SuiteConfig.covers(ended))
     }
 
     func testBundledRegistryAndRootShip() throws {

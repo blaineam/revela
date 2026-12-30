@@ -223,6 +223,20 @@ final class FilmRenderer {
     }
 
     #if canImport(UIKit)
+    /// The same photograph on another film, small: what the film counter shows
+    /// for each stock. The real pipeline, so the sample is the promise.
+    func sample(of image: UIImage, on stock: FilmStock, maxDimension: CGFloat) -> UIImage? {
+        guard let source = image.cgImage else { return nil }
+        let full = CIImage(cgImage: source)
+        let factor = min(1, maxDimension / max(full.extent.width, full.extent.height))
+        let small = full.transformed(by: .init(scaleX: factor, y: factor))
+        let frame = CGRect(x: 0, y: 0, width: small.extent.width.rounded(.down),
+                           height: small.extent.height.rounded(.down))
+        guard let print = context.createCGImage(apply(stock: stock, to: small.cropped(to: frame)),
+                                                from: frame) else { return nil }
+        return UIImage(cgImage: print)
+    }
+
     /// Small preview render for gallery thumbnails and the fridge.
     func thumbnail(from developedData: Data, maxDimension: CGFloat = 480) -> UIImage? {
         guard let image = CIImage(data: developedData, options: [.applyOrientationProperty: true]) else { return nil }

@@ -76,7 +76,7 @@ final class ManualLedgerTests: RevelaUITestCase {
     }
 
     func test_routeLedger_emptyBook_allPencil() {
-        launch(fixture: "empty", route: "ledger")
+        launch(fixture: "empty", route: "ledger", ["-UITestPlan", "free"])
         waitForLabel(el("ledger.count"), "0 of 16 entries filed")
         XCTAssertEqual(el("ledger.entry.first-light").value as? String, "pencil")
     }

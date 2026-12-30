@@ -194,19 +194,19 @@ one to show real resolution. Show a movie frame scrubbing on the reel.
 bench, a hand circling over the developer tray as prints fade in on the wire.
 Then the theater: the projector clatters awake, the beam, the couch.
 
-> **VO:** "Develop three rolls and a darkroom opens at the end of the hall,
+> **VO:** "Develop ten rolls and a darkroom opens at the end of the hall,
 > where you can put your own photos through any stock by hand. And when you
 > want an audience, the finished roll goes to the TV — along with anything else
 > you care to load in from your library."
 
-**Caption:** `The Lab — earned after 3 rolls`
+**Caption:** `The Lab — earned after 10 rolls`
 
 **Close:** cut to black, then the title.
 
-> **VO:** "Revela. Seven dollars ninety-nine, once. No subscription, no
-> account. Nothing leaves your phone."
+> **VO:** "Revela. Free, with one film you choose. No account. Nothing
+> leaves your phone."
 
-**End card:** `REVELA` / `$7.99 once · no subscription · no account` / App Store badge
+**End card:** `REVELA` / `Free with one film you choose · no account` / App Store badge
 
 ---
 
@@ -221,8 +221,8 @@ Traps to avoid — each of these is a place the obvious line would be wrong:
    an honest-only restriction.
 2. **"Overnight" is 12 hours**, not "a night" in any variable sense. Rush is
    exactly 1 h, send-away exactly 3 days.
-3. **The Lab unlocks at three *currently developed* rolls**, not three lifetime
-   rolls — though once unlocked it's permanent (`labUnlockedOnce`).
+3. **The Lab unlocks after ten rolls ever developed**, or right away as a
+   purchase. Once open it stays open.
 4. **18 fps applies only to Motion 8 '65.** Every other stock records scenes at
    24 fps. Non-reel scenes are capped at 30 seconds.
 5. **AirPlay is a true second screen, not mirroring** — but iOS gives no API to

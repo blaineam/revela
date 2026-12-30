@@ -36,9 +36,16 @@ import UIKit
 ///   casual  · the same, not honest
 ///   reel    · a Tungsten 500T motion reel, 30 s
 ///   ready   · a Sungold 200 roll at the lab whose time has come (3 latent frames)
+/// `-UITestPlan free` starts as a new customer who has bought nothing (a
+/// StoreKitTest session can then sell them things); without it the tests run
+/// as someone who has everything.
+/// `-UITestFilm <stock>` makes that customer's free film already chosen, and
+/// `-UITestRolls N` puts N developed rolls in the ledger.
 /// `-UITestInbox N` drops N demo prints into the darkroom's night slot.
 enum UITestMode {
     static let isOn = ProcessInfo.processInfo.arguments.contains("-UITestMode")
+
+    static var isFreePlan: Bool { UserDefaults.standard.string(forKey: "UITestPlan") == "free" }
 
     static var fixture: String {
         UserDefaults.standard.string(forKey: "UITestFixture") ?? "demo"
@@ -91,7 +98,8 @@ enum UITestMode {
     @MainActor
     static func makeStore() -> RollStore {
         RollStore(directory: shelf, ledger: .shared, defaults: .standard,
-                  deliversToPhotos: false, schedulesNotifications: false)
+                  deliversToPhotos: false, schedulesNotifications: false,
+                  access: { RevelaGate.shared.access })
     }
 
     /// Seeds the fixture named by `-UITestFixture`.
@@ -100,6 +108,16 @@ enum UITestMode {
         // Launch-argument values arrive as strings; integer(forKey:) parses them.
         let frames = UserDefaults.standard.object(forKey: "UITestFrames") == nil
             ? 3 : UserDefaults.standard.integer(forKey: "UITestFrames")
+        if let film = UserDefaults.standard.string(forKey: "UITestFilm") {
+            RevelaGate.shared.chooseFreeFilm(FilmStock.stock(for: film))
+        }
+        let rolls = UserDefaults.standard.integer(forKey: "UITestRolls")
+        if rolls > 0 {
+            Ledger.shared.stageForScreenshots((0..<rolls).map { _ in
+                .rollDeveloped(.init(stockID: "sungold200", frames: 12, honest: true, shotToTheEnd: true,
+                                     service: .overnight, isReel: false, carryDays: 1))
+            })
+        }
         switch fixture {
         case "empty":
             break

@@ -37,6 +37,10 @@ struct ContentView: View {
             LabView()
                 .environmentObject(store)
         }
+        .sheet(isPresented: $lab.knockedWhileLocked,
+               onDismiss: { LabRouter.shared.lockedOfferDidDismiss() }) {
+            RevelaOfferSheet(offer: .darkroom)
+        }
         #if DEBUG
         .fullScreenCover(isPresented: $showPetShowcase) {
             PetShowcaseView()

@@ -159,7 +159,7 @@ extension Achievement {
             id: "the-long-hall",
             title: "The Long Hall",
             line: "The darkroom opened at the end of the corridor.",
-            hint: "Three rolls come home and a door appears down the hall.",
+            hint: "Keep bringing rolls home and the door down the hall opens.",
             requirement: .atLeast(.darkroomDoorOpened, 1)),
 
         Achievement(

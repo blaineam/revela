@@ -302,6 +302,9 @@ private struct FridgeFloor: View {
     @ObservedObject private var household = PetHousehold.shared
     @State private var activeDog: DogBreed?
     @State private var showManual = false
+    @State private var offer: RevelaOffer?
+    @ObservedObject private var ledger = Ledger.shared
+    private let gate = RevelaGate.shared
 
     private var developedRolls: Int {
         store.rolls.filter { $0.status == .developed }.count
@@ -319,35 +322,46 @@ private struct FridgeFloor: View {
 
     private var doorOpen: Bool { doorAngle < -90 }
 
-    /// The darkroom is EARNED: it appears down the hall only once a few
-    /// rolls have come home.
+    /// The darkroom is EARNED: its door opens once enough rolls have come
+    /// home. Someone in a hurry can open it from the film counter.
     private var labUnlocked: Bool {
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("-showLabHall")
             || ProcessInfo.processInfo.arguments.contains("-labUnlocked") { return true }
         #endif
-        return developedRolls >= 3 || UserDefaults.standard.bool(forKey: "labUnlockedOnce")
+        return gate.darkroomOpen
     }
 
     @State private var hallIndex = 1   // 0 = the lab end, 1 = the fridge
 
+    /// The ledger never forgets, so it only hears about an open darkroom
+    /// once the App Store has said it really is.
+    private func noteDarkroom() {
+        if labUnlocked, gate.hasAnswer { Ledger.shared.record(.darkroomFound) }
+    }
+
     var body: some View {
         TabView(selection: $hallIndex) {
-            if labUnlocked {
-                labEnd.tag(0)
+            Group {
+                if labUnlocked { labEnd } else { lockedLabEnd }
             }
+            .tag(0)
             fridgeEnd.tag(1)
         }
         .tabViewStyle(.page(indexDisplayMode: .never))
         .ignoresSafeArea()
-        .onChange(of: labUnlocked) { _, unlocked in
-            if unlocked {
-                UserDefaults.standard.set(true, forKey: "labUnlockedOnce")
-                Ledger.shared.record(.darkroomFound)
-            }
+        .onChange(of: labUnlocked) { _, _ in noteDarkroom() }
+        .onChange(of: gate.hasAnswer) { _, _ in noteDarkroom() }
+        .onChange(of: max(developedRolls, ledger.stats[.rollsDeveloped])) { _, _ in
+            gate.countRolls(onShelf: developedRolls)
         }
         .onAppear {
-            if labUnlocked { Ledger.shared.record(.darkroomFound) }
+            gate.countRolls(onShelf: developedRolls)
+            noteDarkroom()
+        }
+        // Buying the darkroom here also hands over what was waiting outside it.
+        .sheet(item: $offer, onDismiss: { LabRouter.shared.drainSharedInbox() }) {
+            RevelaOfferSheet(offer: $0)
         }
         .onChange(of: store.rolls.reduce(0) { $0 + $1.frames.count }) { _, _ in
             // A deleted photo must not leave an empty frame or magnet —
@@ -404,6 +418,50 @@ private struct FridgeFloor: View {
         .accessibilityIdentifier("studio.labEnd")
     }
 
+    /// The same end of the hall before the darkroom opens: the door shut, the
+    /// sign dark, and how many rolls are still to come.
+    private var lockedLabEnd: some View {
+        GeometryReader { geo in
+            let floorTop = RoomFloor.floorTop(canvasHeight: geo.size.height)
+            let doorScale = min(1.6, geo.size.height / 560)
+            let doorHeight = 300.0 * doorScale
+            ZStack {
+                RoomBackground(lampGlow: false)
+                LockedLabDoor()
+                    .scaleEffect(doorScale)
+                    .position(x: geo.size.width / 2, y: floorTop - doorHeight / 2 + 4)
+                NeonLabSign(pointsLeft: false, lit: false) {}
+                    .allowsHitTesting(false)
+                    .position(x: geo.size.width / 2, y: floorTop - doorHeight - 34)
+                VStack(spacing: 12) {
+                    DarkroomProgress(rollsHome: gate.rollsHome)
+                        .frame(maxWidth: 230)
+                    Text("Rolls to go: \(RevelaAccess.rollsLeft(rollsHome: gate.rollsHome)). Then this door opens by itself.")
+                        .font(Theme.edge(12))
+                        .multilineTextAlignment(.center)
+                        .foregroundStyle(Theme.silver)
+                        .accessibilityIdentifier("lab.locked.left")
+                    Button {
+                        Haptics.detent()
+                        offer = .darkroom
+                    } label: {
+                        Text("Open it now")
+                            .font(Theme.display(15))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 24)
+                            .padding(.vertical, 12)
+                            .background(Color(red: 0.76, green: 0.17, blue: 0.13), in: Capsule())
+                    }
+                    .accessibilityIdentifier("lab.locked.open")
+                }
+                .padding(.horizontal, 28)
+                .position(x: geo.size.width / 2, y: floorTop + (geo.size.height - floorTop) * 0.5)
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("studio.labEnd.locked")
+    }
+
     private var fridgeEnd: some View {
         ZStack {
             RoomBackground()
@@ -435,17 +493,17 @@ private struct FridgeFloor: View {
                 let calendarPt = plan.wallPoint(.calendar, dy: dy)
                 let photoAPt = plan.wallPoint(.photoA, dy: dy)
                 let photoBPt = plan.wallPoint(.photoB, dy: dy)
-                if labUnlocked {
-                    // The neon rides the same line as the SWIPE UP hint —
-                    // both are wayfinding, and up there no knick-knack
-                    // (floored at 164) can ever cover it.
-                    NeonLabSign(pointsLeft: true) {
-                        withAnimation(.spring(duration: 0.6)) { hallIndex = 0 }
-                    }
-                    .accessibilityIdentifier("studio.labSign")
-                    .scaleEffect(0.82)
-                    .position(x: geo.size.width * 0.13, y: 80)
+                // The neon rides the same line as the SWIPE UP hint —
+                // both are wayfinding, and up there no knick-knack
+                // (floored at 164) can ever cover it. Dark until the
+                // darkroom opens.
+                NeonLabSign(pointsLeft: true, lit: labUnlocked) {
+                    withAnimation(.spring(duration: 0.6)) { hallIndex = 0 }
                 }
+                .accessibilityIdentifier("studio.labSign")
+                .accessibilityValue(labUnlocked ? "open" : "locked")
+                .scaleEffect(0.82)
+                .position(x: geo.size.width * 0.13, y: 80)
                 WallClock()
                     .scaleEffect(plan.scale)
                     .position(clockPt)
@@ -585,7 +643,7 @@ private struct FridgeFloor: View {
         }
         .sheet(isPresented: $showManual) { ManualView().environmentObject(store) }
         .sheet(item: $selected) { stock in
-            StockDetailView(stock: stock)
+            FridgeBoxSheet(stock: stock)
                 .environmentObject(store)
                 .presentationDetents([.large])
         }
@@ -732,8 +790,11 @@ extension View {
 /// The neon script on the wall: tap it and the hall carries you to the lab.
 private struct NeonLabSign: View {
     var pointsLeft = true
+    var lit = true
     let action: () -> Void
     @State private var flicker = false
+    private let red = Color(red: 1.0, green: 0.36, blue: 0.28)
+    private let dark = Color(red: 0.50, green: 0.36, blue: 0.33)
 
     var body: some View {
         Button(action: action) {
@@ -741,14 +802,14 @@ private struct NeonLabSign: View {
                 if pointsLeft {
                     Image(systemName: "arrow.left")
                         .font(.system(size: 12, weight: .bold))
-                        .foregroundStyle(Color(red: 1.0, green: 0.42, blue: 0.32).opacity(0.8))
+                        .foregroundStyle((lit ? red : dark).opacity(0.8))
                 }
                 Text("The Lab")
                     .font(.custom("SnellRoundhand-Bold", size: 24))
-                    .foregroundStyle(Color(red: 1.0, green: 0.36, blue: 0.28))
+                    .foregroundStyle(lit ? red : dark)
             }
-            .shadow(color: Color(red: 1, green: 0.2, blue: 0.1).opacity(flicker ? 0.95 : 0.5), radius: 8)
-            .shadow(color: Color(red: 1, green: 0.2, blue: 0.1).opacity(0.4), radius: 16)
+            .shadow(color: Color(red: 1, green: 0.2, blue: 0.1).opacity(lit ? (flicker ? 0.95 : 0.5) : 0), radius: 8)
+            .shadow(color: Color(red: 1, green: 0.2, blue: 0.1).opacity(lit ? 0.4 : 0), radius: 16)
         }
         .onAppear {
             withAnimation(.easeInOut(duration: 1.7).repeatForever(autoreverses: true)) {
@@ -839,7 +900,7 @@ struct LabDoor: View {
                 withAnimation(.easeIn(duration: 0.55)) { zoomed = true }
             }
             DispatchQueue.main.asyncAfter(deadline: .now() + Choreo.t(1.0)) {
-                LabRouter.shared.open()
+                LabRouter.shared.walkIn()
                 DispatchQueue.main.asyncAfter(deadline: .now() + Choreo.t(0.6)) {
                     entering = false
                     zoomed = false
@@ -856,6 +917,42 @@ struct LabDoor: View {
         .accessibilityLabel("The Lab — enter the darkroom")
         .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("lab.door")
+    }
+}
+
+/// The same door, shut: no light under it, and a lock on the handle.
+private struct LockedLabDoor: View {
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 4)
+                .fill(Color(red: 0.30, green: 0.20, blue: 0.13))
+                .frame(width: 128, height: 300)
+            RoundedRectangle(cornerRadius: 3)
+                .fill(LinearGradient(colors: [Color(red: 0.30, green: 0.18, blue: 0.13),
+                                              Color(red: 0.21, green: 0.12, blue: 0.09)],
+                                     startPoint: .leading, endPoint: .trailing))
+                .frame(width: 114, height: 288)
+                .overlay {
+                    VStack(spacing: 12) {
+                        ForEach(0..<2, id: \.self) { _ in
+                            RoundedRectangle(cornerRadius: 2)
+                                .strokeBorder(.black.opacity(0.28), lineWidth: 1.5)
+                                .frame(height: 112)
+                        }
+                    }
+                    .padding(.horizontal, 15)
+                }
+                .overlay(alignment: .trailing) {
+                    Image(systemName: "lock.fill")
+                        .font(.system(size: 17, weight: .bold))
+                        .foregroundStyle(Color(red: 0.75, green: 0.63, blue: 0.42))
+                        .padding(.trailing, 9)
+                }
+        }
+        .shadow(color: .black.opacity(0.5), radius: 7, x: -3, y: 5)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("The darkroom, locked"))
+        .accessibilityIdentifier("lab.door.locked")
     }
 }
 
@@ -1007,6 +1104,8 @@ private struct FridgeBody: View {
     var onManual: () -> Void = {}
     var onMagnetsFall: () -> Void = {}
     @State private var toggleTimes: [Date] = []
+    private let gate = RevelaGate.shared
+    private let shop = RevelaShop.shared
 
     @State private var dragging = false
     @State private var sealPopped = false
@@ -1061,6 +1160,12 @@ private struct FridgeBody: View {
         .offset(x: depth.width / 2, y: depth.height / 2)
     }
 
+    /// What VoiceOver says after a box's name.
+    private func priceValue(_ stock: FilmStock) -> String {
+        guard gate.isForSale(stock) else { return "" }
+        return shop.price(RevelaProducts.film(stock.id)) ?? String(localized: "Locked")
+    }
+
     private func interior(size: CGSize) -> some View {
         let boxScale = FridgeShelfLayout.boxScale(
             interior: size, rows: (FilmStock.catalog.count + 2) / 3)
@@ -1106,6 +1211,13 @@ private struct FridgeBody: View {
                             HStack(alignment: .bottom, spacing: FridgeShelfLayout.gap) {
                                 ForEach(FilmStock.catalog[row..<min(row + 3, FilmStock.catalog.count)]) { stock in
                                     FilmBoxView(stock: stock, scale: boxScale)
+                                        .overlay(alignment: .topTrailing) {
+                                            if gate.isForSale(stock) {
+                                                PriceSticker(price: shop.price(RevelaProducts.film(stock.id)),
+                                                             size: 10 * max(0.8, boxScale))
+                                                    .offset(x: 3, y: 9 * boxScale)
+                                            }
+                                        }
                                         .onTapGesture {
                                             guard doorOpen else { return }
                                             Haptics.detent()
@@ -1113,6 +1225,7 @@ private struct FridgeBody: View {
                                         }
                                         .accessibilityElement(children: .ignore)
                                         .accessibilityLabel(stock.name)
+                                        .accessibilityValue(priceValue(stock))
                                         .accessibilityAddTraits(.isButton)
                                         .accessibilityIdentifier("fridge.stock.\(stock.id)")
                                 }
@@ -1124,6 +1237,25 @@ private struct FridgeBody: View {
                 }
                 .padding(.vertical, FridgeShelfLayout.verticalMargin)
                 .padding(.horizontal, 10)
+            }
+            .overlay(alignment: .top) {
+                // The house gives everyone one box: a note taped inside.
+                if gate.access.needsFilmChoice, doorOpen {
+                    Text("One is free. Take your pick!")
+                        .font(.custom("Noteworthy-Bold", size: 14))
+                        .foregroundStyle(Theme.ink)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 5)
+                        .background(Theme.paper)
+                        .shadow(color: .black.opacity(0.35), radius: 2, y: 1)
+                        .rotationEffect(.degrees(-2))
+                        .padding(.top, 5)
+                        .transition(.opacity)
+                        .accessibilityIdentifier("fridge.freeNote")
+                }
+            }
+            .task(id: doorOpen) {
+                if doorOpen, !gate.access.hasEverything { await shop.load() }
             }
             .clipShape(RoundedRectangle(cornerRadius: 22))
     }
@@ -1723,7 +1855,9 @@ struct StockDetailView: View {
     @State private var capacity = 24
     @State private var honest = true
     @State private var audioMode: AudioMode = .silent
-    @State private var service: LabService = .rush
+    @State private var service: LabService = RevelaGate.shared.access.defaultService
+    @State private var offer: RevelaOffer?
+    private let gate = RevelaGate.shared
     @State private var reelChoice: Double = 60
     @State private var loading = false
 
@@ -1765,6 +1899,19 @@ struct StockDetailView: View {
         .onAppear {
             if stock.kind == .cine { loadMode = .reel }
         }
+        // A lab that isn't theirs yet: say what it is, then keep the choice if
+        // they bought it and put the switch back if they didn't.
+        .onChange(of: honest) { _, on in
+            if !on, !gate.access.developsInstantly { offer = .instant }
+        }
+        .onChange(of: service) { _, speed in
+            if !gate.access.allows(speed) { offer = .oneHour }
+        }
+        .sheet(item: $offer, onDismiss: {
+            let lab = gate.access.settle(honest: honest, service: service)
+            honest = lab.honest
+            service = lab.service
+        }, content: { RevelaOfferSheet(offer: $0) })
     }
 
     private var detail: some View {
