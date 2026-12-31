@@ -7,12 +7,15 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:   # blank: everything
+      device: { type: string, default: '', description: iPhone or iPad }
+      scheme: { type: string, default: '', description: Revela or RevelaUI }
 
 permissions:
   contents: read
 
 concurrency:
-  group: tests-${{ github.ref }}
+  group: tests-${{ github.ref }}-${{ inputs.device }}${{ inputs.scheme }}
   cancel-in-progress: true
 
 jobs:
@@ -23,8 +26,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        device: [iPhone, iPad]
-        scheme: [Revela, RevelaUI]
+        device: ${{ fromJSON(inputs.device && format('["{0}"]', inputs.device) || '["iPhone", "iPad"]') }}
+        scheme: ${{ fromJSON(inputs.scheme && format('["{0}"]', inputs.scheme) || '["Revela", "RevelaUI"]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
