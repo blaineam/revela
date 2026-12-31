@@ -1,0 +1,42 @@
+# Looks for passwords and keys in every commit that is pushed. Values are never printed, only the file and line.
+# A hit means: change that key first, then take it out. For a made-up value in a test, end its line with gitleaks:allow.
+name: leaked keys
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          filter: blob:none # only the pushed changes are read, not the whole history
+      - name: Look through the new commits
+        env:
+          BEFORE: ${{ github.event.before }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          DEFAULT: ${{ github.event.repository.default_branch }}
+          VERSION: 8.30.1
+          SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+        run: |
+          set -euo pipefail
+          curl -fsSL -o /tmp/gitleaks.tgz "https://github.com/gitleaks/gitleaks/releases/download/v$VERSION/gitleaks_${VERSION}_linux_x64.tar.gz"
+          echo "$SHA256  /tmp/gitleaks.tgz" | sha256sum -c -
+          tar -xzf /tmp/gitleaks.tgz -C /tmp gitleaks
+          # From where this push or pull request began. A new or rewritten branch: everything the main branch doesn't have.
+          from="${BASE:-$BEFORE}"
+          if [ -n "$from" ] && git merge-base --is-ancestor "$from" HEAD 2>/dev/null; then range="$from..HEAD"
+          elif [ -n "$(git rev-list -1 "origin/$DEFAULT..HEAD")" ]; then range="origin/$DEFAULT..HEAD"
+          else range="-50 HEAD"; fi
+          echo "Commits: $range"
+          /tmp/gitleaks git --no-banner --redact=100 --max-target-megabytes 2 --verbose --log-opts="$range" .

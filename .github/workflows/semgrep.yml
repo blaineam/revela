@@ -1,6 +1,5 @@
-# Static security scan (Semgrep OSS). Private repos cannot use GitHub code scanning without Advanced Security,
-# so findings are printed in this job's log and an ERROR-severity finding fails the run.
-# Metrics are off: nothing about this repository is sent to Semgrep. Rules are fetched from the public registry.
+# Static security scan (Semgrep OSS): Swift, scripts and workflows, on Linux. Results go to this repository's
+# private Security tab, never into this public log. Metrics are off: nothing about the code is sent to Semgrep.
 name: semgrep
 
 on:
@@ -22,6 +21,9 @@ jobs:
   scan:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    permissions:
+      contents: read
+      security-events: write # to file the results in the Security tab
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -29,9 +31,16 @@ jobs:
       - name: Install Semgrep
         run: pipx install semgrep==1.189.0
       - name: Scan
-        run: >
-          semgrep scan
-          --metrics=off
-          --config p/security-audit --config p/secrets
-          --severity ERROR --error
-          --exclude node_modules --exclude Pods --exclude .build --exclude vendor --exclude '*.min.js'
+        run: |
+          semgrep scan --metrics=off --quiet \
+            --config p/security-audit --config p/secrets --config p/swift --severity ERROR \
+            --exclude node_modules --exclude Pods --exclude .build --exclude vendor --exclude '*.min.js' \
+            --sarif-output=semgrep.sarif > /dev/null 2> semgrep.err || { echo "The scan itself failed (exit $?)."; exit 1; }
+          echo "Scanned with $(jq '[.runs[].tool.driver.rules[]] | length' semgrep.sarif) rules."
+      - name: File the results
+        # A pull request from a fork can't write to the Security tab.
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
+        with:
+          sarif_file: semgrep.sarif
+          category: semgrep

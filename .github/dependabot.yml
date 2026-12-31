@@ -1,0 +1,16 @@
+# One pull request a month with every action update in it, a week after each release.
+# Security fixes are separate and arrive as soon as an alert does. Swift packages are pinned by hand.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      all:
+        patterns: ["*"]
+    cooldown:
+      default-days: 7
+    ignore:
+      # Pinned in more than one place; they move together, by hand.
+      - dependency-name: "blaineam/ark*"
