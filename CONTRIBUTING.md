@@ -1,8 +1,16 @@
-# Contributing
+# Come and help
 
-Issues and pull requests are welcome.
+Thanks for looking under the hood of Revela. Bug reports, ideas, translations and code are all welcome, and you don't need to be an expert.
 
+**Found a bug or have an idea?** [Open an issue](https://github.com/blaineam/revela/issues). Say what you did, what you expected and what happened instead. A screenshot helps a lot.
+
+**Want to change the code?** Send a pull request.
+
+- Small, focused changes are the easiest to review. For something big, open an issue first so that nobody's work goes to waste.
 - Revela is AGPL-3.0-or-later. Outside contributions also need the [contributor agreement](CLA.md), so the app can stay on the App Store. Tick its box in your pull request.
-- Say in the pull request if any part comes from someone else, and under which license.
+- If any part comes from someone else, say so, and say under which license.
 - The name, icon and artwork are not licensed: see [TRADEMARKS.md](TRADEMARKS.md).
-- Report a security problem privately, with **Report a vulnerability** on the repository's Security tab, not in an issue.
+
+**Found a security problem?** Please don't open an issue. Use **Report a vulnerability** on the repository's **Security** tab, so it can be fixed before it's public.
+
+Everyone here follows the [code of conduct](CODE_OF_CONDUCT.md). The short version: be kind.
