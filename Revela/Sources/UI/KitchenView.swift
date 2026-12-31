@@ -94,8 +94,8 @@ struct KitchenView: View {
                     }
                     .accessibilityIdentifier("studio.cameraButton")
                 }
-                // Films, the darkroom and plans: bright until something is owned, then a quiet icon.
-                SuitePlansButton(owned: hasBoughtSomething, colors: [Theme.stopBath, Color(red: 0.83, green: 0.12, blue: 0.24)]) {
+                // Films, the darkroom and plans: a gem until something is paid for, then a quiet outline.
+                SuitePlansButton(owned: hasBoughtSomething, colors: [Theme.stopBath]) {
                     showPlans = true
                 }
             }
