@@ -1,0 +1,29 @@
+name: pickup probe (not for merging)
+on:
+  push:
+    branches: [claude/pickup-probe]
+permissions:
+  contents: read
+concurrency:
+  group: claude-pickup-probe
+  cancel-in-progress: true
+jobs:
+  probe:
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: (command -v xcodegen >/dev/null || brew install xcodegen) && xcodegen generate
+      - name: The screen tests that froze, three times each
+        run: |
+          id=$(xcrun simctl create "Probe" "iPhone 17 Pro"); xcrun simctl bootstatus "$id" -b >/dev/null
+          sign=(CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER=)
+          args=(-project Revela.xcodeproj -scheme RevelaUI -destination "platform=iOS Simulator,id=$id" -derivedDataPath "$RUNNER_TEMP/dd")
+          t=RevelaUITests
+          xcodebuild test "${args[@]}" "${sign[@]}" -parallel-testing-enabled NO -collect-test-diagnostics never -test-iterations 3 \
+            -only-testing:$t/PickupTests -only-testing:$t/ShelfTests -only-testing:$t/CalendarTests -only-testing:$t/FridgeTests/test_loadRoll_12exp_ritual_landsOnCamera \
+            -test-timeouts-enabled YES -maximum-test-execution-time-allowance 420 > "$RUNNER_TEMP/t.log" 2>&1; r=$?
+          grep -E "Test Case .*(passed|failed)|error:|Executed" "$RUNNER_TEMP/t.log" | cut -c1-260
+          exit $r
