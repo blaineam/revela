@@ -37,9 +37,8 @@ jobs:
         env:
           KIND: ${{ matrix.device }}
         run: |
-          runtime=$(xcrun simctl list runtimes available | grep -oE 'com.apple.CoreSimulator.SimRuntime.iOS-[0-9-]+' | sort -V | tail -1)
           [ "$KIND" = iPhone ] && type='iPhone 17 Pro' || type='iPad Pro 13-inch (M5)'
-          id=$(xcrun simctl create "Tests $KIND" "$type" "$runtime")
+          id=$(xcrun simctl create "Tests $KIND" "$type")   # the newest runtime
           echo "UDID=$id" >> "$GITHUB_ENV"
 
       - name: Test
