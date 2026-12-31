@@ -129,6 +129,23 @@ final class VideoDeveloperTests: XCTestCase {
                        CGSize(width: 90, height: 60), "four turns come home")
     }
 
+    /// A turned print reloads everywhere it hangs at the same moment. As many
+    /// HEIC decodes as cores on Swift's own threads never finished.
+    func test_aPrintLoadsInManyPlacesAtOnce() async throws {
+        let url = dir.appendingPathComponent("frame-01.heic")
+        try Fixtures.heicData(width: 2400, height: 1600).write(to: url)
+        RollStore.rotateImage(at: url)
+        let loaded = (0..<12).map { expectation(description: "place \($0)") }
+        for place in loaded {
+            Task {
+                let image = await ImageLoading.load(url: url, maxDimension: 700, displayScale: 3)
+                XCTAssertEqual(image.map { $0.size.height > $0.size.width }, true)
+                place.fulfill()
+            }
+        }
+        await fulfillment(of: loaded, timeout: 60)
+    }
+
     func test_rotatingGarbageLeavesItAlone() throws {
         let url = dir.appendingPathComponent("frame-01.heic")
         try Data("no".utf8).write(to: url)

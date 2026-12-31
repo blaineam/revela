@@ -331,10 +331,8 @@ struct PrintView: View {
             let url = store.developedURL(roll, frame: frame)
             let isVideo = frame.isVideo
             let scale = displayScale
-            let loaded = await Task.detached {
-                isVideo ? await ImageLoading.videoPoster(url: url, maxDimension: 700)
-                        : ImageLoading.downsampled(url: url, maxDimension: 700, displayScale: scale)
-            }.value
+            let loaded = isVideo ? await ImageLoading.videoPoster(url: url, maxDimension: 700)
+                                 : await ImageLoading.load(url: url, maxDimension: 700, displayScale: scale)
             if let loaded {
                 image = loaded
                 isPortrait = loaded.size.height > loaded.size.width
@@ -908,9 +906,7 @@ struct FramedPickupView: View {
         .task(id: store.frameTick[frame.id] ?? 0) {
             let url = store.frameURL(roll, index: frame.index)
             let scale = displayScale
-            let loaded = await Task.detached {
-                ImageLoading.downsampled(url: url, maxDimension: 900, displayScale: scale)
-            }.value
+            let loaded = await ImageLoading.load(url: url, maxDimension: 900, displayScale: scale)
             if let loaded {
                 image = loaded
                 isPortrait = loaded.size.height > loaded.size.width
