@@ -1,0 +1,13 @@
+{
+  "versions": [{"file": "project.yml", "match": "MARKETING_VERSION: \"([\\d.]+)\""}],
+  "workflows": ["apple-release.yml"],
+  "stages": "pipeline",
+  "storeText": {"apple": ["appstore-metadata*.md"]},
+  "apple": {
+    "bundleId": "com.blaineam.revela",
+    "platforms": ["IOS"],
+    "builder": "xcode-cloud",
+    "project": "Revela.xcodeproj",
+    "scheme": "Revela"
+  }
+}
