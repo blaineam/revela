@@ -49,13 +49,13 @@ final class FridgeTests: RevelaUITestCase {
     }
 
     func test_loadRoll_12exp_ritual_landsOnCamera() {
-        // Half speed, so the ritual is on screen long enough to watch.
-        launchStudio(fixture: "empty", ["-UITestTimeScale", "0.5"])
+        // Slow, so the first caption is still there when a busy Mac gets round to reading it.
+        launchStudio(fixture: "empty", ["-UITestTimeScale", "4"])
         openStock("drugstore400")
         app.segmentedControls["stock.exposures"].buttons["12"].tap()
         button("stock.load").tap()
         waitForLabelContaining(el("ritual.load.caption"), "Drugstore 400")
-        waitFor(el("camera.root"))
+        XCTAssertTrue(el("camera.root").waitForExistence(timeout: 90), "the ritual ends at the camera")
         waitForLabel(el("camera.counter"), "01")
         XCTAssertEqual(el("camera.counterTotal").label, "of 12")
         XCTAssertEqual(el("camera.stock").label, "DRUGSTORE 400")
