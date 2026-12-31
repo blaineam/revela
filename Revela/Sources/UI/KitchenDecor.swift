@@ -61,20 +61,6 @@ struct TailArc: View {
     }
 }
 
-// MARK: - Stillness
-
-/// The room's animals freeze while a print is in hand (they are behind the
-/// blur, and every frame of theirs would redraw it) and in the UI tests.
-@MainActor
-enum Room {
-    static var holdsStill: Bool {
-        #if DEBUG
-        if UITestMode.isOn { return true }
-        #endif
-        return PickupRouter.shared.selection != nil
-    }
-}
-
 // MARK: - Parallax
 
 
@@ -701,10 +687,6 @@ struct RoamingDog: View {
     private func roam(width: CGFloat) async {
         try? await Task.sleep(for: .seconds(1.2))
         while !Task.isCancelled {
-            guard !Room.holdsStill else {
-                try? await Task.sleep(for: .seconds(0.5))
-                continue
-            }
             guard !fleeing else {
                 try? await Task.sleep(for: .seconds(0.5))
                 continue
@@ -918,10 +900,6 @@ struct RoamingCat: View {
     private func roam(width: CGFloat) async {
         try? await Task.sleep(for: .seconds(2))
         while !Task.isCancelled {
-            guard !Room.holdsStill else {
-                try? await Task.sleep(for: .seconds(0.5))
-                continue
-            }
             let idle = Double.random(in: 3...8)          // cats have nowhere to be
             try? await Task.sleep(for: .seconds(idle))
             if sitting {
@@ -987,7 +965,6 @@ private struct CoatSpec {
 }
 
 private struct CatFigure: View {
-    @ObservedObject private var pickup = PickupRouter.shared
     let coat: CatCoat
     let walking: Bool
     let sitting: Bool
@@ -997,7 +974,7 @@ private struct CatFigure: View {
     private var furDark: Color { spec.furDark }
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: Room.holdsStill || !walking && !sitting)) { timeline in
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: !walking && !sitting)) { timeline in
             let t = timeline.date.timeIntervalSinceReferenceDate
             let legSwing = walking ? sin(t * 10) * 11 : 0
             let bob = walking ? sin(t * 20) * 1.2 : 0
@@ -1193,7 +1170,6 @@ private struct BreedSpec {
 }
 
 private struct DogFigure: View {
-    @ObservedObject private var pickup = PickupRouter.shared
     let breed: DogBreed
     let walking: Bool
     let sitting: Bool
@@ -1205,7 +1181,7 @@ private struct DogFigure: View {
 
     var body: some View {
         TimelineView(.animation(minimumInterval: 1.0 / 30.0,
-                                paused: Room.holdsStill || !walking && !sitting && !excited)) { timeline in
+                                paused: !walking && !sitting && !excited)) { timeline in
             let t = timeline.date.timeIntervalSinceReferenceDate
             let legSwing = walking ? sin(t * 11) * 12 : 0
             let bob = walking ? sin(t * 22) * 1.6 : 0
