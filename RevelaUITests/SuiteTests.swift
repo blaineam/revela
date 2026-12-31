@@ -46,6 +46,18 @@ final class SuiteTests: RevelaUITestCase {
         XCTAssertTrue(button("SuiteRedeemOfferCode").exists)
     }
 
+    func testTheStudioLeadsToThePlans() {
+        launchStudio(fixture: "empty", ["-UITestPlan", "free", "-UITestFilm", "sungold200"])
+        let plans = button("SuitePlansButton")
+        waitForLabel(plans, "Packs and plans")
+        let picture = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        picture.name = "studio-plans-button"
+        picture.lifetime = .keepAlways
+        add(picture)
+        plans.tap()
+        waitFor(el("plans.root"))
+    }
+
     /// Swipes a page up until a tap would land on the element.
     private func scroll(to element: XCUIElement, in root: String) {
         waitFor(element)

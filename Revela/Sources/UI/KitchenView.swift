@@ -1,3 +1,4 @@
+import MillerSuite
 import SwiftUI
 
 /// The kitchen: the fridge holds fresh film, and the shelf above it holds
@@ -19,6 +20,14 @@ struct KitchenView: View {
         return .fridge
     }
     @State private var dragOffset: CGFloat = 0
+    @State private var showPlans = false
+
+    /// A film, a tool, a plan, or the camera itself from when it cost money.
+    /// Until the App Store has answered this counts as yes, like the gate does.
+    private var hasBoughtSomething: Bool {
+        let access = RevelaGate.shared.access
+        return access.coversEverything || !access.purchases.isEmpty || SuiteMembership.shared.owned
+    }
 
     var body: some View {
         GeometryReader { geo in
@@ -66,28 +75,35 @@ struct KitchenView: View {
             // RIGHT: the top-left corner is spoken for by the lab's neon
             // ("The Lab" script + arrow), and a capsule sitting on top of
             // the signage was covering all but its first letter.
-            if store.currentRoll != nil {
-                Button {
-                    Haptics.detent()
-                    dismissSelf()
-                } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: "camera.fill")
-                        Text("CAMERA")
-                            .font(Theme.edge(10))
+            VStack(alignment: .trailing, spacing: 10) {
+                if store.currentRoll != nil {
+                    Button {
+                        Haptics.detent()
+                        dismissSelf()
+                    } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: "camera.fill")
+                            Text("CAMERA")
+                                .font(Theme.edge(10))
+                        }
+                        .foregroundStyle(Theme.darkroom)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 8)
+                        .background(Theme.amber, in: Capsule())
+                        .shadow(color: .black.opacity(0.4), radius: 4, y: 2)
                     }
-                    .foregroundStyle(Theme.darkroom)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 8)
-                    .background(Theme.amber, in: Capsule())
-                    .shadow(color: .black.opacity(0.4), radius: 4, y: 2)
+                    .accessibilityIdentifier("studio.cameraButton")
                 }
-                .accessibilityIdentifier("studio.cameraButton")
-                .padding(.trailing, 16)
-                .clearOfStatusColumn()
-                .padding(.top, 54)
+                // Films, the darkroom and plans: bright until something is owned, then a quiet icon.
+                SuitePlansButton(owned: hasBoughtSomething, colors: [Theme.stopBath, Color(red: 0.83, green: 0.12, blue: 0.24)]) {
+                    showPlans = true
+                }
             }
+            .padding(.trailing, 16)
+            .clearOfStatusColumn()
+            .padding(.top, 54)
         }
+        .sheet(isPresented: $showPlans) { RevelaPlansView() }
         .overlay {
             if let selection = PickupRouter.shared.selection {
                 PrintPickupOverlay(selection: selection)
