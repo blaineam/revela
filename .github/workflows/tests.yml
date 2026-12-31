@@ -1,0 +1,72 @@
+# Unit and UI suites on iPhone and iPad simulators, on GitHub's Macs.
+name: tests
+
+on:
+  push:
+    branches: [main, freemium-qa]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: ${{ matrix.device }} ${{ matrix.scheme }}
+    runs-on: macos-26
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        device: [iPhone, iPad]
+        scheme: [Revela, RevelaUI]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Use the newest Xcode on the runner
+        run: sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | sort -V | tail -1)"
+
+      - name: Generate the Xcode project
+        run: brew install xcodegen && xcodegen generate
+
+      - name: Pick a simulator
+        env:
+          KIND: ${{ matrix.device }}
+        run: |
+          id=$(xcrun simctl list devices available -j | python3 -c '
+          import json, os, re, sys
+          kind = os.environ["KIND"]
+          found = []
+          for runtime, devices in json.load(sys.stdin)["devices"].items():
+              version = re.search(r"iOS-([0-9-]+)$", runtime)
+              if version:
+                  number = tuple(int(n) for n in version.group(1).split("-"))
+                  found += [(number, "Pro" in d["name"], d["name"], d["udid"]) for d in devices if d["name"].startswith(kind)]
+          print(max(found)[3])')
+          echo "UDID=$id" >> "$GITHUB_ENV"
+
+      - name: Test
+        env:
+          SCHEME: ${{ matrix.scheme }}
+        run: |
+          xcodebuild test -project Revela.xcodeproj -scheme "$SCHEME" \
+            -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath "$RUNNER_TEMP/dd" \
+            -resultBundlePath "$RUNNER_TEMP/$SCHEME.xcresult" \
+            -parallel-testing-enabled NO -collect-test-diagnostics never \
+            -test-timeouts-enabled YES -maximum-test-execution-time-allowance 900 \
+            CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER=
+
+      - name: Keep the result bundle
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ matrix.device }}-${{ matrix.scheme }}
+          path: ${{ runner.temp }}/${{ matrix.scheme }}.xcresult
+          retention-days: 5
