@@ -68,6 +68,9 @@ choreography sped up. Release builds compile none of it.
 node ../_shared/soren/soren.mjs run Revela ui ui-ipad
 ```
 
+GitHub runs lint, build, unit, qa and e2e on its Macs (`.github/pipeline.json`). The same stages by hand on a Mac:
+`node ../_shared/ci/pipeline/pipeline.mjs run [stage] [--full | --skip-tests]`.
+
 ## The studio
 Rolls come home to a place, not a list: a humming mint fridge of film boxes, shelves of
 photo boxes down a corridor, a wall calendar with reveal days circled in pen, a radio,

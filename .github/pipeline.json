@@ -1,0 +1,22 @@
+{
+  "app": "Revela",
+  "xcodegen": true,
+  "simulators": [
+    { "os": "iOS", "type": "com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro", "name": "Revela UI iPhone 17 Pro" },
+    { "os": "iOS", "type": "com.apple.CoreSimulator.SimDeviceType.iPad-Pro-13-inch-M5-12GB", "name": "Revela UI iPad Pro 13-inch (M5)" }
+  ],
+  "builds": {"app": {"suite": "ios"}, "ui": {"suite": "ui"}},
+  "lint": [{"name": "strings", "suites": ["l10n"], "on": "linux", "timeout": 10}],
+  "unit": [{"name": "iphone", "suites": ["ios"], "build": "app"}],
+  "qa": [{"name": "ipad", "suites": ["ipad"], "build": "app"}],
+  "e2e": [
+    { "name": "iphone", "suites": ["ui"], "build": "ui" },
+    { "name": "ipad", "suites": ["ui-ipad"], "build": "ui" }
+  ],
+  "cross-device": "Revela never talks to another device",
+  "changes": [
+    { "paths": ["*.md", "LICENSE", "docs/**", "appstore-creative/**", ".local-ci.conf", ".local-screenshots.conf", "knox.config.mjs", ".github/workflows/semgrep.yml", "Tools/**", "scripts/**"], "jobs": [] },
+    { "paths": ["RevelaUITests/**"], "jobs": ["e2e/*"] },
+    { "paths": ["RevelaTests/**"], "jobs": ["unit/iphone", "qa/ipad"] }
+  ]
+}

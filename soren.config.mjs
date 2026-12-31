@@ -14,6 +14,8 @@ const xcArgs = ['-collect-test-diagnostics', 'never'];
 
 export default {
   name: 'Revela',
+  // GitHub's free Macs run the same suites (.github/pipeline.json); `soren pull` brings the results to the QA page.
+  github: { repo: 'blaineam/revela', workflow: 'pipeline.yml' },
   suites: {
     // Store screenshots through Hank (iPhone, English): Hank boots/queues the simulator, pins the status bar, and rejects
     // leaked status bars, unsettled frames and blank frames. Any failed frame fails the suite.
@@ -63,7 +65,7 @@ export default {
       xcodegen: true,
       signing: { team: '8ZVSPZYSVF' },
       extraArgs: [...xcArgs, '-parallel-testing-enabled', 'NO'],
-      derivedDataPath: '/tmp/soren-dd-revela-ui',
+      buildGroup: 'ui',   // one compile shared by ui and ui-ipad
       description: 'XCUITest: studio, fridge, camera, shelf, reveal, stack, projector, lab, manual/ledger on iPhone',
       tags: ['regression'],
     },
@@ -75,7 +77,7 @@ export default {
       xcodegen: true,
       signing: { team: '8ZVSPZYSVF' },
       extraArgs: [...xcArgs, '-parallel-testing-enabled', 'NO'],
-      derivedDataPath: '/tmp/soren-dd-revela-ui-ipad',
+      buildGroup: 'ui',
       description: 'XCUITest on iPad, incl. landscape (also stands in for Designed-for-iPad on Mac)',
     },
     l10n: {
