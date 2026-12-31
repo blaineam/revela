@@ -1,0 +1,31 @@
+name: purchase try
+on: { push: { branches: [claude/purchase-try] } }
+permissions: { contents: read }
+jobs:
+  buy:
+    name: buy on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix: { os: [xcode-27, macos-26] }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - run: |
+          [ "${{ matrix.os }}" = xcode-27 ] || sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | sort -V | tail -1)"
+          xcodebuild -version; sw_vers; sysctl -n hw.ncpu hw.memsize
+          command -v xcodegen >/dev/null || brew install xcodegen; xcodegen generate
+          rt=$(xcrun simctl list runtimes available | grep -oE 'com.apple.CoreSimulator.SimRuntime.iOS-[0-9-]+' | tail -1); echo $rt
+          echo "UDID=$(xcrun simctl create 'Try iPhone' 'iPhone 17 Pro' $rt)" >> "$GITHUB_ENV"
+      - run: |
+          (mkdir -p shots; n=0; while true; do sleep 4; n=$((n+1)); xcrun simctl io $UDID screenshot shots/$(printf %03d $n).png >/dev/null 2>&1 || true; done) & S=$!
+          set +e
+          xcodebuild test -project Revela.xcodeproj -scheme RevelaUI -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath "$RUNNER_TEMP/dd" \
+            -only-testing:RevelaUITests/FilmCounterTests/test_otherFilmsCarryAPrice_andBuyingOneLeadsToLoadingIt \
+            -parallel-testing-enabled NO -collect-test-diagnostics never \
+            CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER= > test.log 2>&1
+          rc=$?; kill $S; grep -E 'error:|Test Case|TEST' test.log | tail -20
+          echo "--- store log"; xcrun simctl spawn $UDID log show --last 4m --style compact --predicate 'process == "storekitd" OR process == "Revela" AND subsystem CONTAINS "storekit"' 2>/dev/null | grep -iE 'purchas|error|fail|dialog|auth|test' | cut -c1-260 | tail -60
+          echo "--- pictures"; for f in $(ls shots | tail -7 | sed -n '1p;3p;5p'); do sips -s format jpeg -s formatOptions 40 -Z 520 shots/$f --out p.jpg >/dev/null; echo "PIC $f $(base64 -i p.jpg | tr -d '\n')"; done
+          exit $rc
