@@ -21,7 +21,7 @@ struct CameraView: View {
         GeometryReader { geo in
             let inset = max(geo.safeAreaInsets.trailing, WindowInsets.trailing)
             let extra = Self.trailingStatusExtra(reportedInset: inset)
-            let layout = Self.controlLayout(canvas: geo.size)
+            let layout = Self.controlLayout(canvas: geo.size, trailingInset: inset)
             // Whatever the OS draws down the trailing edge (Duo cutout, clock,
             // Wi-Fi ring) is kept clear: only backgrounds bleed under it.
             VStack(spacing: 0) {
@@ -47,8 +47,17 @@ struct CameraView: View {
                         }
                     }
                     .animation(.snappy, value: advanceNeeded)
+                } else if layout == .bottomBar {
+                    // An ordinary phone held upright: nothing runs down the
+                    // trailing edge, so the finder is centred across the full
+                    // width with the controls in a bar below it.
+                    GeometryReader { slot in
+                        finderSection(fitting: slot.size)
+                            .frame(width: slot.size.width, height: slot.size.height)
+                    }
+                    controlSection
                 } else {
-                    // Phone-shaped (incl. the folded Duo): the group hangs in
+                    // The folded Duo: the group hangs in
                     // the strip the status stack occupies, BELOW it and flush
                     // to the glass; the finder takes everything to its left.
                     let colW = Self.compactColumnWidth
@@ -133,10 +142,13 @@ struct CameraView: View {
         return CGSize(width: fw, height: fw * 1.5)
     }
 
-    enum ControlLayout { case fullTrailing, indicatorsTrailing }
+    enum ControlLayout { case fullTrailing, indicatorsTrailing, bottomBar }
 
-    static func controlLayout(canvas: CGSize) -> ControlLayout {
-        controlsOnTrailingEdge(canvas: canvas) ? .fullTrailing : .indicatorsTrailing
+    /// `trailingInset` is what the OS keeps for itself down the trailing edge.
+    /// Only the folded Duo has one on an upright, phone-shaped canvas.
+    static func controlLayout(canvas: CGSize, trailingInset: CGFloat) -> ControlLayout {
+        if controlsOnTrailingEdge(canvas: canvas) { return .fullTrailing }
+        return trailingInset > 0 ? .indicatorsTrailing : .bottomBar
     }
 
     static func controlsOnTrailingEdge(canvas: CGSize) -> Bool {
@@ -391,6 +403,27 @@ struct CameraView: View {
             .tiltRotated()
             .frame(width: compact ? 68 : 84, height: compact ? 40 : 44)
             .accessibilityIdentifier("camera.stock")
+    }
+
+    /// Upright phone: the shutter (or the wind lever) by the thumb, and one
+    /// row of buttons and indicators under it.
+    private var controlSection: some View {
+        VStack(spacing: 10) {
+            shutterZone
+
+            HStack {
+                studioButton
+                Spacer()
+                flashButton
+                Spacer()
+                statusText
+                Spacer()
+                stockBadge(compact: false)
+            }
+            .padding(.horizontal, 26)
+        }
+        .padding(.top, 6)
+        .padding(.bottom, 26)
     }
 
     /// Wide layout: shutter at the thumb's height, indicators above and

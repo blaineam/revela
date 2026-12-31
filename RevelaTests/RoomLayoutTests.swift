@@ -22,11 +22,16 @@ final class RoomLayoutTests: XCTestCase {
         XCTAssertFalse(CameraView.controlsOnTrailingEdge(canvas: CGSize(width: 466, height: 678)))  // Duo folded
     }
 
-    func test_phoneShapedCanvasesPutIndicatorsTrailingKeepingShutterBottom() {
-        XCTAssertEqual(CameraView.controlLayout(canvas: CGSize(width: 466, height: 678)), .indicatorsTrailing)
-        XCTAssertEqual(CameraView.controlLayout(canvas: CGSize(width: 393, height: 852)), .indicatorsTrailing)
-        XCTAssertEqual(CameraView.controlLayout(canvas: CGSize(width: 951, height: 669)), .fullTrailing)
-        XCTAssertEqual(CameraView.controlLayout(canvas: CGSize(width: 820, height: 1180)), .fullTrailing)
+    func test_onlyAPhoneShapedCanvasWithAStatusColumnPutsIndicatorsTrailing() {
+        func layout(_ w: CGFloat, _ h: CGFloat, inset: CGFloat) -> CameraView.ControlLayout {
+            CameraView.controlLayout(canvas: CGSize(width: w, height: h), trailingInset: inset)
+        }
+        XCTAssertEqual(layout(466, 678, inset: 52), .indicatorsTrailing)   // Duo folded
+        XCTAssertEqual(layout(393, 852, inset: 0), .bottomBar)             // ordinary iPhone
+        XCTAssertEqual(layout(375, 667, inset: 0), .bottomBar)             // small iPhone
+        XCTAssertEqual(layout(440, 956, inset: 0), .bottomBar)             // large iPhone
+        XCTAssertEqual(layout(951, 669, inset: 52), .fullTrailing)         // Duo open
+        XCTAssertEqual(layout(820, 1180, inset: 0), .fullTrailing)         // iPad portrait
     }
 
     func test_wallDecorNeverOverlapsFridgeOrEachOther() {
