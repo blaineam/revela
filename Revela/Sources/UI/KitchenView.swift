@@ -1633,9 +1633,7 @@ private struct MagnetPhoto: View {
             }
             let url = store.frameURL(roll, index: frame.index)
             let scale = displayScale
-            let loaded = await Task.detached {
-                ImageLoading.downsampled(url: url, maxDimension: 140, displayScale: scale)
-            }.value
+            let loaded = await ImageLoading.load(url: url, maxDimension: 140, displayScale: scale)
             if let loaded {
                 MagnetPhotoCache.shared.setObject(loaded, forKey: key)
                 image = loaded

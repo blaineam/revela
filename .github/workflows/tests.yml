@@ -40,6 +40,7 @@ jobs:
           [ "$KIND" = iPhone ] && type='iPhone 17 Pro' || type='iPad Pro 13-inch (M5)'
           id=$(xcrun simctl create "Tests $KIND" "$type")   # the newest runtime
           echo "UDID=$id" >> "$GITHUB_ENV"
+          xcrun simctl bootstatus "$id" -b >/dev/null   # a new simulator settles while Xcode builds
 
       - name: Test
         env:

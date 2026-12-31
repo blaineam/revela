@@ -323,10 +323,8 @@ private struct PeekPrint: View {
             let url = store.developedURL(roll, frame: frame)
             let isVideo = frame.isVideo
             let scale = displayScale
-            image = await Task.detached {
-                isVideo ? await ImageLoading.videoPoster(url: url, maxDimension: 400)
-                        : ImageLoading.downsampled(url: url, maxDimension: 400, displayScale: scale)
-            }.value
+            image = isVideo ? await ImageLoading.videoPoster(url: url, maxDimension: 400)
+                            : await ImageLoading.load(url: url, maxDimension: 400, displayScale: scale)
         }
     }
 }

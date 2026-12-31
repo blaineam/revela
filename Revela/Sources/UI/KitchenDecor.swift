@@ -535,9 +535,7 @@ struct FramedUserPhoto: View {
         .task(id: store.frameTick[frame.id] ?? 0) {
             let url = store.frameURL(roll, index: frame.index)
             let scale = displayScale
-            image = await Task.detached {
-                ImageLoading.downsampled(url: url, maxDimension: 160, displayScale: scale)
-            }.value
+            image = await ImageLoading.load(url: url, maxDimension: 160, displayScale: scale)
         }
         .accessibilityLabel("Framed photo")
     }

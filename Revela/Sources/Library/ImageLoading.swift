@@ -46,6 +46,27 @@ enum ImageLoading {
         return UIImage(cgImage: cg)
     }
 
+    /// `downsampled`, away from Swift's own threads and at most two at a time.
+    /// Decoding a HEIC waits for helper threads. Swift has one thread per core
+    /// and adds none while they wait, so as many decodes as cores (turning a
+    /// print reloads it everywhere it hangs) stopped each other for good, and
+    /// every other task in the app with them.
+    static func load(url: URL, maxDimension: CGFloat, displayScale: CGFloat) async -> UIImage? {
+        await withCheckedContinuation { done in
+            decoding.addOperation {
+                done.resume(returning: downsampled(url: url, maxDimension: maxDimension, displayScale: displayScale))
+            }
+        }
+    }
+
+    private static let decoding: OperationQueue = {
+        let queue = OperationQueue()
+        queue.name = "print decoding"
+        queue.maxConcurrentOperationCount = 2
+        queue.qualityOfService = .userInitiated
+        return queue
+    }()
+
     /// Poster frame for a developed movie scene.
     static func videoPoster(url: URL, maxDimension: CGFloat) async -> UIImage? {
         let generator = AVAssetImageGenerator(asset: AVURLAsset(url: url))

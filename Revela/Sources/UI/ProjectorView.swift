@@ -412,9 +412,7 @@ struct ProjectorView: View {
             let url = slide.url
             Task {
                 let scale = displayScale
-                let loaded = await Task.detached {
-                    ImageLoading.downsampled(url: url, maxDimension: 2200, displayScale: scale)
-                }.value
+                let loaded = await ImageLoading.load(url: url, maxDimension: 2200, displayScale: scale)
                 image = loaded
                 ProjectionState.shared.show(image: loaded, player: nil,
                                             caption: slide.caption)
