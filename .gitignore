@@ -9,3 +9,6 @@ screenshots/
 .build-screenshots-*/
 
 soren-artifacts/
+
+# Tools copied next to the repo for the run in the QA guest.
+.gate-tools/
