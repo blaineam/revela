@@ -136,13 +136,17 @@ class RevelaUITestCase: XCTestCase {
     }
 
     /// A newly filed ledger entry slides a card over the top of the studio
-    /// (where the shelf hint is); tap it away like a person would.
+    /// (where the shelf hint is); tap it away like a person would. One roll can
+    /// file several entries, and the next card takes the last one's place.
     func retireStampCard() {
         let card = el("ledgerStamp.card")
-        if card.exists, card.isHittable {
+        for _ in 0..<6 {
+            guard card.exists, card.isHittable else { return }
+            let shown = card.label
             card.tap()
-            waitForGone(card)
+            waitUntil(card, "exists == false OR label != %@", [shown])
         }
+        XCTAssertFalse(card.exists, "ledger cards kept coming")
     }
 
     func goToFridge() { travel(by: "studio.hint.fridge", to: "fridge") }
