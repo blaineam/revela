@@ -8,6 +8,8 @@ New screens: the film counter (from the owner's manual), which is the plans scre
 
 Fixed: on an iPhone held upright the camera's viewfinder is centred again, with its controls below it. The side column is now only for the folded iPhone Duo and wide screens.
 
+The app's privacy manifest now lists every system API it uses, for the app and its extensions.
+
 The darkroom opens by itself after ten developed rolls (it was three). A darkroom that is already open stays open. Overnight is now the lab a new person starts with.
 
 ## 1.1.7 — 2026-12-29

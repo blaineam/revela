@@ -106,6 +106,7 @@ targets:
       - Revela/Resources/Assets.xcassets
       - Revela/Resources/Localizable.xcstrings
       - Revela/Resources/InfoPlist.xcstrings
+      - Revela/Resources/PrivacyInfo.xcprivacy
       - path: Revela/Resources/Sounds
         buildPhase: resources
       - path: Revela/Resources/Suite
