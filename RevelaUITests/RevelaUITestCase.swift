@@ -49,6 +49,15 @@ class RevelaUITestCase: XCTestCase {
         XCTAssertEqual(result, .completed, "\(element) never came on screen", file: file, line: line)
     }
 
+    /// Flip a SwiftUI toggle by its own switch control. A tap at a point
+    /// inside the row is sometimes dropped (iOS 27.2).
+    func flipSwitch(_ toggle: XCUIElement,
+                    file: StaticString = #filePath, line: UInt = #line) {
+        let control = toggle.switches.firstMatch
+        waitForHittable(control, file: file, line: line)
+        control.tap()
+    }
+
     /// Launch into the studio and wait for the fridge end to settle.
     @discardableResult
     func launchStudio(fixture: String = "demo", _ extra: [String] = []) -> XCUIApplication {

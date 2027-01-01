@@ -28,7 +28,7 @@ final class FridgeTests: RevelaUITestCase {
         let honest = app.switches["stock.honest"]
         waitForValue(honest, "1")
         XCTAssertTrue(app.segmentedControls["stock.service"].exists)
-        honest.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+        flipSwitch(honest)
         waitForValue(honest, "0")
         waitForGone(app.segmentedControls["stock.service"])
     }

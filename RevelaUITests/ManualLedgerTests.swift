@@ -24,7 +24,7 @@ final class ManualLedgerTests: RevelaUITestCase {
         let toggle = app.switches[id]
         scrollTo(toggle)
         let before = toggle.value as? String
-        toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+        flipSwitch(toggle)
         waitUntil(toggle, "value != %@", [before ?? ""])
     }
 

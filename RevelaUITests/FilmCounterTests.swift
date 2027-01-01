@@ -130,7 +130,7 @@ final class FilmCounterTests: RevelaUITestCase {
         openStock("sungold200")
         let honest = app.switches["stock.honest"]
         waitForValue(honest, "1")
-        honest.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+        flipSwitch(honest)
         waitFor(el("plans.root"))
         waitForLabelContaining(buyNow, "$2.99")
         picture("instant")
