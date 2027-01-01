@@ -10,6 +10,8 @@ Fixed: on an iPhone held upright the camera's viewfinder is centred again, with 
 
 The app's privacy manifest now lists every system API it uses, for the app and its extensions.
 
+Purchases: a refunded plan is recognised as refunded, and purchases are checked more strictly and stay valid over time.
+
 The darkroom opens by itself after ten developed rolls (it was three). A darkroom that is already open stays open. Overnight is now the lab a new person starts with.
 
 ## 1.1.7 — 2026-12-29
